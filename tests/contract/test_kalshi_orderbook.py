@@ -1,0 +1,213 @@
+import json
+from collections.abc import Callable
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from susqali.adapters.kalshi import orderbook
+from susqali.adapters.kalshi.orderbook import KalshiBookError, KalshiOrderBook
+from susqali.domain.values import Price
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kalshi"
+
+
+def test_official_schema_snapshot_and_delta_fixture() -> None:
+    snapshot_raw = (FIXTURES / "orderbook_snapshot.json").read_bytes()
+    delta_raw = (FIXTURES / "orderbook_delta.json").read_bytes()
+    book = KalshiOrderBook.from_snapshot(snapshot_raw)
+    updated = book.apply_delta(delta_raw)
+
+    assert (book.sequence, updated.sequence) == (2, 3)
+    assert book.market_ticker.value == "FED-23DEC-T3.00"
+    assert book.best_quote().yes_bid == Price.from_string("0.2200")
+    assert book.best_quote().yes_bid_size == Decimal("333.00")
+    assert book.best_quote().yes_ask == Price.from_string("0.4400")
+    assert book.best_quote().yes_ask_size == Decimal("146.00")
+    assert updated.best_quote().yes_bid_size == Decimal("279.00")
+    assert book.best_quote().yes_bid_size == Decimal("333.00")  # immutable prior state
+
+
+def test_snapshot_levels_are_order_independent_and_empty_sides_allowed() -> None:
+    raw = json.dumps(
+        {
+            "type": "orderbook_snapshot",
+            "sid": 1,
+            "seq": 0,
+            "msg": {
+                "market_ticker": "DEMO-MKT",
+                "market_id": "market-1",
+                "yes_dollars_fp": [["0.70", "2.50"], ["0.40", "1.25"]],
+                "no_dollars_fp": [],
+            },
+        }
+    )
+    book = KalshiOrderBook.from_snapshot(raw)
+    quote = book.best_quote()
+    assert quote.yes_bid == Price.from_string("0.70")
+    assert quote.yes_bid_size == Decimal("2.50")
+    assert quote.yes_ask is None and quote.yes_ask_size == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda raw: raw.replace('"seq":3', '"seq":5'), "sequence"),
+        (lambda raw: raw.replace('"sid":2', '"sid":4'), "Subscription"),
+        (
+            lambda raw: raw.replace(
+                '"market_id":"9b0f6b43-5b68-4f9f-9f02-9a2d1b8ac1a1"', '"market_id":"different"'
+            ),
+            "Market",
+        ),
+        (lambda raw: raw.replace('"delta_fp":"-54.00"', '"delta_fp":"-400.00"'), "negative depth"),
+        (lambda raw: raw.replace('"ts_ms":1669149841000', '"ts_ms":1669149841001'), "timestamps"),
+        (lambda raw: raw.replace('"side":"yes"', '"side":"other"'), "side"),
+    ],
+)
+def test_delta_faults_reject_without_mutating_prior_state(
+    mutate: Callable[[str], str], message: str
+) -> None:
+    book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    raw = (FIXTURES / "orderbook_delta.json").read_text()
+    with pytest.raises(KalshiBookError, match=message):
+        book.apply_delta(mutate(raw))
+    assert book.sequence == 2
+    assert book.best_quote().yes_bid_size == Decimal("333.00")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"type":"orderbook_snapshot","type":"orderbook_snapshot"}',
+        b'{"type":"orderbook_snapshot","sid":true,"seq":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"extra":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5000001","1"]],"no_dollars_fp":[]}}',
+        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5","NaN"]],"no_dollars_fp":[]}}',
+    ],
+)
+def test_invalid_snapshot_contracts_fail_closed(raw: bytes) -> None:
+    with pytest.raises(KalshiBookError):
+        KalshiOrderBook.from_snapshot(raw)
+
+
+def test_delta_can_add_and_remove_depth_on_both_binary_sides() -> None:
+    book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    base = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    base["msg"].update(price_dollars="0.2200", delta_fp="-333.00", side="yes")
+    removed = book.apply_delta(json.dumps(base))
+    assert removed.best_quote().yes_bid == Price.from_string("0.0800")
+    base["seq"] = 4
+    base["msg"].update(price_dollars="0.5400", delta_fp="3.25", side="no")
+    added = removed.apply_delta(json.dumps(base))
+    assert added.best_quote().yes_ask == Price.from_string("0.4400")
+    assert next(
+        level for level in added.no_bids if level.price == Price.from_string("0.5400")
+    ).size == Decimal("23.25")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"not-json",
+        b"[]",
+        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{},"type":"duplicate"}',
+    ],
+)
+def test_bad_json_and_non_object_messages_fail(raw: bytes) -> None:
+    with pytest.raises(KalshiBookError):
+        KalshiOrderBook.from_snapshot(raw)
+
+
+def test_snapshot_and_delta_bounds_and_required_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(orderbook, "MAX_MESSAGE_BYTES", 2)
+    with pytest.raises(KalshiBookError, match="size limit"):
+        KalshiOrderBook.from_snapshot(b"{} ")
+    monkeypatch.setattr(orderbook, "MAX_MESSAGE_BYTES", 64_000)
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["msg"]["yes_dollars_fp"] = "not-an-array"
+    with pytest.raises(KalshiBookError, match="orderbook side"):
+        KalshiOrderBook.from_snapshot(json.dumps(raw))
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["sid"] = True
+    with pytest.raises(KalshiBookError, match="integer"):
+        KalshiOrderBook.from_snapshot(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda raw: raw.replace('"type":"orderbook_snapshot"', '"type":"other"'), "Unexpected"),
+        (
+            lambda raw: raw.replace(
+                '"yes_dollars_fp":[["0.0800","300.00"],["0.2200","333.00"]]',
+                '"yes_dollars_fp":[["0.0800"]]',
+            ),
+            "level",
+        ),
+        (
+            lambda raw: raw.replace(
+                '"yes_dollars_fp":[["0.0800","300.00"],["0.2200","333.00"]]',
+                '"yes_dollars_fp":[["0.0800","300.00"],["0.0800","2.00"]]',
+            ),
+            "duplicate",
+        ),
+        (
+            lambda raw: raw.replace(
+                '"market_id":"9b0f6b43-5b68-4f9f-9f02-9a2d1b8ac1a1"', '"market_id":"bad id"'
+            ),
+            "identifier",
+        ),
+    ],
+)
+def test_snapshot_schema_and_levels_fail_closed(mutate: Callable[[str], str], message: str) -> None:
+    raw = (FIXTURES / "orderbook_snapshot.json").read_text()
+    with pytest.raises(KalshiBookError, match=message):
+        KalshiOrderBook.from_snapshot(mutate(raw))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("ts", "not-a-time"), ("ts", "2022-11-22T20:44:01"), ("ts_ms", True)],
+)
+def test_delta_timestamp_fields_must_be_well_formed(field: str, value: object) -> None:
+    book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    raw = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    raw["msg"][field] = value
+    with pytest.raises(KalshiBookError):
+        book.apply_delta(json.dumps(raw))
+
+
+def test_empty_snapshot_has_no_executable_top_of_book() -> None:
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["msg"]["yes_dollars_fp"] = []
+    raw["msg"]["no_dollars_fp"] = []
+    quote = KalshiOrderBook.from_snapshot(json.dumps(raw)).best_quote()
+    assert quote.yes_bid is None and quote.yes_bid_size == Decimal(0)
+    assert quote.yes_ask is None and quote.yes_ask_size == Decimal(0)
+
+
+def test_crossed_snapshot_and_delta_fail_closed() -> None:
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["msg"]["yes_dollars_fp"] = [["0.60", "1"]]
+    raw["msg"]["no_dollars_fp"] = [["0.50", "1"]]
+    with pytest.raises(KalshiBookError, match="Crossed"):
+        KalshiOrderBook.from_snapshot(json.dumps(raw))
+
+    book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    delta = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    delta["msg"].update(price_dollars="0.6000", delta_fp="1.00", side="yes")
+    with pytest.raises(KalshiBookError, match="Crossed"):
+        book.apply_delta(json.dumps(delta))
+    assert book.sequence == 2
+
+
+def test_venue_size_bound_is_enforced_without_rounding() -> None:
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["msg"]["yes_dollars_fp"] = [["0.2200", "999999999999999999.999999"]]
+    book = KalshiOrderBook.from_snapshot(json.dumps(raw))
+    delta = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    delta["msg"].update(price_dollars="0.2200", delta_fp="0.000001", side="yes")
+    with pytest.raises(KalshiBookError, match="size bound"):
+        book.apply_delta(json.dumps(delta))
+    assert book.best_quote().yes_bid_size == Decimal("999999999999999999.999999")

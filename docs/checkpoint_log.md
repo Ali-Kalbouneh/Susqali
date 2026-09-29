@@ -114,7 +114,30 @@ defect remains in the implemented foundation. Coverage is diagnostic, not proof.
 
 Personal-review guide: `docs/reviews/MACRO-FOUNDATION-01.md`. Review is complete;
 it did not approve live orders or infrastructure. Phase 1 official API/auth
-findings are recorded in `docs/api-readiness.md`; next is offline public-data
-parsers and sanitized fixtures. No keys are in use. Kalshi WebSocket read-only
-integration will need a key if later authorized; live submission retains a
-separate gate.
+findings are recorded in `docs/api-readiness.md`. No keys are in use. Kalshi
+WebSocket read-only integration will need a key if later authorized; live
+submission retains a separate gate. Current next work is listed in
+`docs/implementation_status.json`.
+
+## MICRO-DATA-01 — Kalshi public-data contracts (offline slice)
+
+Date: 2026-09-29. Status: IN PROGRESS.
+
+Current implementation parses bounded nested-event discovery responses and
+orderbook snapshots/deltas from sanitized official-schema fixtures. The pure
+book fold preserves exact fractional sizes as `Decimal`, computes executable
+YES bid/ask from YES/NO bid ladders, requires contiguous sequence updates for
+one market per subscription, and leaves prior state unchanged on a rejected
+delta. Gap detection is covered; live transport, reconnection, and requesting a
+fresh snapshot after a gap are not implemented and must be done before claiming
+the adapter checkpoint complete. Sources/auth caveats: `docs/api-readiness.md`.
+
+No credential or network client is present. The incremental tests pass;
+checkpoint status remains in progress until recovery semantics and the full
+Phase 1 adapter scope are complete and reviewed.
+
+Current offline gate: `.venv/bin/python scripts/check.py` passes with 219 tests,
+98.11% aggregate statement/branch coverage, Ruff and strict mypy (30 Python
+files); secret scan and existing config/mapping/replay diagnostics pass. The
+Kalshi discovery parser is 94% and orderbook parser 95% branch-measured coverage.
+No live venue calls, key access, or external state changes occurred.

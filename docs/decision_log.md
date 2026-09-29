@@ -81,3 +81,14 @@ Polymarket public book data remains unauthenticated and distinct from private
 user/order channels. Retain venue fractional sizes exactly at adapter boundaries
 until a reviewed domain representation exists; never round into whole shares.
 Details and source links are in `docs/api-readiness.md`.
+
+## 2026-09-29 — D009: Kalshi state is parsed without a live transport
+
+Keep discovery parsing and book state application pure and offline. Preserve
+fixed-point venue sizes as `Decimal`; derive executable YES ask from the
+complement of the best NO bid. Reject malformed/duplicate levels, crossed
+books, market/subscription mismatch, and sequence gaps without changing the
+prior state. Current code assumes one market per subscription for its
+contiguous-sequence fold; confirm sequence scope and implement documented
+resnapshot recovery before any live connection. The fixture and tests do not
+prove live compatibility; see `docs/api-readiness.md`.
