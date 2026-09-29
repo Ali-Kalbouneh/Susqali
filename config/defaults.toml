@@ -1,0 +1,8 @@
+schema_version = 1
+mode = "research"
+
+[data]
+maximum_reference_age_ms = 5000
+
+[logging]
+level = "INFO"

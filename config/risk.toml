@@ -1,0 +1,4 @@
+# All exposure caps remain zero until later simulation, review, and approval.
+schema_version = 1
+maximum_order_notional = "0"
+maximum_gross_exposure = "0"

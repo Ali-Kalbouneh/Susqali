@@ -1,0 +1,56 @@
+[build-system]
+requires = ["uv_build==0.12.20"]
+build-backend = "uv_build"
+
+[project]
+name = "susqali"
+version = "0.1.0"
+description = "Deterministic, offline-first Predictions Cup research foundation"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[project.scripts]
+susqali = "susqali.app.cli:main"
+
+[tool.uv]
+required-version = "==0.12.20"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers -ra"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["susqali"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.coverage.paths]
+source = ["src/susqali", "*/site-packages/susqali"]
+
+[dependency-groups]
+dev = [
+    "hypothesis==6.168.3",
+    "mypy==2.3.1",
+    "pip-audit==2.10.1",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "ruff==0.16.9",
+    "uv-build==0.12.20",
+]
