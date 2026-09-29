@@ -19,6 +19,12 @@ refreshed for any configured mapping. Do not enable a mapping based on this note
   deltas with sequence information. Adapter work must test snapshot-before-delta,
   sequence gaps, reconnect/resnapshot, and exact string/decimal parsing before
   emitting canonical observations.
+- The offline Kalshi adapter currently parses nested event discovery and the
+  documented orderbook snapshot/delta message shapes. Its state fold is
+  deliberately one-market-per-subscription and rejects any non-contiguous
+  sequence. Before a live adapter relies on that assumption, validate the
+  sequence scope against the current protocol and make gap recovery request a
+  fresh snapshot; no transport/reconnect implementation exists yet.
 
 Official references: [Get Events](https://docs.kalshi.com/api-reference/events/get-events),
 [WebSocket connection](https://docs.kalshi.com/websockets/websocket-connection),
