@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "phase": 1,
+  "active_workstream": "Phase 1 public-data preparation",
+  "completed_micro_checkpoints": ["MICRO-FOUNDATION-01", "MICRO-FOUNDATION-02"],
+  "completed_macro_checkpoints": [{"id": "MACRO-FOUNDATION-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_AND_FOLLOWUP_FIXED"}],
+  "pending_user_reviews": [],
+  "blocked_safety_gates": ["live_orders", "paid_cloud_resources", "public_network_services", "external_venue_execution"],
+  "current_test_baseline": {"tests_passed": 172, "coverage_percent": "99.72", "checkpoint": "MACRO-FOUNDATION-01", "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2)", "type_checked_files": 24, "dependency_audit": "No known vulnerabilities found", "remote_ci": "not_run"},
+  "current_code_revision": {"base_commit": "df1af6c", "working_tree": "uncommitted implementation"},
+  "current_mapping_version": {"as_of": "2026-09-28", "sha256": "5edd9e59d466c8b79d532354fb6b5ec54e1821a743931c6b23b5569ebee7bbaf", "live_approved": 0},
+  "current_model_version": null,
+  "known_issues": ["Venue metadata and rules have not been refreshed", "No credential access or live venue adapters", "CI workflow has not run on GitHub", "Replay is synthetic observation only; no strategy, fills, portfolio state, or durable recovery", "Internal millionth prices and whole shares require venue-boundary validation", "Secret scan uses limited patterns, not comprehensive secret detection"],
+  "next_independent_tasks": ["Implement offline Kalshi and Polymarket public-data DTO parsers against reviewed sanitized fixtures", "Test book snapshot/delta sequencing and exact fractional venue size parsing", "Refresh each mapping's live metadata and settlement rules before any mapping approval"],
+  "updated_at": "2026-09-29T19:11:38Z"
+}

@@ -1,0 +1,10 @@
+{
+  "dataset": "foundation-v1",
+  "purpose": "Synthetic quote observation only; no trading strategy or simulated fills",
+  "version": "foundation-observer-v2",
+  "input_sha256": "0266406c1dfdd0f772b092a1aca3be397e0b7732ec895840b9e398be51d8b3e8",
+  "config_hash": "9bb034060972ced0efcff592428069610dc473b560335c22d1f9db9ec4aecdc9",
+  "result_sha256": "a7916329e8e529b6aca7a66c7e45d39d1c42430d99efa41b103bf10899ef63d4",
+  "expected": {"unique_events": 5, "duplicates": 1, "observed": 2, "rejected": 3, "orders_submitted": 0},
+  "expected_reasons": ["observed", "stale_or_unhealthy", "incomplete_book", "stale_or_unhealthy", "observed"]
+}

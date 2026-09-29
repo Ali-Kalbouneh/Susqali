@@ -22,6 +22,10 @@ __pycache__/
 *$py.class
 .Python
 .venv/
+.bootstrap-venv/
+.uv-cache/
+.python-runtime/
+.tools/
 venv/
 env/
 .uv/
