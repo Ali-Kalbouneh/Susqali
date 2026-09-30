@@ -128,16 +128,186 @@ orderbook snapshots/deltas from sanitized official-schema fixtures. The pure
 book fold preserves exact fractional sizes as `Decimal`, computes executable
 YES bid/ask from YES/NO bid ladders, requires contiguous sequence updates for
 one market per subscription, and leaves prior state unchanged on a rejected
-delta. Gap detection is covered; live transport, reconnection, and requesting a
-fresh snapshot after a gap are not implemented and must be done before claiming
-the adapter checkpoint complete. Sources/auth caveats: `docs/api-readiness.md`.
+delta. A pure sync-state now marks that book unusable, builds the documented
+`get_snapshot` subscription-update command, blocks further deltas, and restores
+sync only from a valid replacement snapshot. No live transport/reconnection is
+implemented; sequence scope also remains to be confirmed before use. Sources/auth
+caveats: `docs/api-readiness.md`.
 
 No credential or network client is present. The incremental tests pass;
 checkpoint status remains in progress until recovery semantics and the full
 Phase 1 adapter scope are complete and reviewed.
 
-Current offline gate: `.venv/bin/python scripts/check.py` passes with 219 tests,
-98.11% aggregate statement/branch coverage, Ruff and strict mypy (30 Python
+Current offline gate: `.venv/bin/python scripts/check.py` passes with 223 tests,
+98.03% aggregate statement/branch coverage, Ruff and strict mypy (30 Python
 files); secret scan and existing config/mapping/replay diagnostics pass. The
 Kalshi discovery parser is 94% and orderbook parser 95% branch-measured coverage.
 No live venue calls, key access, or external state changes occurred.
+
+Follow-up recovery verification: current official docs' `sending_ts_ms` field is
+parsed for both snapshots and deltas. The synchronizer invalidates usability on
+any rejected delta, produces an offline `update_subscription/get_snapshot`
+request, ignores later deltas while desynchronized, and resumes only after a
+valid same-market replacement snapshot. Local CI-equivalent gate now passes 223
+tests at 98.03% coverage; Ruff, mypy, secret scan, and CLI diagnostics pass.
+
+## MICRO-DATA-02 — Polymarket public-data contracts (offline slice)
+
+Date: 2026-09-29. Status: IN PROGRESS.
+
+Added pure parsers for Gamma binary-market details, public REST CLOB snapshots,
+and market-channel full-book events. Outcome token identity must be explicit and
+conflicting YES/NO metadata is rejected. Prices and fractional venue sizes remain
+exact `Decimal`; best bid/ask are computed from levels, with last trade kept
+separate. A relevant `price_change` invalidates the current token book because
+the documented schema does not establish whether size means absolute depth or a
+delta; unrelated tokens do not invalidate it. A valid full book restores state.
+No transport, credentials, private channels, or live calls were added.
+
+Synthetic sanitized fixtures and offline contract tests cover detail parsing,
+REST/stream book parsing, executable quote calculation, token mismatch, malformed
+levels, crossed books, and invalidation/recovery. Full local gate: 236 tests pass,
+93.43% aggregate statement/branch coverage, Ruff/mypy/secret scan and CLI
+diagnostics pass (34 source files type-checked). This does not complete either
+MICRO-DATA checkpoint: Kalshi sequence scope and venue transport/reconnect
+behavior remain unverified. Mapping rules also remain stale; no mapping is
+approved for use.
+
+## MICRO-DATA-04 — Canonical quote-state fold (partial)
+
+Date: 2026-09-29. Status: IN PROGRESS.
+
+Added a pure immutable fold keyed by venue and venue market ID. A healthy full
+snapshot establishes/re-establishes stream state; subsequent canonical quote
+updates require stable mapping identity and contiguous sequence. Gaps, unhealthy
+updates, and conflicting redelivery invalidate the stream and suppress its quote
+until a new snapshot. Freshness checks receive explicit caller time and never
+read a wall clock. This is not venue transport, persistence, or cross-process
+recovery; venue sequence scope remains unverified.
+
+Full local gate at this point was 240 tests, 92.68% aggregate statement/branch
+coverage. Current Susquehanna API schema findings and subsequent adapter work are
+recorded below.
+
+## MICRO-DATA-03 — Susquehanna read-only response contracts
+
+Date: 2026-09-29. Status: COMPLETE (offline contract slice).
+
+Retrieved and reviewed the official OpenAPI document embedded in the Scalar API
+reference. The read-only adapter implements strict, bounded offline parsers for
+tournament market pages, tournament FIFO positions, and account balance. All
+JSON numeric values are decoded directly to bounded `Decimal`; fractional
+quantities are preserved. `GET /account` profile fields are schema-validated
+but discarded, retaining only the balance. HTTP outcomes classify auth, scope,
+not-found, conflict/valuation, rate-limit, unavailable, and generic failures by
+status only, without echoing bodies. No API key, transport, or live call exists.
+Synthetic fixtures contain no actual profile or account data.
+
+The local gate now passes 263 tests, 91.14% aggregate statement/branch
+coverage, Ruff, strict mypy (39 files), secret scan, and CLI diagnostics. The
+checkpoint covers parser/error contracts only; authenticated setup and transport
+remain future work with user participation and safety review.
+
+## MICRO-DATA-04 follow-up — recorded quote normalization
+
+Added a separate canonical top-of-book event with bounded `Decimal` depth so
+fractional venue size is not rounded into the foundation's whole-share replay
+quantity. Pure boundary conversions now normalize Kalshi and Polymarket
+validated books to canonical market-keyed quotes. Prices above canonical
+millionth precision are rejected, not rounded. An offline integration test folds
+the Kalshi snapshot/delta through a sequence gap and resnapshot and folds a
+Polymarket full book through price-change invalidation and full-book recovery.
+The test uses synthetic fixtures. Susquehanna tournament market-detail orderbook
+levels are now parsed and internally cross-checked, but the API response contains
+no book timestamp and therefore is not promoted to a healthy freshness-sensitive
+canonical quote. There is still no live transport, production mapping, or claim
+of end-to-end data-plane readiness.
+
+Current full local gate: 277 tests pass, 90.83% aggregate statement/branch
+coverage, Ruff and strict mypy (41 Python files) clean, secret scan and CLI
+diagnostics pass. `MICRO-DATA-04` was extended to all-venue canonical quote
+normalization and deterministic recovery integration; its live-transport
+limitations remain.
+
+Reviewer follow-up strengthened the integration check to require recovered
+Kalshi and Polymarket snapshots to pass the explicit freshness gate, while the
+recovered Susquehanna diagnostic observation remains rejected. The focused
+integration file passes (5 tests); the full gate remains 277 passing tests.
+
+## MACRO-DATA-01 — End-to-end read-only data plane (offline replay)
+
+Date: 2026-09-29. Automated status: PASS WITH LIMITATIONS. Personal review:
+PENDING.
+
+The integration replay normalizes synthetic Kalshi, Polymarket, and
+Susquehanna market-detail observations onto one explicit `MarketKey`. It
+demonstrates healthy fresh canonical quotes for Kalshi and Polymarket, retains
+Susquehanna's parsed quote only as a degraded diagnostic observation (the
+documented detail schema has no source timestamp), invalidates all venue state
+on stream loss, and restores state only from replacement full snapshots. No
+trading capability is required or present. The fixtures and mapping are
+synthetic; no captured venue recording, transport/reconnect loop, credentials,
+live mapping approval, or remote CI is included. Thus the checkpoint passes
+for the offline replay scope only and does not establish live data-plane
+readiness.
+
+User review outcome: ACCEPTED WITH LIMITATIONS on 2026-09-29. The user accepted
+the offline-replay scope and recorded limitations; this does not authorize
+authenticated access, live mapping activation, deployment, or order placement.
+
+Full local verification: 277 tests passed; 90.83% aggregate statement/branch
+coverage; Ruff, strict mypy (41 Python files), secret scan, config/mapping
+diagnostics, and deterministic foundation replay passed. See
+`docs/reviews/MACRO-DATA-01.md` for the personal review prompt and limits.
+
+## MICRO-FINANCE-01 — Half-complete reference valuation
+
+Date: 2026-09-29. Status: COMPLETE (research-only pure function).
+
+Added `susqali.valuation.reference` for per-venue executable top-of-book
+midpoints, timestamp freshness filtering, explicit configurable venue weights,
+and a Decimal log-odds blend for Kalshi and Polymarket. Both quote timestamps
+must be fresh and not future-dated; degraded/stale/incomplete/locked/crossed or
+zero-depth books are excluded. Inputs must share one explicit canonical market,
+and duplicate venue inputs are rejected. Susquehanna is intentionally not a
+reference input because its current book observation is untimestamped and
+degraded. The weight model is a documented initial proxy:
+
+`min(bid_depth, ask_depth) * exp(-max(event_age, receipt_age)/tau) * reliability / ((spread/2)^2 + epsilon)`
+
+Every model constant is required through a typed immutable config; the module
+has no implicit tuning defaults. Decimal log-odds use caller-configured
+precision and preserve complement symmetry. This is not a calibrated fair
+value, executable edge, uncertainty band, strategy, sizing function, or trade
+authority. The next planned checkpoint is MICRO-FINANCE-02.
+
+Hand-calculated tests verify the symmetric 25%/75% equal-weight blend and a
+single-venue midpoint. A Hypothesis property test verifies complementary
+equal-weight inputs blend to 50%; additional cases cover age weighting,
+staleness/future timestamps, status, depth, market identity, duplicate venues,
+and invalid configuration. Full local gate: 287 tests pass; 90.46% aggregate
+statement/branch coverage; Ruff, strict mypy (44 files), secret scan,
+config/mapping diagnostics, and deterministic foundation replay pass.
+
+## MICRO-FINANCE-02 — Uncertainty, executable edge, and complete-set scan
+
+Date: 2026-09-29. Status: COMPLETE (diagnostic research functions only).
+
+Extended the reference estimates with a documented max-of-penalties
+uncertainty estimate: weighted reference spread, source disagreement, normalized
+staleness, explicit mapping penalty, and floor/cap. YES and NO executable edges
+use the Susquehanna ask and its exact binary complement, explicit per-contract
+cost, and uncertainty aversion. Evaluation requires fresh healthy target data,
+matching market identity and evaluation time across reference/uncertainty/target,
+and explicitly suppresses both sides unless the caller supplies a mapping
+approval flag. That flag is not connected to or a substitute for live mapping
+approval. A complete-set assessment computes guaranteed payout less both leg
+costs for caller-verified complementary contracts; it emits no order or sizing.
+
+Tests include hand-calculated uncertainty/edge examples, source disagreement and
+age penalties, strict threshold behavior, mapped-market and freshness failure
+cases, complement properties, invalid numeric/configuration inputs, and
+complete-set payoff/cost scenarios. Full local gate: 306 tests pass; 91.71%
+aggregate statement/branch coverage; Ruff, strict mypy (46 files), secret scan,
+config/mapping diagnostics, and deterministic foundation replay pass. No live
+data, strategy selection, risk sizing, or execution is included.

@@ -1,0 +1,1 @@
+{"market":"condition-123","asset_id":"yes-token-123","timestamp":"1790712000000","hash":"bookhash","bids":[{"price":"0.42","size":"12.5"},{"price":"0.40","size":"2"}],"asks":[{"price":"0.46","size":"5"}],"min_order_size":"5","tick_size":"0.01","neg_risk":false,"last_trade_price":"0.44"}
