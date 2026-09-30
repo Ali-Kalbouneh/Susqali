@@ -1,5 +1,96 @@
 # Checkpoint log
 
+## 2026-09-30 — MACRO-ALPHA-01: broader profit-opportunity suite
+
+Status: PASS WITH LIMITATIONS. Personal review pending. Completed the research-only
+candidate and hypothesis pipeline for internal complement, complete-set, logical
+bound, stale-quote, maker, and reference-relative signals. Multi-leg detectors
+record negative partial-fill scenarios unless the caller declares bounded
+legging. A follow-up review corrected maker capacity to use explicit proposed
+size rather than unrelated displayed depth.
+
+Changed capability: pure detectors and candidate contract in
+`src/susqali/research/opportunities.py`; hypothesis scoring/status registry in
+`src/susqali/research/hypotheses.py`; synthetic detector-to-registry integration
+in `tests/integration/test_opportunity_research.py`; unit tests; review guide
+`docs/review-macro-alpha-01.md`.
+
+Automated validation: `.venv/bin/python scripts/check.py` PASS; 469 tests,
+97.14% branch-aware aggregate coverage (95% required), 100% measured statement
+and branch coverage for both Alpha modules; Ruff and strict mypy on 51 files;
+secret scan, configuration/mapping diagnostics, and saved foundation replay all
+pass. Repeated synthetic Alpha inputs yield identical candidate/registry records.
+No venue contracts or network transport were changed, so no current venue API
+contract call was required for this offline checkpoint.
+
+Limitations: no tournament out-of-sample observations, sustained shadow run,
+empirical fill attribution, calibrated fill probability, opportunity risk engine,
+order intent, persistent history, or execution path. Relationship and promotion
+evidence inputs are caller declarations, not independently authenticated. No
+detector is profitable/approved; all remain research-only. Local resource/soak
+and remote CI were not run. See the focused manual guide for risks and questions.
+
+Review status: PENDING_USER_REVIEW. Suggested personal review order:
+`opportunities.py` payoff math and partial fills → `hypotheses.py` score and
+authority transitions → integration test → D017–D019. Specific questions are in
+`docs/review-macro-alpha-01.md`. Safe independent work continuing: MICRO-RISK-01.
+Blocked: any strategy promotion, canary/live, credential use, mapping approval,
+or order submission. The checkpoint changes are committed locally; no remote
+push or GitHub CI run has occurred.
+
+## 2026-09-30 — MICRO-ALPHA-01: structural and microstructure detectors
+
+Status: PASS. Added a typed, research-only opportunity record and pure detectors
+for internal complements, complete sets, verified logical bounds, stale quotes,
+one-sided inventory-aware market-making, and reference-relative value. Structural
+detectors require explicit payoff verification; multi-leg candidates are not
+marked payoff-guaranteed unless caller assumptions cover legging. A single binary
+book cannot create a YES+NO arbitrage by complementing its own bid, so the
+complement detector requires separately identified YES and NO listings.
+
+Changed: `src/susqali/research/opportunities.py`,
+`tests/unit/test_opportunities.py`, and implementation/decision records.
+Verification: `.venv/bin/python scripts/check.py` PASS; 427 tests, 96.85%
+branch-aware aggregate coverage; the opportunity module has 100% statement and
+branch coverage. Ruff, strict mypy (48 files), secret scan, configuration and
+mapping diagnostics, and deterministic foundation replay pass. The detectors
+remain research diagnostics: no registry, sizing, order intent, fill validation,
+or authority to promote is implemented. Next: MICRO-ALPHA-02 hypothesis registry.
+These changes are uncommitted; remote CI has not run.
+
+## 2026-09-30 — MICRO-ALPHA-02: strategy hypothesis registry
+
+Status: PASS. Added immutable, versioned hypotheses with economic mechanism,
+falsification test, required data, Decimal research-priority score, look-ahead,
+multiple-testing and minimum-sample warnings, plus rejection/retirement reasons.
+Registry transitions enforce research → shadow → canary → live-approved evidence
+checks and prohibit constructing a registry directly with promoted entries.
+Promotion flags are caller-declared evidence, not an authentication or user
+approval system; this registry is not connected to execution and grants no
+trading authority.
+
+Changed: `src/susqali/research/hypotheses.py`,
+`tests/unit/test_hypotheses.py`, and implementation/decision records.
+Verification: `.venv/bin/python scripts/check.py` PASS; 468 tests,
+97.14% branch-aware aggregate coverage; opportunity and hypothesis modules both
+have 100% statement/branch coverage. Ruff, strict mypy (50 files), secret scan,
+configuration/mapping diagnostics, and deterministic foundation replay pass.
+No genuine tournament out-of-sample dataset, sustained shadow results, empirical
+fill attribution, or live risk review exists; all hypotheses remain research.
+Next: rigorous MACRO-ALPHA-01 validation, then independent risk work while any
+review is pending. Changes remain uncommitted; remote CI has not run.
+
+## 2026-09-30 — coverage floor raised to 95%
+
+Per the user's direction, the branch-aware aggregate coverage gate is now 95%.
+Added offline contract and state edge-case tests without excluding code from
+measurement. `.venv/bin/python scripts/check.py`: PASS; 378 tests passed,
+96.39% aggregate statement/branch coverage (95% required); Ruff formatting and
+lint, strict mypy on 46 source files, secret-boundary scan, configuration and
+mapping diagnostics, and deterministic replay all pass. Coverage remains a
+test-quality measure, not evidence of live-data readiness or venue correctness.
+Changes are uncommitted; remote CI has not run.
+
 Records finalized at 2026-09-29T19:11:38Z. Tests ran locally on macOS arm64,
 Python 3.13.15. Working tree is based on `df1af6c`; changes are not committed.
 

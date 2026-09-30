@@ -159,3 +159,44 @@ calculation gate only; it does not approve any entry in the mapping registry or
 grant live authority. Complete-set checks report guaranteed payoff only after
 the caller verifies the binary complement relationship. No sizing, strategy
 selection, order intent, or execution path is added.
+
+## 2026-09-30 — D016: raise aggregate coverage floor to 95 percent
+
+Per the user's explicit instruction, raise the branch-aware project coverage
+gate from 90% to 95%. This supersedes the initial 90% floor described in the
+project specification; `pyproject.toml` is the executable gate. Add meaningful
+tests for uncovered behavior rather than weakening or excluding coverage.
+
+## 2026-09-30 — D017: opportunity detectors emit research-only candidates
+
+Use a shared typed candidate containing required legs, per-unit net edge,
+scenario payoffs, capacity, invalidation, assumptions, and evidence IDs. A
+detector cannot emit shadow/canary/live authority. Structural claims require
+caller-verified payoff relationships; a multi-leg payoff is not marked guaranteed
+unless the caller supplies an atomic-or-bounded legging assumption. Relative
+value uses an external midpoint only as a diagnostic, never as an executable
+hedge. Market-making and stale-quote edges remain conditional on uncalibrated
+fair values and fill assumptions. The detectors do not create order intents.
+
+## 2026-09-30 — D018: hypothesis status changes require recorded research gates
+
+Keep hypotheses immutable and versioned; rank research ideas with the explicit
+per-unit edge × fill probability × capacity × confidence score less execution,
+complexity, correlation, and warning penalties. Look-ahead, multiple-testing,
+and low-sample warnings remain visible. Shadow transitions require out-of-sample,
+leakage, and sample evidence; canary/live transitions additionally require a
+reviewed macro checkpoint, verified risk controls, and explicit authorization
+flags. The flags are declarative caller input, not secure proof of user approval;
+no production component consumes this registry, and no detector is promoted.
+Rejected/retired hypotheses retain a reason and cannot be reactivated.
+
+## 2026-09-30 — D019: maker size is proposed, and partial fills are explicit
+
+Market-making candidate capacity is the caller's proposed order size; unrelated
+current top-of-book depth does not prove capacity at the new quote price. The
+research score applies a fixed 0.25 penalty when any leakage/multiple-testing/
+sample warning is present; it is a prioritization heuristic, not a learned
+parameter or evidence of profit. Multi-leg detectors include unmatched-leg loss
+scenarios unless atomic execution or an explicit bounded-legging assumption is
+declared. Those relationship/legging booleans are caller assertions that still
+require future validation against current rules and executable venue behavior.

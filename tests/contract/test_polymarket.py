@@ -53,6 +53,37 @@ def test_market_detail_malformed_or_duplicate_tokens_fail_closed(raw: bytes) -> 
         parse_market(raw)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"not-json",
+        b"[]",
+        b"{}",
+        b'{"id":"bad id","conditionId":"c","clobTokenIds":"["y","n"]"}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"["y","y"]"}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"["y"]"}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":null}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"["y","n"]","slug":7}',
+    ],
+)
+def test_discovery_rejects_invalid_shapes_ids_pairs_and_optional_text(raw: bytes) -> None:
+    with pytest.raises(PolymarketDiscoveryError):
+        parse_market(raw)
+
+
+def test_discovery_rejects_oversized_payload_and_invalid_outcome_objects() -> None:
+    with pytest.raises(PolymarketDiscoveryError, match="size limit"):
+        parse_market(b" " * 1_000_001)
+    cases = (
+        {"yes": None, "no": {"token_id": "n"}},
+        {"yes": {"token_id": "y"}},
+        {"yes": {"token_id": "bad id"}, "no": {"token_id": "n"}},
+    )
+    for outcomes in cases:
+        with pytest.raises(PolymarketDiscoveryError):
+            parse_market(json.dumps({"id": "m", "conditionId": "c", "outcomes": outcomes}))
+
+
 def test_rest_and_stream_books_parse_exact_values_and_best_quotes() -> None:
     raw = (FIXTURES / "book_snapshot.json").read_bytes()
     book = parse_book(raw, expected_token_id=TOKEN)
@@ -103,3 +134,96 @@ def test_sync_state_fails_closed_on_malformed_price_change() -> None:
     )
     invalid = state.accept_price_change(b"not-json")
     assert not invalid.synchronized
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("hash", 4),
+        ("neg_risk", 1),
+        ("min_order_size", "0"),
+        ("tick_size", "1.1"),
+        ("last_trade_price", "1.1"),
+        ("extra", "unsupported"),
+    ],
+)
+def test_rest_book_rejects_bad_optional_fields_and_unknown_schema(
+    field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "book_snapshot.json").read_text())
+    raw[field] = value
+    with pytest.raises(PolymarketBookError):
+        parse_book(json.dumps(raw), expected_token_id=TOKEN)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("timestamp", "253402300800000"),
+        ("asset_id", 123),
+        ("market", "bad id"),
+        ("bids", "not-a-list"),
+        ("asks", [{"price": "0.5", "size": "1", "other": 1}]),
+        ("bids", [{"price": "1.01", "size": "1"}]),
+        ("asks", [{"price": "0.5", "size": "0"}]),
+    ],
+)
+def test_book_rejects_invalid_identity_time_and_levels(field: str, value: object) -> None:
+    raw = json.loads((FIXTURES / "book_snapshot.json").read_text())
+    raw[field] = value
+    with pytest.raises(PolymarketBookError):
+        parse_book(json.dumps(raw), expected_token_id=TOKEN)
+
+
+def test_book_rejects_duplicate_levels_and_oversized_or_malformed_payloads() -> None:
+    raw = json.loads((FIXTURES / "book_snapshot.json").read_text())
+    raw["bids"].append(raw["bids"][0])
+    with pytest.raises(PolymarketBookError, match="Duplicate price"):
+        parse_book(json.dumps(raw), expected_token_id=TOKEN)
+    with pytest.raises(PolymarketBookError, match="size limit"):
+        parse_book(b" " * 1_000_001, expected_token_id=TOKEN)
+    with pytest.raises(PolymarketBookError, match="Invalid JSON"):
+        parse_book(b"not-json", expected_token_id=TOKEN)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda event: event.update(extra=True),
+        lambda event: event.update(topic="user"),
+    ],
+)
+def test_stream_book_rejects_invalid_envelope(mutate: Callable[[dict[str, object]], None]) -> None:
+    event = json.loads((FIXTURES / "book_event.json").read_text())
+    mutate(event)
+    with pytest.raises(PolymarketBookError):
+        parse_book(json.dumps(event), expected_token_id=TOKEN)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"topic":"user","type":"price_change","payload":{"priceChanges":[]}}',
+        b'{"topic":"market","type":"price_change","payload":{}}',
+        b'{"topic":"market","type":"price_change","payload":{"priceChanges":[{}]}}',
+        b'{"topic":"market","type":"price_change","payload":'
+        b'{"priceChanges":[{"tokenId":"bad id"}]}}',
+        b'{"topic":"market","type":"price_change","payload":{"priceChanges":[null]}}',
+    ],
+)
+def test_price_change_contract_errors_invalidate_current_book(raw: bytes) -> None:
+    state = PolymarketBookSyncState(TOKEN).accept_book(
+        (FIXTURES / "book_snapshot.json").read_bytes()
+    )
+    assert state.synchronized
+    assert not state.accept_price_change(raw).synchronized
+
+
+def test_sync_rejects_invalid_snapshot_and_empty_or_unrelated_change_is_safe() -> None:
+    empty = PolymarketBookSyncState(TOKEN).accept_book(b"not-json")
+    assert not empty.synchronized
+    state = PolymarketBookSyncState(TOKEN).accept_book(
+        (FIXTURES / "book_snapshot.json").read_bytes()
+    )
+    noop = b'{"topic":"market","type":"price_change","payload":{"priceChanges":[]}}'
+    assert state.accept_price_change(noop).synchronized

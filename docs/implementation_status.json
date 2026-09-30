@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "phase": 2,
-  "active_workstream": "MICRO-ALPHA-01 structural and microstructure detectors (research only; no sizing or execution)",
-  "completed_micro_checkpoints": ["MICRO-FOUNDATION-01", "MICRO-FOUNDATION-02", "MICRO-DATA-01", "MICRO-DATA-02", "MICRO-DATA-03", "MICRO-DATA-04", "MICRO-FINANCE-01", "MICRO-FINANCE-02"],
-  "completed_macro_checkpoints": [{"id": "MACRO-FOUNDATION-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_AND_FOLLOWUP_FIXED"}, {"id": "MACRO-DATA-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"}],
-  "pending_user_reviews": [],
+  "active_workstream": "MICRO-RISK-01 half-complete pure risk engine (no execution)",
+  "completed_micro_checkpoints": ["MICRO-FOUNDATION-01", "MICRO-FOUNDATION-02", "MICRO-DATA-01", "MICRO-DATA-02", "MICRO-DATA-03", "MICRO-DATA-04", "MICRO-FINANCE-01", "MICRO-FINANCE-02", "MICRO-ALPHA-01", "MICRO-ALPHA-02"],
+  "completed_macro_checkpoints": [{"id": "MACRO-FOUNDATION-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_AND_FOLLOWUP_FIXED"}, {"id": "MACRO-DATA-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"}, {"id": "MACRO-ALPHA-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "PENDING_USER_REVIEW"}],
+  "pending_user_reviews": ["MACRO-ALPHA-01"],
   "blocked_safety_gates": ["live_orders", "paid_cloud_resources", "public_network_services", "external_venue_execution"],
-  "current_test_baseline": {"tests_passed": 306, "coverage_percent": "91.71", "checkpoint": "MICRO-FINANCE-02_COMPLETE; MACRO-DATA-01_PASS_WITH_LIMITATIONS_REVIEW_PENDING", "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2)", "type_checked_files": 46, "dependency_audit": "No known vulnerabilities found (foundation lock unchanged)", "remote_ci": "not_run_for_current_work"},
-  "current_code_revision": {"base_commit": "5f42728", "working_tree": "clean after requested commit on codex/kalshi-offline-orderbook-contracts; pushed baseline 269cd3b"},
+  "current_test_baseline": {"tests_passed": 469, "coverage_percent": "97.14", "coverage_floor_percent": "95", "checkpoint": "MICRO-ALPHA-02_PASS; MACRO-ALPHA-01_PASS_WITH_LIMITATIONS_REVIEW_PENDING", "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2)", "type_checked_files": 51, "dependency_audit": "No known vulnerabilities found (foundation lock unchanged)", "remote_ci": "not_run_for_current_work"},
+  "current_code_revision": {"base_commit": "c50db59", "working_tree": "MACRO-ALPHA-01 checkpoint changes committed locally; not pushed"},
   "current_mapping_version": {"as_of": "2026-09-28", "sha256": "5edd9e59d466c8b79d532354fb6b5ec54e1821a743931c6b23b5569ebee7bbaf", "live_approved": 0},
   "current_model_version": "reference-midpoint-logodds-uncertainty-edge-v1 (uncalibrated research estimator)",
   "known_issues": ["Venue metadata and rules have not been refreshed", "No credential access or live venue adapters", "CI workflow has not run on GitHub", "MACRO-DATA-01 uses synthetic offline recordings and proves replay fold recovery, not network reconnect; no strategy, fills, portfolio state, or durable recovery", "Susquehanna detail books lack documented source timestamps and remain degraded", "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration", "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval", "Internal millionth prices and whole shares require venue-boundary validation", "Secret scan uses limited patterns, not comprehensive secret detection"],
-  "next_independent_tasks": ["Continue with MICRO-ALPHA-01 detector contracts and payoff tests without strategy promotion or sizing", "Implement transport/reconnect only after official sequence and freshness semantics are verified", "Refresh each mapping's live metadata and settlement rules before any mapping approval"],
-  "updated_at": "2026-09-29T23:44:11Z"
+  "next_independent_tasks": ["Continue MICRO-RISK-01 with per-order, per-contract, available-balance, and adversarial boundary tests while MACRO-ALPHA-01 review is pending", "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion", "Refresh each mapping's live metadata and settlement rules before any mapping approval"],
+  "updated_at": "2026-09-30T23:07:10Z"
 }
