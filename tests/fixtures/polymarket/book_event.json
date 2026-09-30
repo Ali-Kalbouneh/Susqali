@@ -1,0 +1,1 @@
+{"topic":"market","type":"book","payload":{"market":"condition-123","tokenId":"yes-token-123","timestamp":"1790712000000","hash":"bookhash","bids":[{"price":"0.42","size":"12.5"}],"asks":[{"price":"0.46","size":"5"}],"minOrderSize":"5","tickSize":"0.01","negRisk":false}}

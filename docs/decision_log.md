@@ -82,6 +82,59 @@ user/order channels. Retain venue fractional sizes exactly at adapter boundaries
 until a reviewed domain representation exists; never round into whole shares.
 Details and source links are in `docs/api-readiness.md`.
 
+## 2026-09-29 — D010: invalidate Polymarket books on undocumented price changes
+
+Parse public REST snapshots and market-channel full-book events into the same
+exact-decimal contract, with explicit outcome-token identity and best quotes
+computed from levels. Do not apply `price_change` events to local depth: the
+public schema does not specify size-change semantics or a sequence cursor.
+Invalidate only the affected token and wait for a new full book event. This is
+an offline state contract, not a live reconnection implementation.
+
+## 2026-09-29 — D011: canonical state is exposed only while synchronized
+
+Fold canonical full-quote observations by `(venue, venue_market_id)`. A full,
+healthy snapshot restores a stream; updates require a contiguous sequence and
+stable canonical market identity. A gap, unhealthy update, or conflicting
+duplicate invalidates the stream until a replacement snapshot arrives. Freshness
+is checked only when queried with explicit caller time. This state fold does not
+claim venue transport recovery or sequence-scope verification.
+
+## 2026-09-29 — D012: authenticated Susquehanna reads stay transport-free
+
+Base the read-only parser boundary on the current official OpenAPI contract:
+market discovery is tournament-scoped, positions may fail closed when a held
+exchange lacks valuation, and the account response contains profile information
+unneeded by the strategy. Parse only the scoped market/position projections and
+retain only account balance; do not persist profile fields. Authentication is
+documented as API-key bearer authentication, but credential handling and HTTP
+transport remain out of this offline checkpoint. Never access administrator-only
+routes from the participant adapter.
+
+## 2026-09-29 — D013: preserve venue depth through canonical quote normalization
+
+Canonical top-of-book state now carries venue sizes as bounded `Decimal`,
+separate from the foundation replay's whole-share `Quantity`. Normalize Kalshi
+and Polymarket best executable prices without rounding; reject venue prices
+that cannot be represented at canonical millionth precision. Polymarket has no
+documented sequence in the reviewed book schema, so full books are snapshots,
+not sequenced deltas. Do not call this an end-to-end three-venue data plane until
+Susquehanna timestamp semantics, mappings, and all venue recovery are verified.
+
+## 2026-09-29 — D014: initial reference blend is a configurable research estimate
+
+MICRO-FINANCE-01 uses executable top-of-book midpoint per reference venue and
+combines venue estimates in log-odds space. Initial source weight is
+`min(bid_depth, ask_depth) * exp(-max(event_age, receipt_age)/tau) * reliability /
+((spread/2)^2 + epsilon)`. The liquidity proxy, half-spread uncertainty proxy,
+age decay, regularizer, reliability multipliers, and Decimal precision are
+explicit required fields of an immutable typed configuration; there are no
+module-level model defaults. Only healthy, fresh, uncrossed Kalshi and
+Polymarket quotes for the same canonical market with nonzero top depth qualify.
+This is an uncalibrated research midpoint blend, not executable value, an edge,
+or a recommendation. It excludes Susquehanna and does not perform sizing or
+trading.
+
 ## 2026-09-29 — D009: Kalshi state is parsed without a live transport
 
 Keep discovery parsing and book state application pure and offline. Preserve
@@ -92,3 +145,17 @@ prior state. Current code assumes one market per subscription for its
 contiguous-sequence fold; confirm sequence scope and implement documented
 resnapshot recovery before any live connection. The fixture and tests do not
 prove live compatibility; see `docs/api-readiness.md`.
+
+## 2026-09-29 — D015: uncertainty and executable edges remain diagnostic
+
+Apply the specification's max-of-penalties uncertainty form using weighted
+reference spread, source disagreement, normalized staleness, an explicit
+mapping penalty, and an uncertainty floor/cap. Calculate Susquehanna YES/NO
+edges from executable asks, explicit per-contract costs, and an uncertainty
+charge. Require reference, uncertainty, and target observations to share both
+canonical market and evaluation time; require fresh healthy Susquehanna target
+state and an explicit mapping-approval input. The approval input is a pure
+calculation gate only; it does not approve any entry in the mapping registry or
+grant live authority. Complete-set checks report guaranteed payoff only after
+the caller verifies the binary complement relationship. No sizing, strategy
+selection, order intent, or execution path is added.

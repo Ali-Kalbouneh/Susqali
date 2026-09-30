@@ -1,0 +1,1 @@
+{"topic":"market","type":"price_change","payload":{"market":"condition-123","priceChanges":[{"tokenId":"yes-token-123","price":"0.43","size":"3","side":"BUY","hash":"changehash","bestBid":"0.43","bestAsk":"0.46"}]}}

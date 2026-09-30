@@ -16,15 +16,18 @@ refreshed for any configured mapping. Do not enable a mapping based on this note
   the user later chooses authenticated read-only integration; never ask for it
   in chat or save it in the repo.
 - The documented orderbook stream uses an initial snapshot and subsequent
-  deltas with sequence information. Adapter work must test snapshot-before-delta,
-  sequence gaps, reconnect/resnapshot, and exact string/decimal parsing before
-  emitting canonical observations.
+  deltas with sequence information. Current message examples include outer
+  `sending_ts_ms` as well as `sid` and `seq`; the parser requires these fields.
+  The channel documentation supports `update_subscription` with `action:
+  get_snapshot` for a recovery snapshot. The offline state model now marks a
+  book unusable after a rejected delta, creates that request shape, blocks later
+  deltas, and restores usability only after a valid replacement snapshot.
 - The offline Kalshi adapter currently parses nested event discovery and the
   documented orderbook snapshot/delta message shapes. Its state fold is
   deliberately one-market-per-subscription and rejects any non-contiguous
-  sequence. Before a live adapter relies on that assumption, validate the
-  sequence scope against the current protocol and make gap recovery request a
-  fresh snapshot; no transport/reconnect implementation exists yet.
+  sequence. The docs show `seq` on messages but do not explicitly define its
+  scope; validate that assumption against current protocol behavior before a
+  live adapter relies on it. No transport/reconnect implementation exists yet.
 
 Official references: [Get Events](https://docs.kalshi.com/api-reference/events/get-events),
 [WebSocket connection](https://docs.kalshi.com/websockets/websocket-connection),
@@ -43,6 +46,14 @@ Official references: [Get Events](https://docs.kalshi.com/api-reference/events/g
 - Public market-channel feeds are distinct from authenticated user/order
   channels. Do not add private account or trading functionality under the
   guise of improving reference data.
+- The offline discovery parser requires explicit binary outcome token IDs from
+  either `clobTokenIds` or outcome-labeled token metadata and rejects conflicts.
+  REST snapshots and market-channel `book` events parse into the same exact-
+  decimal DTO. The pure synchronizer invalidates a book on a relevant
+  `price_change` because the documented payload does not establish whether its
+  `size` is absolute depth or a delta; unrelated-token changes leave it intact.
+  A new full book event restores synchronization. No transport or automatic
+  resubscription is implemented.
 
 Official references: [Prices and order books](https://docs.polymarket.com/market-data/prices-order-books),
 [Discover markets](https://docs.polymarket.com/market-data/discover-markets),
@@ -51,14 +62,31 @@ Official references: [Prices and order books](https://docs.polymarket.com/market
 
 ## Susquehanna
 
-The official changelog dated 2026-09-19 says markets/trades/account information
-is no longer served through the public database API and is instead served via
-application endpoints enforcing privacy and tournament-membership controls.
-Accordingly, treat membership-scoped and account data as authenticated and
-out-of-scope until the user's direct setup at the relevant later stage. Keep
-contract/rule interpretation separate from parsing. The tournament and
-settlement guides also make clear that control questions/runoffs can require
-manual settlement; no parser should infer final outcomes from a market label.
+The current official OpenAPI reference was inspected on 2026-09-29. It defines
+HTTP bearer authentication using an API key, accepted as `Authorization: Bearer`
+or `X-API-Key`; there is no key handling or transport in this offline adapter.
+The public changelog says market, trade, and account data are served through app
+endpoints enforcing privacy and tournament-membership controls, not the public
+database API. Read-only parsers cover `GET /tournaments/{slug}/markets`,
+`GET /tournaments/{slug}/portfolio/positions`, and `GET /account`; the latter
+validates the response but retains only the numeric balance, discarding profile
+fields. HTTP status classes for unauthenticated, forbidden/wrong-scope, missing,
+valuation conflict, rate-limited, and temporary-unavailable outcomes are
+classified without parsing or logging response bodies.
+
+`GET /tournaments/{slug}/markets/{id}` includes tournament-scoped orderbook
+levels and reported best prices. The parser checks reported best bid/ask against
+the supplied levels and keeps fractional sizes as `Decimal`. That response has
+no documented book event timestamp; it is parsed for read-only inspection but
+not promoted to a healthy freshness-sensitive canonical quote.
+
+The docs describe tournament markets as a distinct scoped view with tournament-
+specific exchange prices; never fall back to global `latestPrice` or infer
+mapping equivalence from market titles. Tournament positions carry FIFO lots and
+can return 409 when held exchanges have no valuation. Keep contract/rule
+interpretation separate from parsing. The settlement guide notes control
+questions/runoffs can require manual settlement; no parser infers an outcome
+from a market label. Restricted admin endpoints are out of scope.
 
 Official references: [API docs](https://sig.thesuper.market/api/v1/docs),
 [API changelog](https://sig.thesuper.market/docs/changelog?page=2),
@@ -67,11 +95,10 @@ Official references: [API docs](https://sig.thesuper.market/api/v1/docs),
 
 ## Next offline work and gates
 
-1. Add versioned, sanitized fixtures for discovery, book snapshot, delta, and
-   reconnect/failure cases; fixtures must not contain account data or secrets.
-2. Implement venue DTO parsers with strict field sets, bounded payloads, exact
-   decimal strings, and explicit venue/token identifiers. Keep adapters
-   separate from canonical domain and strategy logic.
+1. Confirm Kalshi sequence scope and complete Polymarket stream recovery
+   semantics before connecting transports.
+2. Refresh each market's metadata and settlement rules before approving any
+   mapping; parser success does not confer market equivalence.
 3. Preserve fractional venue sizes as exact decimals at the adapter boundary;
    do not round them into the current whole-share domain quantity. Resolve that
    domain decision before converting such sizes into canonical quantities.

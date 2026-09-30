@@ -6,8 +6,13 @@ from pathlib import Path
 import pytest
 
 from susqali.adapters.kalshi import orderbook
-from susqali.adapters.kalshi.orderbook import KalshiBookError, KalshiOrderBook
-from susqali.domain.values import Price
+from susqali.adapters.kalshi.orderbook import (
+    KalshiBookError,
+    KalshiBookSyncState,
+    KalshiOrderBook,
+    SyncFault,
+)
+from susqali.domain.values import Identifier, Price
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kalshi"
 
@@ -19,6 +24,8 @@ def test_official_schema_snapshot_and_delta_fixture() -> None:
     updated = book.apply_delta(delta_raw)
 
     assert (book.sequence, updated.sequence) == (2, 3)
+    assert book.sending_timestamp.isoformat() == "2026-09-29T20:00:00+00:00"
+    assert updated.sending_timestamp.isoformat() == "2026-09-29T20:00:01+00:00"
     assert book.market_ticker.value == "FED-23DEC-T3.00"
     assert book.best_quote().yes_bid == Price.from_string("0.2200")
     assert book.best_quote().yes_bid_size == Decimal("333.00")
@@ -32,6 +39,7 @@ def test_snapshot_levels_are_order_independent_and_empty_sides_allowed() -> None
     raw = json.dumps(
         {
             "type": "orderbook_snapshot",
+            "sending_ts_ms": 0,
             "sid": 1,
             "seq": 0,
             "msg": {
@@ -61,7 +69,7 @@ def test_snapshot_levels_are_order_independent_and_empty_sides_allowed() -> None
             "Market",
         ),
         (lambda raw: raw.replace('"delta_fp":"-54.00"', '"delta_fp":"-400.00"'), "negative depth"),
-        (lambda raw: raw.replace('"ts_ms":1669149841000', '"ts_ms":1669149841001'), "timestamps"),
+        (lambda raw: raw.replace('"ts_ms":1790712000000', '"ts_ms":1790712000001'), "timestamps"),
         (lambda raw: raw.replace('"side":"yes"', '"side":"other"'), "side"),
     ],
 )
@@ -80,10 +88,12 @@ def test_delta_faults_reject_without_mutating_prior_state(
     "raw",
     [
         b'{"type":"orderbook_snapshot","type":"orderbook_snapshot"}',
-        b'{"type":"orderbook_snapshot","sid":true,"seq":0,"msg":{}}',
-        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"extra":0,"msg":{}}',
-        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5000001","1"]],"no_dollars_fp":[]}}',
-        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5","NaN"]],"no_dollars_fp":[]}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":0,"sid":true,"seq":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":0,"sid":1,"seq":0,"extra":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":true,"sid":1,"seq":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":-1,"sid":1,"seq":0,"msg":{}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":0,"sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5000001","1"]],"no_dollars_fp":[]}}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":0,"sid":1,"seq":0,"msg":{"market_ticker":"M","market_id":"id","yes_dollars_fp":[["0.5","NaN"]],"no_dollars_fp":[]}}',
     ],
 )
 def test_invalid_snapshot_contracts_fail_closed(raw: bytes) -> None:
@@ -111,7 +121,7 @@ def test_delta_can_add_and_remove_depth_on_both_binary_sides() -> None:
     [
         b"not-json",
         b"[]",
-        b'{"type":"orderbook_snapshot","sid":1,"seq":0,"msg":{},"type":"duplicate"}',
+        b'{"type":"orderbook_snapshot","sending_ts_ms":0,"sid":1,"seq":0,"msg":{},"type":"duplicate"}',
     ],
 )
 def test_bad_json_and_non_object_messages_fail(raw: bytes) -> None:
@@ -168,7 +178,7 @@ def test_snapshot_schema_and_levels_fail_closed(mutate: Callable[[str], str], me
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("ts", "not-a-time"), ("ts", "2022-11-22T20:44:01"), ("ts_ms", True)],
+    [("ts", "not-a-time"), ("ts", "2026-09-29T20:00:00"), ("ts_ms", True)],
 )
 def test_delta_timestamp_fields_must_be_well_formed(field: str, value: object) -> None:
     book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
@@ -211,3 +221,53 @@ def test_venue_size_bound_is_enforced_without_rounding() -> None:
     with pytest.raises(KalshiBookError, match="size bound"):
         book.apply_delta(json.dumps(delta))
     assert book.best_quote().yes_bid_size == Decimal("999999999999999999.999999")
+
+
+def test_sync_state_invalidates_on_gap_and_recovers_only_on_snapshot() -> None:
+    ticker = Identifier("FED-23DEC-T3.00")
+    awaiting = KalshiBookSyncState(ticker)
+    assert awaiting.resnapshot_required and awaiting.usable_book is None
+    assert awaiting.accept_delta(b"malformed") == awaiting  # gated before parsing
+    with pytest.raises(KalshiBookError, match="desynchronized"):
+        awaiting.get_snapshot_request(1)
+
+    synced = awaiting.accept_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    assert synced.synchronized and synced.fault is None
+    assert synced.usable_book is not None
+
+    gap = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    gap["seq"] = 4
+    rejected = synced.accept_delta(json.dumps(gap))
+    assert rejected.resnapshot_required
+    assert rejected.fault == SyncFault.DELTA_REJECTED
+    assert rejected.usable_book is None
+    assert rejected.book == synced.book  # last good snapshot retained, but unusable
+    assert rejected.get_snapshot_request(9) == {
+        "id": 9,
+        "cmd": "update_subscription",
+        "params": {
+            "sid": 2,
+            "market_tickers": [ticker.value],
+            "action": "get_snapshot",
+        },
+    }
+    with pytest.raises(KalshiBookError, match="request identifier"):
+        rejected.get_snapshot_request(-1)
+
+    # Even a now-contiguous delta cannot heal the gap; only a replacement snapshot can.
+    still_waiting = rejected.accept_delta((FIXTURES / "orderbook_delta.json").read_bytes())
+    assert still_waiting == rejected
+    recovered = rejected.accept_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    assert recovered.synchronized and recovered.usable_book is not None
+    resumed = recovered.accept_delta((FIXTURES / "orderbook_delta.json").read_bytes())
+    assert resumed.synchronized and resumed.usable_book is not None
+    assert resumed.usable_book.sequence == 3
+
+
+def test_sync_state_wrong_market_snapshot_is_rejected() -> None:
+    wrong_ticker = Identifier("OTHER-MARKET")
+    state = KalshiBookSyncState(wrong_ticker)
+    rejected = state.accept_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    assert not rejected.synchronized
+    assert rejected.fault == SyncFault.SNAPSHOT_REJECTED
+    assert rejected.usable_book is None

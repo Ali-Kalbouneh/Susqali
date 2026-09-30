@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 
 from susqali.domain.values import DomainError, Identifier, Price
 
@@ -106,6 +107,15 @@ def _timestamp(value: object, timestamp_ms: object) -> datetime:
     return parsed_utc
 
 
+def _timestamp_from_ms(value: object) -> datetime:
+    if type(value) is not int or not 0 <= value <= 253_402_300_799_999:
+        raise KalshiBookError("Invalid server timestamp")
+    try:
+        return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=value)
+    except OverflowError:
+        raise KalshiBookError("Invalid server timestamp") from None
+
+
 def _load(raw: str | bytes) -> dict[str, object]:
     try:
         encoded = raw.encode("utf-8") if isinstance(raw, str) else raw
@@ -120,13 +130,18 @@ def _load(raw: str | bytes) -> dict[str, object]:
     return _object(value)
 
 
-def _envelope(raw: str | bytes, expected_type: str) -> tuple[int, int, dict[str, object]]:
+def _envelope(raw: str | bytes, expected_type: str) -> tuple[int, int, datetime, dict[str, object]]:
     envelope = _load(raw)
-    if set(envelope) != {"type", "sid", "seq", "msg"}:
+    if set(envelope) != {"type", "sending_ts_ms", "sid", "seq", "msg"}:
         raise KalshiBookError("Unsupported envelope fields")
     if envelope["type"] != expected_type:
         raise KalshiBookError("Unexpected message type")
-    return _integer(envelope["sid"]), _integer(envelope["seq"]), _object(envelope["msg"])
+    return (
+        _integer(envelope["sid"]),
+        _integer(envelope["seq"]),
+        _timestamp_from_ms(envelope["sending_ts_ms"]),
+        _object(envelope["msg"]),
+    )
 
 
 def _levels(value: object) -> tuple[PriceLevel, ...]:
@@ -150,6 +165,7 @@ class KalshiOrderBook:
 
     subscription_id: int
     sequence: int
+    sending_timestamp: datetime
     market_ticker: Identifier
     market_id: Identifier
     yes_bids: tuple[PriceLevel, ...]
@@ -158,7 +174,7 @@ class KalshiOrderBook:
 
     @classmethod
     def from_snapshot(cls, raw: str | bytes) -> KalshiOrderBook:
-        sid, sequence, message = _envelope(raw, "orderbook_snapshot")
+        sid, sequence, sending_timestamp, message = _envelope(raw, "orderbook_snapshot")
         if set(message) != {"market_ticker", "market_id", "yes_dollars_fp", "no_dollars_fp"}:
             raise KalshiBookError("Unsupported snapshot fields")
         try:
@@ -169,6 +185,7 @@ class KalshiOrderBook:
         book = cls(
             sid,
             sequence,
+            sending_timestamp,
             ticker,
             market_id,
             _levels(message["yes_dollars_fp"]),
@@ -179,7 +196,7 @@ class KalshiOrderBook:
 
     def apply_delta(self, raw: str | bytes) -> KalshiOrderBook:
         """Return a new book; on any fault, leave this snapshot untouched."""
-        sid, sequence, message = _envelope(raw, "orderbook_delta")
+        sid, sequence, sending_timestamp, message = _envelope(raw, "orderbook_delta")
         if set(message) != {
             "market_ticker",
             "market_id",
@@ -218,6 +235,7 @@ class KalshiOrderBook:
         updated_book = KalshiOrderBook(
             self.subscription_id,
             sequence,
+            sending_timestamp,
             self.market_ticker,
             self.market_id,
             updated if side == "yes" else self.yes_bids,
@@ -245,3 +263,67 @@ class KalshiOrderBook:
             best_no_bid.price.complement() if best_no_bid else None,
             best_no_bid.size if best_no_bid else Decimal(0),
         )
+
+
+class SyncFault(StrEnum):
+    AWAITING_SNAPSHOT = "awaiting_snapshot"
+    SNAPSHOT_REJECTED = "snapshot_rejected"
+    DELTA_REJECTED = "delta_rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class KalshiBookSyncState:
+    """Fail-closed snapshot/delta synchronizer for exactly one market ticker."""
+
+    market_ticker: Identifier
+    book: KalshiOrderBook | None = None
+    synchronized: bool = False
+    fault: SyncFault | None = SyncFault.AWAITING_SNAPSHOT
+
+    @property
+    def resnapshot_required(self) -> bool:
+        return not self.synchronized
+
+    @property
+    def usable_book(self) -> KalshiOrderBook | None:
+        return self.book if self.synchronized else None
+
+    def accept_snapshot(self, raw: str | bytes) -> KalshiBookSyncState:
+        """A valid full snapshot is the only way to establish or restore sync."""
+        try:
+            book = KalshiOrderBook.from_snapshot(raw)
+            if book.market_ticker != self.market_ticker:
+                raise KalshiBookError("Snapshot market mismatch")
+        except KalshiBookError:
+            return KalshiBookSyncState(
+                self.market_ticker, self.book, False, SyncFault.SNAPSHOT_REJECTED
+            )
+        return KalshiBookSyncState(self.market_ticker, book, True, None)
+
+    def accept_delta(self, raw: str | bytes) -> KalshiBookSyncState:
+        """Any rejected update invalidates usability until a full snapshot arrives."""
+        if self.book is None or not self.synchronized:
+            return self
+        try:
+            book = self.book.apply_delta(raw)
+        except KalshiBookError:
+            return KalshiBookSyncState(
+                self.market_ticker, self.book, False, SyncFault.DELTA_REJECTED
+            )
+        return KalshiBookSyncState(self.market_ticker, book, True, None)
+
+    def get_snapshot_request(self, request_id: int) -> dict[str, object]:
+        """Build the documented recovery command; transport is deliberately absent."""
+        if self.synchronized or self.book is None:
+            raise KalshiBookError("A resnapshot request requires a desynchronized book")
+        if type(request_id) is not int or request_id < 0:
+            raise KalshiBookError("Invalid request identifier")
+        return {
+            "id": request_id,
+            "cmd": "update_subscription",
+            "params": {
+                "sid": self.book.subscription_id,
+                "market_tickers": [self.market_ticker.value],
+                "action": "get_snapshot",
+            },
+        }
