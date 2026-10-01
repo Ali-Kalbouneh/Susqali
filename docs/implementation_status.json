@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 4,
-  "active_workstream": "MICRO-LEARN-01 attribution; MACRO-SIM-01 recorded taker simulation review pending",
+  "active_workstream": "Offline application integration; MACRO-LEARN-01 reviewed by user delegation",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -24,7 +24,12 @@
     "MICRO-SIM-02",
     "MICRO-REVIEW-04",
     "MICRO-SIM-03",
-    "MICRO-REVIEW-05"
+    "MICRO-REVIEW-05",
+    "MICRO-LEARN-01",
+    "MICRO-LEARN-02",
+    "MICRO-LEARN-03",
+    "MICRO-LEARN-04",
+    "MICRO-REVIEW-06"
   ],
   "completed_macro_checkpoints": [
     {
@@ -51,6 +56,11 @@
       "id": "MACRO-SIM-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
       "review_status": "PENDING_USER_REVIEW"
+    },
+    {
+      "id": "MACRO-LEARN-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS_BY_DELEGATION"
     }
   ],
   "pending_user_reviews": [
@@ -65,18 +75,18 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 846,
-    "coverage_percent": "95.94",
+    "tests_passed": 943,
+    "coverage_percent": "96.05",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-REVIEW-05_PASS_WITH_LIMITATIONS; MACRO-SIM-01_PASS_WITH_LIMITATIONS_REVIEW_PENDING; isolated staged scope excludes untracked research work",
-    "replay": "foundation-v1.json, finance-v2.json, bot-simulation-v1.json and bot-recording-v1.json; recorded holdings/fees/settlement, interrupted persistence, process restart, partial/missed fault injection",
-    "type_checked_files": 83,
-    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-05",
-    "remote_ci": "not_run_for_current_work"
+    "checkpoint": "MICRO-REVIEW-06_PASS_WITH_LIMITATIONS; MACRO-LEARN-01_DELEGATED_REVIEW_ACCEPTED_WITH_LIMITATIONS; isolated staged scope",
+    "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
+    "type_checked_files": 96,
+    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-06",
+    "remote_ci": "Not verified for current reviewed commit"
   },
   "current_code_revision": {
-    "base_commit": "a72f129",
-    "working_tree": "Reviewed recorded replay with market-evidence timing, outage persistence reset, kill-switch configuration identity and bounded fees; independent research work excluded"
+    "base_commit": "ca059e6",
+    "working_tree": "Reviewed recorded research with availability-time measurements, shared challenger cost reservations, mining policy version identity, and artifact error handling; concurrent application work excluded"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -100,12 +110,17 @@
     "Durable account snapshots and exact restart comparisons are local SQLite primitives; no venue transport or authenticated response parser populates them",
     "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; fake order responses model behavior rather than the complete response schema",
     "Recorded simulation starts flat, uses synthetic canonical evidence and explicit synthetic fees; maker intents wait without integrated resting-flow evidence",
-    "Simulation snapshots retain cumulative order history; local no-op-heavy resource profile is not a production soak or busy-market SLO"
+    "Simulation snapshots retain cumulative order history; local no-op-heavy resource profile is not a production soak or busy-market SLO",
+    "Research training/freeze provenance is caller asserted; checksums do not authenticate it; no automatic promotion or production model fitting",
+    "Sparse synthetic research baseline has ten unavailable timed markouts and three unavailable equity marks; marked drawdown is not a complete bound",
+    "Markout joins may scale quadratically; per-fill horizon marks remain separate from detector attribution summaries",
+    "Hypothesis miner covers reference-value execution review, not every strategy family; observed capacity is per dataset and confidence is heuristic",
+    "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service"
   ],
   "next_independent_tasks": [
-    "Complete MICRO-LEARN-01 attribution and calibration metrics; then time-split lead-lag and champion/challenger research",
+    "Wire typed public research measurement policy into application configuration and offline diagnostics without relaxing exposure caps",
     "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
     "Refresh each mapping's live metadata and settlement rules before any mapping approval"
   ],
-  "updated_at": "2026-10-01T03:05:51.432992Z"
+  "updated_at": "2026-10-01T04:02:27.870348Z"
 }

@@ -2,9 +2,9 @@
   "schema_version": 1,
   "recording": "synthetic canonical three-venue events; not live venue evidence",
   "source_sha256": "e3514b3dde6eea59d683ba46b7de702f5437ed0bb00857386e3c7334a88ce1a9",
-  "config_hash": "a640d05d1a2e67c20be72e57b7999303b5bdf53a4d45dd74b55f798636cc5507",
+  "config_hash": "4456e85a353262b7325b6a0aa71ee82ec770a8765a274746e53fe7af5156eede",
   "recording_hash": "378333489685a1df1a379bc0163a6d9d206b2f98c46d7fef47a995a959d97c86",
-  "result_digest": "e2d1a38467dbe8183637dd39fc5496299fd2c11c030bf0db2166033f5ead69e9",
+  "result_digest": "a9e4af023b688331e6e4b7c88da8e1b89bb7cbb6bb2a1d094d36494b32370195",
   "net_pnl": "9.920000",
   "maximum_drawdown": "2.080000",
   "live_orders_submitted": 0

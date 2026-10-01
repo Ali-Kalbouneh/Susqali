@@ -402,3 +402,50 @@ kill switch because it affects decisions even though account balances and
 positions are rebuilt dynamically. Synthetic fees and initial cash use bounded
 Decimal inputs before arithmetic. The corrected baseline intentionally removes
 one purchase that had been triggered by repeated evaluation of the same quotes.
+
+## 2026-10-01 — D035: research lineage is evidence, not trading authority
+
+Recorded research retains the actual financial decision trace rather than
+reconstructing its fair probability after execution. Attribution accepts one
+terminal simulated fill result per order; conflicting or differently identified
+duplicates fail closed. This is not an incremental live-fill ledger. YES markouts
+use executable bids; NO markouts use complemented asks, with fresh healthy quotes
+and sufficient recorded liquidation depth. Fees, measurement windows, rounding,
+policy parameters and dataset identities enter the research artifact hash.
+
+Portfolio equity marks require aggregate held quantity to fit remaining recorded
+depth. Missing marks are counted, never interpolated. Champion/challenger drawdown
+differences are unavailable when either replay has missing equity marks; the
+simulator's marked drawdown remains a partial-observation statistic.
+
+Frozen models must precede evaluation; lead-lag evaluation purges labels crossing
+the training boundary and enforces embargo. Correlation is not causal evidence,
+training timestamps are caller assertions, and sparse synthetic samples cannot
+establish profitability. Proposal capacity describes observed dataset fills, not
+daily capacity. Rejected mechanisms remain suppressed in the supplied registry.
+Research artifacts are checksum-addressed, atomic, public summaries; checksums do
+not authenticate provenance. No automatic promotion, production model mutation,
+venue transport, credential access or execution authorization is introduced.
+
+## 2026-10-01 — D035: research availability and policy provenance
+
+Offline measurements cannot observe a quote before its recorded event becomes
+available to replay, even if wire receipt was earlier. Research quote copies use
+that availability time for markout and lead-lag joins; source records are preserved
+unchanged, and artifacts identify the measurement-clock convention.
+
+Shared challenger risk includes per-contract cost reservations. Hypothesis version
+identity includes dataset and minimum-sample policy because changing that policy
+changes confidence and warning semantics. Terminal rejection suppression still
+uses stable hypothesis identity across versions. These corrections do not grant
+promotion or execution authority.
+
+
+## 2026-10-01 — D036: user-delegated MACRO-LEARN-01 review
+
+The user explicitly instructed Codex to perform the pending review on their
+behalf. This later instruction supersedes the personal-review requirement for
+MACRO-LEARN-01 only. Record the reviewer as Codex by user delegation and accept
+the offline capability with documented limitations. Do not interpret delegation
+as personal code inspection, approval of other pending checkpoints, model
+promotion, live orders, canary trading, credentials or infrastructure authorization.
