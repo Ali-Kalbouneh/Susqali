@@ -255,3 +255,81 @@ def test_legacy_remote_archive_cannot_claim_new_source_verified(
     with pytest.raises(JournalError, match="remote_source_conflict"):
         backup_latest(tmp_path, BUCKET, runner=remote)
     assert wire.verify()[0] == 1
+
+
+def with_context(directory: Path, journal: LiveJournal) -> Path:
+    from susqali.app.captured_shadow import replay_captured
+    from susqali.operations.research_config import load_research_config
+
+    config = load_research_config(Path("config/research.toml"))
+    replay = replay_captured(journal.events(), config)
+    summary = directory / f"summary-{SEGMENT}.json"
+    summary.write_text(
+        json.dumps(
+            {
+                "segment": SEGMENT,
+                "previous_segment": None,
+                "research_policy": config.public_summary(),
+                "research_config_hash": config.config_hash,
+                "replay_configuration_sha256": replay.config_hash,
+                "blocked_shadow_sha256": replay.digest(),
+                "hypothetical_account": True,
+                "unrelated_debug_data": "private-sentinel",
+            }
+        )
+    )
+    return summary
+
+
+def test_remote_context_restores_original_policy_and_pruning_requires_it(tmp_path: Path) -> None:
+    import zipfile
+
+    journal = captured(tmp_path)
+    summary = with_context(tmp_path, journal)
+    remote = Remote(tmp_path)
+    backup_latest(tmp_path, BUCKET, runner=remote)
+    with zipfile.ZipFile(tmp_path / "remote.zip") as z:
+        assert "context.json" in z.namelist()
+        assert b"private-sentinel" not in z.read("context.json")
+    assert (
+        prune_verified(tmp_path, "b" * 32, BUCKET, runner=remote, at=event().at + timedelta(days=2))
+        == 5
+    )
+    assert not summary.exists()
+
+
+def test_preexisting_archive_cannot_claim_added_context_and_prune_it(tmp_path: Path) -> None:
+    journal = captured(tmp_path)
+    remote = Remote(tmp_path)
+    backup_latest(tmp_path, BUCKET, runner=remote)
+    summary = with_context(tmp_path, journal)
+    with pytest.raises(JournalError, match="remote_context_conflict"):
+        backup_latest(tmp_path, BUCKET, runner=remote)
+    with pytest.raises(JournalError, match="remote_context_conflict"):
+        prune_verified(tmp_path, "b" * 32, BUCKET, runner=remote, at=event().at + timedelta(days=2))
+    assert summary.exists() and journal.path.exists()
+
+
+@pytest.mark.parametrize(
+    "kind", ["oversized", "nonobject", "wrong_segment", "symlink", "duplicate"]
+)
+def test_bad_summary_cannot_be_archived_as_policy_context(tmp_path: Path, kind: str) -> None:
+    journal = captured(tmp_path)
+    summary = with_context(tmp_path, journal)
+    if kind == "oversized":
+        summary.write_bytes(b"x" * 65537)
+    elif kind == "nonobject":
+        summary.write_text("[]")
+    elif kind == "wrong_segment":
+        raw = json.loads(summary.read_bytes())
+        raw["segment"] = "b" * 32
+        summary.write_text(json.dumps(raw))
+    elif kind == "symlink":
+        other = tmp_path / "other.json"
+        summary.rename(other)
+        summary.symlink_to(other)
+    elif kind == "duplicate":
+        summary.write_text('{"segment":"a","segment":"b"}')
+    with pytest.raises((JournalError, ValueError)):
+        backup_latest(tmp_path, BUCKET, runner=Remote(tmp_path))
+    assert not (tmp_path / f"upload-{SEGMENT}.json").exists()

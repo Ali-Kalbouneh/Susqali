@@ -77,16 +77,50 @@ uv pip install --python "$release/.venv/bin/python" --no-deps susqali-0.1.0-py3-
 chmod -R a+rX /opt/susqali
 BOT_MODE=shadow "$release/.venv/bin/susqali" check-config
 "$release/.venv/bin/susqali" replay tests/fixtures/replay/foundation-v1.jsonl
+# Finish any in-progress archive before switching both application and maintenance.
+# Older releases may not yet have maintenance installed.
+maintenance_enabled=false
+resume_maintenance() {
+  if $maintenance_enabled; then
+    systemctl start susqali-maintenance.timer || true
+  fi
+}
+maintenance_busy() {
+  local service_state
+  service_state=$(systemctl show susqali-maintenance.service --property=ActiveState --value)
+  [[ $service_state != inactive && $service_state != failed ]]
+}
+trap resume_maintenance EXIT
+if systemctl is-enabled susqali-maintenance.timer >/dev/null 2>&1; then
+  maintenance_enabled=true
+  systemctl stop susqali-maintenance.timer
+  for attempt in {1..120}; do
+    if ! maintenance_busy; then
+      break
+    fi
+    sleep 2
+  done
+  if maintenance_busy; then
+    systemctl start susqali-maintenance.timer
+    printf 'Maintenance is still active; release switch refused\n' >&2
+    exit 1
+  fi
+fi
 if [[ -L /opt/susqali/current ]]; then
   ln -sfn "$(readlink /opt/susqali/current)" /opt/susqali/previous
 fi
 ln -s "$release" /opt/susqali/.current-new
 mv -T /opt/susqali/.current-new /opt/susqali/current
 install -m 0644 infra/susqali-capture.service /etc/systemd/system/susqali-capture.service
+install -m 0644 infra/susqali-maintenance.service /etc/systemd/system/susqali-maintenance.service
+install -m 0644 infra/susqali-maintenance.timer /etc/systemd/system/susqali-maintenance.timer
 mkdir -p /etc/systemd/system/susqali-capture.service.d
 printf '[Service]\nExecStartPre=/usr/bin/mountpoint -q /var/lib/susqali\n' > /etc/systemd/system/susqali-capture.service.d/mount.conf
 systemctl daemon-reload
 systemctl enable susqali-capture.service
 systemctl restart susqali-capture.service
 systemctl is-active susqali-capture.service
+if $maintenance_enabled; then
+  systemctl start susqali-maintenance.timer
+fi
 printf 'Shadow worker installed; live-order authority remains disabled\n'

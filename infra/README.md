@@ -17,7 +17,7 @@ notifications reach a retained SQS inbox; no external recipient is configured.
 
 `bootstrap.sh` mounts only the explicitly supplied retained volume and installs
 an immutable manifest/checksum-verified release with hash-locked dependencies.
-The release is at `/opt/susqali/releases/799cc2e`, selected by `/opt/susqali/current`.
+Each release is at `/opt/susqali/releases/<commit>`, selected by `/opt/susqali/current`.
 It runs as the unprivileged `susqali` system user. Python 3.13 and uv 0.12.20 are
 pinned. No credentials are placed in releases or environment files. Systemd
 removes human AWS credential variables and ignores shared credential/config files;
@@ -25,7 +25,9 @@ the application uses the instance role and retrieves secrets into memory.
 
 `infra/susqali-capture.service` restarts on failure and checks the mounted data
 volume. `susqali-maintenance.service` and its timer run from tested immutable
-operations code. The timer uploads a completed, verified canonical journal archive,
+application release code. The bootstrap waits for current maintenance before switching
+the shared release and restarts the timer even on exit. The release bundle must include
+`scripts/maintain_shadow.py` and both maintenance units. The timer uploads a completed, verified canonical journal archive,
 downloads it into a fresh private directory and verifies its checksums, chain and
 exact replay-export equality. Only after this succeeds does a private upload
 receipt appear. Old local files are retained for at least 24 hours and remote
@@ -85,3 +87,10 @@ complete source retention and the remaining acceptance evidence are established.
 Local validation: `uv tool run --from cfn-lint==1.57.1 cfn-lint infra/shadow.json`
 and `cfn-guard validate --data infra/shadow.json --rules infra/guard`. These local
 checks are distinct from CloudFormation account-aware validation and runtime tests.
+
+Schema-3 archives also preserve a bounded public research-policy snapshot and
+previous-segment link. Restore must reproduce the original blocked replay digest
+using that saved policy. Maintenance compares the context before verification
+receipts and pruning; legacy archives do not gain a policy-history claim. Source
+deltas may still depend on earlier segments, and original control-frame coverage
+remains incomplete.

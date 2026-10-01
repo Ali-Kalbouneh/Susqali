@@ -40,7 +40,8 @@
     "MICRO-SHADOW-02",
     "MICRO-EXEC-04",
     "MICRO-AWS-01",
-    "MICRO-AWS-02"
+    "MICRO-AWS-02",
+    "MICRO-SHADOW-03"
   ],
   "completed_macro_checkpoints": [
     {
@@ -86,14 +87,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1290,
-    "coverage_percent": "95.52",
+    "tests_passed": 1345,
+    "coverage_percent": "95.57",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 154,
-    "dependency_audit": "Both 735ff18 CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 code 735ff18 push 36904314970 and pull request 36904320214 PASS; readiness follow-up CI pending",
+    "type_checked_files": 158,
+    "dependency_audit": "Both 1f45f71 CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 1f45f71 push 36908412143 and pull request 36908418636 PASS; policy/archive follow-up CI pending",
     "build": "Offline sdist/wheel build PASS; follow-up installed-wheel smoke recorded in checkpoint log"
   },
   "current_code_revision": {
@@ -109,7 +110,7 @@
   "known_issues": [
     "Remote CI status is tracked on the review pull request",
     "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
-    "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration",
+    "Reference blend remains uncalibrated; schema-2 typed valuation parameters are now wired to capture replay and policy-linked archives are locally tested, with runtime acceptance pending",
     "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval",
     "Internal millionth prices and whole shares require venue-boundary validation",
     "Secret scan uses limited patterns, not comprehensive secret detection",
@@ -394,7 +395,7 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "735ff18d89a104b4c162d7f31b534eccba6da2f6",
+    "application_revision": "1f45f716add6175b8a9133834561ebdf3e59ca73",
     "operations_revision": "f034567",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
@@ -415,7 +416,7 @@
     "feeds_healthy": false,
     "shadow_ready": false,
     "order_submission_available": false,
-    "tests": 1221,
+    "tests": 1290,
     "source_wire_retention_verified": false
   },
   "source_recording_evidence": {
@@ -489,18 +490,23 @@
     "account_reconciled": false,
     "tests": 1255,
     "coverage_percent": "95.53",
-    "application_revision": "735ff18d89a104b4c162d7f31b534eccba6da2f6",
+    "application_revision": "1f45f716add6175b8a9133834561ebdf3e59ca73",
     "economic_entries": 1,
     "observed_entry_kind": "deposit",
     "observed_transaction_type": "OPENING_BALANCE",
     "opening_deposit_equals_seed": true,
     "collateral_components": 0,
-    "shared_history_checkpoint": false,
+    "shared_history_checkpoint": true,
     "stable_bracketed_reads": false,
-    "parallel_rounds_local_tested": true
+    "parallel_rounds_local_tested": true,
+    "parallel_rounds_runtime_tested": true,
+    "within_read_budget": true,
+    "opening_balance_only": true,
+    "repeated_order_projection_unchanged": false,
+    "repeated_fill_projection_unchanged": false
   },
   "fresh_rule_evidence": {
-    "status": "PUBLIC_PAGE_IDENTITY_VERIFIED_LOCAL_ADAPTER_TESTED",
+    "status": "DEPLOYED_THREE_VENUE_READ_ONLY_IDENTITY_AND_STRUCTURED_TERMS_VERIFIED",
     "market_id": "318",
     "terms_sha256": "61dec04c2929f5257b7c3a20b121522a2ae1ba53c735848f17e2f2318ecf119b",
     "settlement_date": "2026-11-04T17:00:00+00:00",
@@ -508,6 +514,23 @@
     "mapping_approved": false,
     "full_resolution_source_clause_available": false,
     "page_creator_identity_excluded": true,
-    "official_openapi_sha256": "8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c"
+    "official_openapi_sha256": "8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c",
+    "kalshi_rules_sha256": "55b7d2647ff0e272e513b302c498281a0207de19137fbfd16b3b094187395ed0",
+    "polymarket_rules_sha256": "3c4ef9b0f8c351ab0325600ce576d3770dab747abb17b2f43edbcb0080721920"
+  },
+  "capture_policy_archive_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "research_schema": 2,
+    "archive_schema": 3,
+    "typed_exact_valuation_parameters": true,
+    "policy_restored_without_current_configuration": true,
+    "original_replay_digest_enforced_on_restore": true,
+    "previous_segment_link_archived": true,
+    "legacy_archives_supported_without_policy_claim": true,
+    "unknown_authority_fields_rejected": true,
+    "parameters_untrained": true,
+    "source_replay_self_contained": false,
+    "tests": 1345,
+    "coverage_percent": "95.57"
   }
 }

@@ -613,3 +613,19 @@ retain sequential pagination plus outer cash brackets. Preserve well-formed
 Kalshi gap frames as evidence before invalidation; they never become usable quotes.
 The user's request for live trading as soon as possible prioritizes this work;
 canary order creation still requires its explicit stage approval and passed gates.
+
+## 2026-10-01 — D051: replay uses saved research policy, not current defaults
+
+Configure reference, uncertainty, edge and timing in strict public TOML with exact
+Decimal strings. Preserve explicit schema-1 migration defaults. Financial risk,
+mapping and account gates remain outside this research policy. Mark the estimator
+uncalibrated rather than claiming fitted or verified training provenance.
+
+Archive a complete bounded public policy snapshot, its configuration hash, the
+replay digest and prior-segment link. On restore, reconstruct the snapshot and
+require the original decision digest; do not silently replay old data with today's
+policy. Never archive arbitrary diagnostics or account data as context. Policy
+hashes prove internal consistency, not venue provenance or genuine model training.
+Legacy archives without policy context keep that limitation. Select application
+and maintenance from one committed release and wait for existing maintenance
+before switching. No canary authorization follows from these changes.

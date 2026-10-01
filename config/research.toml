@@ -1,5 +1,5 @@
 # Public offline inputs, not venue fee schedules or account balances.
-schema_version = 1
+schema_version = 2
 simulated_starting_balance = "100000"
 queue_model = "conservative"
 
@@ -12,3 +12,33 @@ settlement_fee_per_share = "0.001"
 horizons_ms = [1000, 5000, 30000, 300000, 3600000]
 maximum_delay_ms = 1000
 maximum_age_ms = 5000
+
+# Uncalibrated research estimator. Mapping/account/execution gates stay false.
+[valuation.reference]
+maximum_age_ms = 5000
+age_decay_tau_ms = 2500
+sigma_epsilon = "0.0001"
+kalshi_reliability = "1"
+polymarket_reliability = "1"
+decimal_precision = 50
+
+[valuation.uncertainty]
+maximum_age_ms = 5000
+floor = "1"
+spread_scale = "1"
+disagreement_scale = "1"
+staleness_scale = "1"
+maximum = "1"
+decimal_precision = 50
+
+[valuation.edge]
+maximum_age_ms = 5000
+uncertainty_aversion = "1"
+minimum_edge = "1"
+decimal_precision = 50
+
+[valuation.timing]
+minimum_edge = "1"
+minimum_distinct_snapshots = 1
+minimum_persistence_seconds = 0
+debounce_seconds = 0

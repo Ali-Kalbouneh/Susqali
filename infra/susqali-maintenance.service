@@ -18,7 +18,7 @@ Environment=AWS_SHARED_CREDENTIALS_FILE=/dev/null
 UnsetEnvironment=AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 EnvironmentFile=/etc/susqali-maintenance.env
 ExecStartPre=/usr/bin/mountpoint -q /var/lib/susqali
-ExecStart=/opt/susqali/current/.venv/bin/python /opt/susqali/ops/current/maintain_shadow.py --directory /var/lib/susqali/capture --bucket ${ARCHIVE_BUCKET} --log-group ${LOG_GROUP}
+ExecStart=/opt/susqali/current/.venv/bin/python /opt/susqali/current/scripts/maintain_shadow.py --directory /var/lib/susqali/capture --bucket ${ARCHIVE_BUCKET} --log-group ${LOG_GROUP}
 TimeoutStartSec=240
 TimeoutStopSec=30
 KillSignal=SIGINT
@@ -34,4 +34,3 @@ LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 StandardOutput=journal
 StandardError=journal
-

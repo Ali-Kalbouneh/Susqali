@@ -1491,3 +1491,42 @@ coverage, strict mypy on 154 files, Ruff, secret/config/mapping/replay checks.
 Offline sdist/wheel build PASS. Latest deployed service 735ff18 is active with
 zero restarts; push and PR CI for 735ff18 passed dependency audit. This is not
 sustained shadow acceptance, complete source/control replay or live readiness.
+
+## 2026-10-01 — MICRO-SHADOW-03: typed policy and exact archived replay context
+
+Status: PASS WITH LIMITATIONS LOCALLY. Research TOML schema 2 supplies exact typed
+reference blend, uncertainty, edge and timing parameters to captured replay.
+Schema-1 artifacts migrate through explicit legacy defaults. Costs still derive
+from the research cost model; configured parameters cannot grant mappings,
+account reconciliation, positive risk caps or order availability.
+
+Continuous summaries retain the complete public research policy and canonical
+configuration hash. Archive schema 3 adds a validated context member containing
+that policy, its hash, the exact replay configuration/decision digests and the
+previous-segment link. Restore reconstructs the saved typed policy and reproduces
+the original digest even after current parameters change. Rehashed but altered
+context, injected authority, wrong policy hashes, unknown fields and differing
+replay results fail closed. Maintenance compares restored context before a receipt
+or pruning, retains legacy summaries without falsely claiming policy archival,
+and deletes a new summary only after repeated remote verification. Legacy v1/v2
+archives remain supported. The previous-segment link does not make a delta source
+segment independently replayable or establish complete wire/control capture.
+
+Package maintenance with the application release so the systemd unit selects
+matching code via the same immutable release symlink. Bootstrap waits for an
+in-progress oneshot, handles activating/deactivating states and restores the timer
+on exit. No CloudFormation resources or live-order authority change here.
+
+Verification: scripts/check.py PASS, 1,345 tests, 95.57% branch-aware coverage,
+strict mypy on 158 files, Ruff, secret/config/mapping/replay checks; offline build
+PASS. The fresh-wheel check is recorded with release validation. Runtime policy
+archive acceptance remains pending. The reference estimator is still untrained;
+this checkpoint does not demonstrate profitable calibration or sustained shadow.
+
+Deployed readiness follow-up: 1f45f71 is active with zero restarts. Both CI jobs
+passed. Actual three-venue rule reads verified AL-02 identity and the saved
+settlement mutation. A bounded parallel economic read succeeded within 30 seconds:
+zero orders/fills/positions, one exact opening deposit, unchanged economic history,
+zero collateral, shared order/fill checkpoint in the first round, but changed
+order/fill projections across repeated reads. Account reconciliation remains false.
+An earlier economic read failed closed with generic redacted output; retry succeeded.

@@ -35,9 +35,9 @@ def test_public_research_policy_is_explicit_and_stable(repo_root: Path) -> None:
 @pytest.mark.parametrize(
     ("before", "after"),
     [
-        ("schema_version = 1", "schema_version = true"),
-        ("schema_version = 1", "schema_version = 2"),
-        ("schema_version = 1", 'schema_version = 1\napi_key = "do-not-echo-secret"'),
+        ("schema_version = 2", "schema_version = true"),
+        ("schema_version = 2", "schema_version = 3"),
+        ("schema_version = 2", 'schema_version = 2\napi_key = "do-not-echo-secret"'),
         ('simulated_starting_balance = "100000"', "simulated_starting_balance = 100000.0"),
         ('simulated_starting_balance = "100000"', 'simulated_starting_balance = "NaN"'),
         ('simulated_starting_balance = "100000"', 'simulated_starting_balance = "-1"'),

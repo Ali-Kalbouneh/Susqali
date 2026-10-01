@@ -19,7 +19,9 @@ from susqali.domain.events import SourceStatus
 from susqali.domain.values import Venue, utc
 from susqali.operations.config import load_config
 from susqali.operations.health import check_health
+from susqali.simulation.recorded import _unique
 from susqali.storage.archive import archive_journal, restore_archive
+from susqali.storage.capture_context import capture_context, decode_context
 from susqali.storage.live import JournalError, LiveJournal
 from susqali.storage.source import SourceJournal
 
@@ -78,6 +80,23 @@ def feed_health(directory: Path, at: datetime) -> dict[str, bool]:
     return result
 
 
+def summary_context(directory: Path, segment: str) -> bytes | None:
+    summary = directory / f"summary-{segment}.json"
+    if not summary.exists():
+        return None
+    if summary.is_symlink() or summary.stat().st_size > 65536:
+        raise JournalError("maintenance_summary_invalid")
+    value = json.loads(summary.read_bytes(), object_pairs_hook=_unique)
+    if not isinstance(value, dict):
+        raise JournalError("maintenance_summary_invalid")
+    if "research_policy" not in value:
+        return None  # Legacy recording: never claim a policy-linked remote restore.
+    context = capture_context(value)
+    if decode_context(context)["segment"] != segment:
+        raise JournalError("maintenance_context_segment_conflict")
+    return context
+
+
 def backup_latest(directory: Path, bucket: str, *, runner: Runner = aws) -> str:
     raw = (directory / "health.json").read_bytes()
     if len(raw) > 4096:
@@ -94,8 +113,14 @@ def backup_latest(directory: Path, bucket: str, *, runner: Runner = aws) -> str:
     if archive.is_symlink():
         raise JournalError("maintenance_archive_invalid")
     evidence = directory / f"source-{segment}.sqlite3"
+    context = summary_context(directory, segment)
     if not archive.exists():
-        archive_journal(source, archive, source_evidence=evidence if evidence.exists() else None)
+        archive_journal(
+            source,
+            archive,
+            source_evidence=evidence if evidence.exists() else None,
+            context=context,
+        )
     if archive.stat().st_size > 50_000_000:
         raise JournalError("maintenance_archive_oversized")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -133,6 +158,10 @@ def backup_latest(directory: Path, bucket: str, *, runner: Runner = aws) -> str:
             raise JournalError("maintenance_remote_chain_conflict")
         if LiveJournal(restored / "journal.sqlite3").events() != journal.events():
             raise JournalError("maintenance_remote_replay_conflict")
+        if context is not None:
+            remote_context = restored / "context.json"
+            if not remote_context.is_file() or remote_context.read_bytes() != context:
+                raise JournalError("maintenance_remote_context_conflict")
         if evidence.exists():
             remote_source = restored / "source.sqlite3"
             if (
@@ -193,6 +222,7 @@ def prune_verified(
             or hashlib.sha256(archive.read_bytes()).hexdigest() != digest
         ):
             continue
+        context = summary_context(directory, segment)
         # Revalidate remote evidence immediately before removing local recovery files.
         with tempfile.TemporaryDirectory(dir=directory) as temporary:
             downloaded = Path(temporary) / "download.zip"
@@ -216,6 +246,10 @@ def prune_verified(
                 raise JournalError("maintenance_backup_missing")
             if LiveJournal(restored / "journal.sqlite3").events() != LiveJournal(backup).events():
                 raise JournalError("maintenance_remote_replay_conflict")
+            if context is not None:
+                remote_context = restored / "context.json"
+                if not remote_context.is_file() or remote_context.read_bytes() != context:
+                    raise JournalError("maintenance_remote_context_conflict")
             if source_evidence.exists():
                 remote_source = restored / "source.sqlite3"
                 if (
@@ -224,7 +258,7 @@ def prune_verified(
                     != SourceJournal(source_evidence).records()
                 ):
                     raise JournalError("maintenance_remote_source_conflict")
-        for name in (
+        for name in ((f"summary-{segment}.json",) if context is not None else ()) + (
             f"source-{segment}.sqlite3",
             f"source-{segment}.sqlite3-wal",
             f"source-{segment}.sqlite3-shm",
