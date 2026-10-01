@@ -1438,3 +1438,21 @@ resync on refresh, and best-effort revision semantics. Existing Polymarket
 snapshot-only recovery remains conservative. Source deltas spanning segments
 require prior segments; complete control/gap recording and live acceptance remain
 outstanding. No shadow, canary or live-order gate is passed by these local tests.
+
+## 2026-10-01 — live rotation and economic account witnesses
+
+Committed continuous release c94b9f6 passed clean installed-wheel smoke and both
+GitHub CI runs before activation on EC2. Actual unprivileged capture completed
+two linked segments, 98/102 canonical events and 16/18 source records, with
+identical replay and verified S3 archive receipts for each. Kalshi remained on
+connection epoch 1 across rotation. Susquehanna/Polymarket still have genuine
+reconnects; worker NRestarts=0. This short check is not sustained shadow acceptance.
+
+Read-only economic witnesses add explicitly scoped transactions/collateral
+GETs, bounded complete cursor walks, exact-number/schema/scope checks, duplicate
+and cycle rejection, repeated witness comparisons and privacy-minimized output.
+Nonempty economic history or outstanding collateral prevents a flat-seed claim.
+No raw account bodies are persisted. Shared local gate: 1,255 tests PASS, 95.53%
+coverage, Ruff, strict mypy on 152 files, secret/config/mapping/replay checks.
+This diagnostic does not prove an atomic account checkpoint or grant live orders.
+Runtime economic contract verification and true ledger reconciliation remain next.

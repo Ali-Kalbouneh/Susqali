@@ -394,7 +394,7 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "b6330ccfa65f7e479b079d6fe79cc3e85edd094f",
+    "application_revision": "c94b9f6ba4169239eda530c3456b9dc7a5d93dac",
     "operations_revision": "f034567",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
@@ -454,7 +454,7 @@
     "source_precrash_chain_sha256": "1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333"
   },
   "continuous_capture_evidence": {
-    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "status": "DEPLOYED_ROTATION_AND_REMOTE_RESTORE_VERIFIED_SHORT_RUN",
     "connections_independent_of_rotation": true,
     "immutable_quote_clocks_preserved": true,
     "diagnostic_quote_samples_bounded": 256,
@@ -469,6 +469,25 @@
       "Control and gap source frame recording remains incomplete",
       "A delta source segment may need prior segments for book reconstruction",
       "No sustained busy-market or 237-contract acceptance"
-    ]
+    ],
+    "application_revision": "c94b9f6ba4169239eda530c3456b9dc7a5d93dac",
+    "verified_segments": [
+      "92110e43bc8f4d478604ec96e4c76f0d",
+      "e8811e076f6a450c9881cced0b258e0e"
+    ],
+    "kalshi_connection_epoch_across_rotation": 1,
+    "process_restarts_during_observed_run": 0,
+    "sustained_shadow_acceptance": false
+  },
+  "economic_account_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "explicit_tournament_transactions_and_collateral": true,
+    "economic_coverage_and_pagination_enforced": true,
+    "exact_number_and_scope_tests_pass": true,
+    "repeated_economic_witness_without_authority": true,
+    "atomic_account_witness_available": false,
+    "account_reconciled": false,
+    "tests": 1255,
+    "coverage_percent": "95.53"
   }
 }

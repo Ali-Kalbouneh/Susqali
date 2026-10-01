@@ -60,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--profile", default="Susqali")
     account.add_argument("--region", default="us-east-2")
     account.add_argument("--instance-role", action="store_true")
+    account.add_argument("--economic", action="store_true")
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
     rules.add_argument("--secret-name", default="proj/Susqali")
@@ -163,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             reader = TournamentReadTransport(credential)
             if args.command == "probe-account":
-                result.update(probe_account(reader))
+                result.update(probe_account(reader, economic=args.economic))
             else:
                 selected = load_capture_markets(
                     tuple(args.market_ids) if args.market_ids else ("318",)

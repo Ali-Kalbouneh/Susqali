@@ -21,6 +21,8 @@ class TournamentEndpoint(StrEnum):
     INFO = "info"
     ORDERS = "orders"
     FILLS = "fills"
+    TRANSACTIONS = "transactions"
+    COLLATERAL = "collateral"
 
 
 def tournament_url(
@@ -38,7 +40,22 @@ def tournament_url(
     ):
         raise PublicReadError("invalid_tournament_request")
     base = f"https://sig.thesuper.market/api/v1/tournaments/{slug}"
-    if endpoint in (TournamentEndpoint.ORDERS, TournamentEndpoint.FILLS):
+    if endpoint is TournamentEndpoint.COLLATERAL:
+        if (
+            market_id is not None
+            or cursor is not None
+            or not isinstance(tournament_id, str)
+            or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", tournament_id) is None
+        ):
+            raise PublicReadError("tournament_scope_required")
+        return "https://sig.thesuper.market/api/v1/portfolio/collateral?" + urlencode(
+            {"tournamentId": tournament_id}
+        )
+    if endpoint in (
+        TournamentEndpoint.ORDERS,
+        TournamentEndpoint.FILLS,
+        TournamentEndpoint.TRANSACTIONS,
+    ):
         if market_id is not None or (
             cursor is not None
             and (
@@ -61,7 +78,7 @@ def tournament_url(
         else:
             if tournament_id is not None:
                 raise PublicReadError("unexpected_tournament_scope")
-            base += "/portfolio/fills"
+            base += "/portfolio/" + endpoint.value
         if cursor is not None:
             query["cursor"] = cursor
         return base + "?" + urlencode(query)
