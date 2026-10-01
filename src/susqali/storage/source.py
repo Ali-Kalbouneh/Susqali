@@ -105,7 +105,15 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
             for k, v in incoming.items()
             if k in {"delivery", "resyncRequired", "books", "trades", "bookDirty", "marketSettled"}
         }
-        delivery = body.get("delivery")
+        raw_delivery = body.get("delivery")
+        if not isinstance(raw_delivery, dict):
+            raise JournalError("source_schema_invalid")
+        delivery = {
+            key: value
+            for key, value in raw_delivery.items()
+            if key in {"revision", "previousRevision"}
+        }
+        body["delivery"] = delivery
         if (
             not isinstance(delivery, dict)
             or set(delivery) != {"revision", "previousRevision"}

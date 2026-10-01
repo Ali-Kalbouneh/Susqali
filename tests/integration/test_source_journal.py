@@ -258,6 +258,12 @@ def test_batch_redaction_preserves_adapter_state_and_gap_semantics(repo_root: Pa
     from tests.unit.test_susq_stream import TID, batch, state
 
     raw = batch()
+    raw["delivery"].update(
+        correlationId="private-correlation",
+        model="market_book",
+        sourceSequenceFrom=11,
+        sourceSequenceThrough=11,
+    )
     raw["trades"] = [
         {
             "marketId": 318,
@@ -274,6 +280,7 @@ def test_batch_redaction_preserves_adapter_state_and_gap_semantics(repo_root: Pa
     }
     cleaned = sanitized_body("susq_batch", exact_json(envelope))
     assert "private-fixture" not in cleaned and "private-order" not in cleaned
+    assert "private-correlation" not in cleaned and "correlationId" not in cleaned
     payload = message_object(cleaned)["payload"]
     assert isinstance(payload, dict)
     restored = payload["payload"]
