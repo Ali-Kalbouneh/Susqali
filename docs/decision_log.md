@@ -319,3 +319,40 @@ purchase cost must reconcile. No mutable ledger, fee posting, consumption of boo
 depth across orders, or live submission is introduced. The original finance-v1
 fixture is preserved; finance-v2 records corrected all-in risk loss of 5.10 rather
 than 5.00 for ten shares at 0.50 with a 0.01 per-share cost allowance.
+
+
+## 2026-10-01 — D029: uncertain order submission cannot be retried blindly
+
+The lifecycle reducer is pure and accepts explicit order events only. A submit
+or cancel timeout becomes `UNKNOWN`; a missing venue lookup keeps it unknown.
+No replacement or resubmission is permitted from unresolved states. A matching
+venue snapshot may resolve the record, while conflicting identities or
+quantities fail closed into reconciliation. This module carries no network,
+credential, persistence, or order-submission code.
+
+## 2026-10-01 — D030: Susquehanna retries are scoped by logical request identity
+
+The official API Reference requires `idempotencyKey` on single-order placement;
+retrying the same key with the same resolved payload replays the original
+result, while reusing the key with a changed payload conflicts. A 502
+`ORDER_STATUS_UNKNOWN` can mean the engine accepted the order without timely
+confirmation. Cancellation is a separate non-idempotent request whose race or
+timeout must be resolved by order/fill reads. The implementation encodes only
+the documented request contract behind an offline fake transport; it has no
+authentication, real networking, automatic retries, or live use.
+
+## 2026-10-01 — D031: preserve fill identity and cancellation intent
+
+Partial fills during cancellation preserve CANCEL_REQUESTED until cancellation
+confirmation, timeout, or a full fill. Each fill carries a stable identity and
+positive exact quantity; identical redelivery is a no-op, while a conflicting
+quantity fails closed. Reconciliation requires a complete immutable fill ledger
+that includes all previously observed fills unchanged and never decreases the
+cumulative quantity. Terminal mismatch provenance survives absent lookup results
+and prevents reconciliation from reopening a confirmed closed order. Such a
+conflict stays unresolved for explicit investigation. These are in-memory pure
+invariants; persistence and fresh authoritative lookup belong to MICRO-EXEC-03.
+
+The API's idempotent replay capability does not relax PROJECT_SPEC 12.8:
+authoritative lookup precedes retry after an uncertain outcome. Fake-server
+scenarios demonstrate that ordering without introducing production transport.

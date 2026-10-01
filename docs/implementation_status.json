@@ -1,16 +1,97 @@
 {
   "schema_version": 1,
   "phase": 2,
-  "active_workstream": "MICRO-EXEC-01 order state machine",
-  "completed_micro_checkpoints": ["MICRO-FOUNDATION-01", "MICRO-FOUNDATION-02", "MICRO-DATA-01", "MICRO-DATA-02", "MICRO-DATA-03", "MICRO-DATA-04", "MICRO-FINANCE-01", "MICRO-FINANCE-02", "MICRO-ALPHA-01", "MICRO-ALPHA-02", "MICRO-RISK-01", "MICRO-RISK-02", "MICRO-STRATEGY-01", "MICRO-SIM-01"],
-  "completed_macro_checkpoints": [{"id": "MACRO-FOUNDATION-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_AND_FOLLOWUP_FIXED"}, {"id": "MACRO-DATA-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"}, {"id": "MACRO-ALPHA-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "PENDING_USER_REVIEW"}, {"id": "MACRO-FINANCE-01", "automated_status": "PASS_WITH_LIMITATIONS", "review_status": "PENDING_USER_REVIEW"}],
-  "pending_user_reviews": ["MACRO-ALPHA-01", "MACRO-FINANCE-01"],
-  "blocked_safety_gates": ["live_orders", "paid_cloud_resources", "public_network_services", "external_venue_execution"],
-  "current_test_baseline": {"tests_passed": 584, "coverage_percent": "97.51", "coverage_floor_percent": "95", "checkpoint": "MICRO-REVIEW-02_PASS_WITH_LIMITATIONS; MICRO-SIM-01_PASS; MICRO-EXEC-01_IN_PROGRESS; MACRO-FINANCE-01_REVIEW_PENDING", "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2), tests/baselines/finance-v2.json (finance-v1 preserved), and exact partial-fill accounting integration", "type_checked_files": 67, "dependency_audit": "No known vulnerabilities found (strict hash-verified audit rerun after review)", "remote_ci": "not_run_for_current_work"},
-  "current_code_revision": {"base_commit": "2424039", "working_tree": "MICRO-REVIEW-02 reviewed finance pipeline and one-event fill simulator; base_commit is the parent of the review commit"},
-  "current_mapping_version": {"as_of": "2026-09-28", "sha256": "5edd9e59d466c8b79d532354fb6b5ec54e1821a743931c6b23b5569ebee7bbaf", "live_approved": 0},
+  "active_workstream": "MICRO-EXEC-03 account reconciliation after restart",
+  "completed_micro_checkpoints": [
+    "MICRO-FOUNDATION-01",
+    "MICRO-FOUNDATION-02",
+    "MICRO-DATA-01",
+    "MICRO-DATA-02",
+    "MICRO-DATA-03",
+    "MICRO-DATA-04",
+    "MICRO-FINANCE-01",
+    "MICRO-FINANCE-02",
+    "MICRO-ALPHA-01",
+    "MICRO-ALPHA-02",
+    "MICRO-RISK-01",
+    "MICRO-RISK-02",
+    "MICRO-STRATEGY-01",
+    "MICRO-SIM-01",
+    "MICRO-EXEC-01",
+    "MICRO-EXEC-02",
+    "MICRO-REVIEW-03"
+  ],
+  "completed_macro_checkpoints": [
+    {
+      "id": "MACRO-FOUNDATION-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "REVIEWED_AND_FOLLOWUP_FIXED"
+    },
+    {
+      "id": "MACRO-DATA-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
+    },
+    {
+      "id": "MACRO-ALPHA-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "PENDING_USER_REVIEW"
+    },
+    {
+      "id": "MACRO-FINANCE-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "PENDING_USER_REVIEW"
+    }
+  ],
+  "pending_user_reviews": [
+    "MACRO-ALPHA-01",
+    "MACRO-FINANCE-01"
+  ],
+  "blocked_safety_gates": [
+    "live_orders",
+    "paid_cloud_resources",
+    "public_network_services",
+    "external_venue_execution"
+  ],
+  "current_test_baseline": {
+    "tests_passed": 799,
+    "coverage_percent": "97.53",
+    "coverage_floor_percent": "95",
+    "checkpoint": "MICRO-SIM-01_PASS; MICRO-EXEC-01_PASS; MICRO-EXEC-02_PASS_WITH_LIMITATIONS; MICRO-EXEC-03_IN_PROGRESS; MACRO-FINANCE-01_REVIEW_PENDING; MICRO-REVIEW-03_PASS_WITH_LIMITATIONS",
+    "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2), tests/baselines/finance-v2.json, exact partial-fill accounting integration; lifecycle matrix and fake-server idempotency cases",
+    "type_checked_files": 73,
+    "dependency_audit": "No known vulnerabilities found (strict hash-verified audit rerun after review)",
+    "remote_ci": "not_run_for_current_work"
+  },
+  "current_code_revision": {
+    "base_commit": "3d0de9a",
+    "working_tree": "Reviewed MICRO-EXEC-01/02 with fill deduplication, cancellation-race and reconciliation fixes; MICRO-EXEC-03 remains future work"
+  },
+  "current_mapping_version": {
+    "as_of": "2026-09-28",
+    "sha256": "5edd9e59d466c8b79d532354fb6b5ec54e1821a743931c6b23b5569ebee7bbaf",
+    "live_approved": 0
+  },
   "current_model_version": "reference-midpoint-logodds-uncertainty-edge-v1 (uncalibrated research estimator)",
-  "known_issues": ["Venue metadata and rules have not been refreshed", "No credential access or live venue adapters", "Remote CI status is tracked on the review pull request", "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery", "Susquehanna detail books lack documented source timestamps and remain degraded", "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration", "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval", "Internal millionth prices and whole shares require venue-boundary validation", "Secret scan uses limited patterns, not comprehensive secret detection", "Portfolio scenario completeness and semantic group assignments remain caller assertions; configured group coverage is enforced", "Timing history must be maintained per market and strategy with immutable startup policy; no durable deduplication or restart state exists", "Mapping state, reconciled account assertions, scenario proof, and maker estimates remain caller-supplied; requested quantity is bounded by fractional Kelly and risk caps; outputs are not live trading authority"],
-  "next_independent_tasks": ["Implement MICRO-EXEC-01 order state machine with exhaustive valid/invalid transitions, UNKNOWN handling, and reconciliation paths", "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion", "Refresh each mapping's live metadata and settlement rules before any mapping approval"],
-  "updated_at": "2026-10-01T01:17:00Z"
+  "known_issues": [
+    "Venue metadata and rules have not been refreshed",
+    "No credential access or live venue adapters",
+    "Remote CI status is tracked on the review pull request",
+    "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
+    "Susquehanna detail books lack documented source timestamps and remain degraded",
+    "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration",
+    "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval",
+    "Internal millionth prices and whole shares require venue-boundary validation",
+    "Secret scan uses limited patterns, not comprehensive secret detection",
+    "Portfolio scenario completeness and semantic group assignments remain caller assertions; configured group coverage is enforced",
+    "Timing history must be maintained per market and strategy with immutable startup policy; no durable deduplication or restart state exists",
+    "Mapping state, reconciled account assertions, scenario proof, and maker estimates remain caller-supplied; requested quantity is bounded by fractional Kelly and risk caps; outputs are not live trading authority",
+    "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; lifecycle deduplication is in-memory only; fake order responses model behavior rather than the complete response schema"
+  ],
+  "next_independent_tasks": [
+    "Implement MICRO-EXEC-03 exact reconciliation of positions, balance, orders, and fills across restart without credentials or live trading operations",
+    "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
+    "Refresh each mapping's live metadata and settlement rules before any mapping approval"
+  ],
+  "updated_at": "2026-10-01T01:59:27.350919Z"
 }
