@@ -33,6 +33,10 @@ def test_application_loads_only_named_fields_and_prints_only_health(
             f"susqali.app.streams.run_{venue}_stream",
             AsyncMock(return_value=StreamResult(venue, 1, 1, 1, 0, 0, 0, (), None)),
         )
+    monkeypatch.setattr(
+        "susqali.app.streams.probe_polymarket_stream",
+        AsyncMock(return_value=StreamResult("polymarket", 1, 1, 1, 0, 0, 0, (), None)),
+    )
     assert main(["probe-streams", "--duration", "1"]) == 0
     output = capsys.readouterr().out
     assert (

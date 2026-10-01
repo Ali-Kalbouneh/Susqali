@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import NoReturn
 
 from susqali.adapters.kalshi.auth import KalshiAuthenticationError
+from susqali.adapters.polymarket.discovery import PolymarketDiscoveryError
 from susqali.adapters.public_http import PublicHttpTransport, PublicReadError
 from susqali.adapters.streaming import StreamError
+from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
 from susqali.app.streams import probe_streams
 from susqali.operations.config import ConfigurationError, load_config
@@ -58,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     streams.add_argument("--profile", default="Susqali")
     streams.add_argument("--region", default="us-east-2")
     streams.add_argument("--duration", type=int, default=30)
+    poly_stream = commands.add_parser(
+        "probe-polymarket-stream", help="Bounded public AL-02 market-data WebSocket pilot"
+    )
+    poly_stream.add_argument("--duration", type=int, default=30)
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config, args.risk, environ=os.environ)
@@ -66,7 +72,14 @@ def main(argv: list[str] | None = None) -> int:
             "config": config.public_summary(),
             "config_hash": config.config_hash,
         }
-        if args.command == "probe-streams":
+        if args.command == "probe-polymarket-stream":
+            stream = asyncio.run(probe_polymarket_stream(duration_seconds=args.duration))
+            result.update(
+                event="public_stream_probe_completed",
+                streams=[stream.summary()],
+                shadow_ready=False,
+            )
+        elif args.command == "probe-streams":
             result.update(
                 asyncio.run(
                     probe_streams(
@@ -119,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
         SecretReadError,
         StreamError,
         KalshiAuthenticationError,
+        PolymarketDiscoveryError,
     ):
         print(json.dumps({"event": "validation_failed", "reason": "invalid_or_unreadable_input"}))
         return 2

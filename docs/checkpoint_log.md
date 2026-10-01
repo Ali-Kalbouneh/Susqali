@@ -1217,3 +1217,59 @@ sustained shadow/replay comparison.
 Final rebuilt-wheel verification PASS: isolated installation, repeated-process
 foundation-v1 replay digest, public/research config validation and live rejection.
 `git diff --check` PASS. Remote checkpoint CI will be checked after push.
+
+
+## 2026-10-01 — MICRO-DATA-07: public Polymarket and three-venue bounded pilot
+
+Status: PASS WITH LIMITATIONS (MICRO only). Continued from merged PR #12,
+base ca2b48f. No orders, infrastructure or user-account Polymarket access.
+
+Changed: raw Polymarket book-event support; bounded public stream driver; fresh
+AL-02 Gamma identity/outcome/open-state gate; public-only CLI command; third
+feed in probe-streams; identified HTTP client; driver/application fault tests.
+Official realtime docs distinguish SDK envelopes from raw event_type frames and
+document market subscribe, PING/PONG and dynamic token subscriptions.
+
+Python's default User-Agent returned 403 for Gamma. An honest
+Susqali/0.1 (read-only research) User-Agent returned 200 for the same official
+URL; adopted it without proxy changes, browser impersonation or authentication.
+Public metadata and CLOB REST book now parse successfully; Kalshi public REST
+metadata still returns 403. Fresh metadata must match market ID/title and explicit
+binary labels, active/open/orderbook state. Token orientation follows labels.
+
+Live messages showed price_changes contains both verified YES/NO tokens.
+Known sibling-only changes do not refresh the YES book; unknown tokens/conditions
+fail closed. Relevant changes reconnect for a full snapshot, without guessing
+incremental size semantics. Resyncs are distinct from connection failures, with
+one-second spacing, 30 connections and three-fault budgets. Strict raw-array
+framing, exact decimal strings, duplicate-key rejection, initial timeout,
+heartbeat acknowledgements, timestamp regression/conflict and metadata changes
+are tested. Tick/settlement changes stop for metadata refresh.
+
+Actual 35-second three-venue pilot: Kalshi one snapshot and six live deltas;
+Susquehanna seven REST refreshes, no pushed updates; Polymarket eight full
+snapshots/eight resyncs; zero connection failures. Later optional feature
+broadcasts produced an unknown condition and were rejected; optional features
+were removed from the subscription. Final standard public-only 25-second pilot:
+three snapshots, two planned resyncs, zero failures, null final fault. All sockets
+closed at completion. No mapping approvals, account reconciliation or shadow
+readiness claim.
+
+Full shared gate PASS: 1,133 tests, 95.82% branch-aware coverage, strict mypy
+on 123 files, Ruff, secret scan, mapping audit and saved replay baselines.
+Fault tests include unknown sibling/condition, malformed/oversized arrays,
+heartbeat timeout, missing initial snapshot, duplicate/conflicting/regressing
+books, metadata mutation, recovery budget and CLI redaction. Final build PASS;
+fresh installed-wheel result recorded below. Dependencies/lockfile unchanged
+from the previous strict audited checkpoint.
+
+Limitations: snapshot-only recovery introduces churn and gaps; it is not a
+sustained incremental depth service. No durable raw/normalized live recorder,
+restart worker, full registry metadata/rule refresh, actual account reconciliation
+or whole-system shadow run. Synthetic financial/replay baselines remain unchanged.
+Not a MACRO completion; prior user reviews/safety gates remain pending.
+Next: durable live capture/replay, verified incremental recovery semantics,
+mapping refresh, account reconciliation and sustained shadow.
+
+Final rebuilt-wheel smoke PASS: isolated install, repeated-process foundation-v1
+replay baseline, config checks and live rejection. Secret scan/diff whitespace PASS.

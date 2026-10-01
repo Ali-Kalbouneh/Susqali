@@ -7,6 +7,7 @@ from susqali.adapters.kalshi.auth import KalshiCredentials
 from susqali.adapters.kalshi.stream import run_kalshi_stream
 from susqali.adapters.streaming import validate_duration
 from susqali.adapters.susq.stream import run_susq_stream
+from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.domain.values import MarketKey, Office, Party
 from susqali.operations.secrets import load_aws_api_credential, load_aws_secret_text
 
@@ -39,6 +40,7 @@ async def probe_streams(
             market=market,
             duration_seconds=duration_seconds,
         ),
+        probe_polymarket_stream(duration_seconds=duration_seconds),
     )
     return {
         "event": "readonly_stream_probe_completed",

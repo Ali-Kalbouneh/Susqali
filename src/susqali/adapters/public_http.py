@@ -63,7 +63,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def _fetch(url: str, timeout: float, maximum_bytes: int) -> PublicResponse:
     # Honor system HTTPS routing; redirects remain disabled.
     opener = urllib.request.build_opener(_NoRedirect())
-    request = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": "Susqali/0.1 (read-only research)"},
+        method="GET",
+    )
     try:
         with opener.open(request, timeout=timeout) as response:
             body = response.read(maximum_bytes + 1)

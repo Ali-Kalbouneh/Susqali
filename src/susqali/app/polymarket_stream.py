@@ -1,0 +1,55 @@
+"""Fresh public AL-02 identity check before a bounded market-only subscription."""
+
+import asyncio
+import json
+from datetime import date
+
+from susqali.adapters.polymarket.discovery import parse_market
+from susqali.adapters.polymarket.stream import run_polymarket_stream
+from susqali.adapters.public_http import (
+    PublicEndpoint,
+    PublicHttpTransport,
+    PublicReadError,
+    PublicTransport,
+)
+from susqali.adapters.streaming import StreamResult, message_object, validate_duration
+from susqali.domain.values import MarketKey, Office, Party
+
+
+async def probe_polymarket_stream(
+    *, duration_seconds: int, transport: PublicTransport | None = None
+) -> StreamResult:
+    validate_duration(duration_seconds)
+    client = transport if transport is not None else PublicHttpTransport()
+    response = await asyncio.to_thread(client.get, PublicEndpoint.POLYMARKET_MARKET, "1280801")
+    if response.status != 200:
+        raise PublicReadError("polymarket_metadata_unavailable")
+    raw_metadata = message_object(response.body)
+    labels = raw_metadata.get("outcomes")
+    try:
+        valid_labels = isinstance(labels, str) and json.loads(labels) in (
+            ["Yes", "No"],
+            ["No", "Yes"],
+        )
+    except ValueError:
+        valid_labels = False
+    if (
+        not valid_labels
+        or raw_metadata.get("active") is not True
+        or raw_metadata.get("closed") is not False
+        or raw_metadata.get("enableOrderBook") is not True
+    ):
+        raise PublicReadError("polymarket_metadata_unusable")
+    metadata = parse_market(response.body)
+    if (
+        metadata.market_id.value != "1280801"
+        or metadata.question != "Will the Democratic Party win the AL-02 House seat?"
+    ):
+        raise PublicReadError("polymarket_metadata_identity_mismatch")
+    return await run_polymarket_stream(
+        token_id=metadata.yes_token_id,
+        condition_id=metadata.condition_id,
+        sibling_token_id=metadata.no_token_id,
+        market=MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.DEMOCRATIC),
+        duration_seconds=duration_seconds,
+    )

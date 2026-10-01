@@ -128,8 +128,8 @@ using profile `Susqali` in `us-east-2`. Its JSON fields are
 `Kalshi_API_KEY_ID`, `Kalshi_API_PRIVATE_KEY`, and `Susquehanna_API_KEY_ID`.
 Values stay in memory and are never printed or written to `.env`.
 
-The duration is bounded to 1–300 seconds. Only the AL-02 Democratic Kalshi
-orderbook and Susquehanna private tournament market channel are subscribed.
+The duration is bounded to 1–300 seconds. The AL-02 Democratic Kalshi orderbook, Susquehanna private tournament market
+channel and Polymarket public YES-token market channel are subscribed.
 Susquehanna REST snapshots bootstrap and periodically refresh engine state;
 token minting is the only permitted POST. No personal order/fill channel is
 subscribed. Both sockets close at completion. The output contains health
@@ -138,5 +138,23 @@ counters only, with mapping approval, order submission and shadow readiness fals
 A 35-second live pilot authenticated and subscribed both venues with no failures.
 Kalshi supplied one snapshot without a source timestamp, so it stayed degraded.
 Susquehanna supplied seven healthy REST snapshots. Neither feed pushed a market
-update during that quiet interval. Sustained multi-market capture, Polymarket
-streaming, account reconciliation and whole-system shadow testing remain unfinished.
+update during that quiet interval. Polymarket public streaming is now implemented as a conservative snapshot pilot;
+sustained multi-market capture, account reconciliation and whole-system shadow
+testing remain unfinished.
+
+
+Run the public Polymarket pilot independently, without AWS credentials:
+
+```sh
+uv run --locked susqali probe-polymarket-stream --duration 25
+```
+
+It checks fresh Gamma market ID/title, explicit YES/NO labels and open book state
+before subscribing to the verified YES token. The HTTP client identifies itself
+as Susqali; it does not impersonate a browser. The driver sends PING every ten
+seconds and requires PONG. Relevant incremental price changes trigger a new
+full snapshot; known sibling-only changes/trades cannot refresh the YES book.
+Unknown conditions/tokens, malformed frames and regressing/conflicting book
+versions fail closed. Recovery is bounded to 30 connections, one-second minimum
+resnapshot spacing and three connection faults. This pilot is not an incremental
+depth service or unattended worker, and optional feature broadcasts are disabled.
