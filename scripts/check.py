@@ -14,6 +14,7 @@ def main() -> int:
         [sys.executable, "-m", "pytest", "--cov=susqali", "--cov-report=term-missing"],
         [sys.executable, "scripts/secret_scan.py"],
         [sys.executable, "-m", "susqali.app.cli", "check-config"],
+        [sys.executable, "-m", "susqali.app.cli", "check-research-config"],
         [sys.executable, "-m", "susqali.app.cli", "audit-mappings"],
         [
             sys.executable,

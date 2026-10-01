@@ -130,16 +130,19 @@ def _load(raw: str | bytes) -> dict[str, object]:
     return _object(value)
 
 
-def _envelope(raw: str | bytes, expected_type: str) -> tuple[int, int, datetime, dict[str, object]]:
+def _envelope(
+    raw: str | bytes, expected_type: str
+) -> tuple[int, int, datetime | None, dict[str, object]]:
     envelope = _load(raw)
-    if set(envelope) != {"type", "sending_ts_ms", "sid", "seq", "msg"}:
+    required = {"type", "sid", "seq", "msg"}
+    if set(envelope) not in (required, required | {"sending_ts_ms"}):
         raise KalshiBookError("Unsupported envelope fields")
     if envelope["type"] != expected_type:
         raise KalshiBookError("Unexpected message type")
     return (
         _integer(envelope["sid"]),
         _integer(envelope["seq"]),
-        _timestamp_from_ms(envelope["sending_ts_ms"]),
+        _timestamp_from_ms(envelope["sending_ts_ms"]) if "sending_ts_ms" in envelope else None,
         _object(envelope["msg"]),
     )
 
@@ -165,7 +168,7 @@ class KalshiOrderBook:
 
     subscription_id: int
     sequence: int
-    sending_timestamp: datetime
+    sending_timestamp: datetime | None
     market_ticker: Identifier
     market_id: Identifier
     yes_bids: tuple[PriceLevel, ...]

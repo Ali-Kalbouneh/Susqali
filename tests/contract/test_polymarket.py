@@ -227,3 +227,30 @@ def test_sync_rejects_invalid_snapshot_and_empty_or_unrelated_change_is_safe() -
     )
     noop = b'{"topic":"market","type":"price_change","payload":{"priceChanges":[]}}'
     assert state.accept_price_change(noop).synchronized
+
+
+@pytest.mark.parametrize(
+    "labels,tokens,expected", [(["Yes", "No"], ["y", "n"], "y"), (["No", "Yes"], ["n", "y"], "y")]
+)
+def test_live_gamma_encoded_labels_preserve_yes_identity(
+    labels: list[str], tokens: list[str], expected: str
+) -> None:
+    raw = {
+        "id": "m",
+        "conditionId": "c",
+        "clobTokenIds": json.dumps(tokens),
+        "outcomes": json.dumps(labels),
+    }
+    assert parse_market(json.dumps(raw)).yes_token_id.value == expected
+
+
+@pytest.mark.parametrize(
+    "labels", ["not-json", '["Democrat", "Republican"]', '["Yes", "Yes"]', "[]"]
+)
+def test_live_gamma_ambiguous_labels_fail_closed(labels: str) -> None:
+    with pytest.raises(PolymarketDiscoveryError):
+        parse_market(
+            json.dumps(
+                {"id": "m", "conditionId": "c", "clobTokenIds": '["y","n"]', "outcomes": labels}
+            )
+        )

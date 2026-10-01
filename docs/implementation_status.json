@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "phase": 4,
-  "active_workstream": "Offline application integration; MACRO-LEARN-01 reviewed by user delegation",
+  "phase": 6,
+  "active_workstream": "MICRO-DATA-06 authenticated bounded WebSocket pilot PASS_WITH_LIMITATIONS; sustained MACRO-SHADOW-01 incomplete",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -29,7 +29,12 @@
     "MICRO-LEARN-02",
     "MICRO-LEARN-03",
     "MICRO-LEARN-04",
-    "MICRO-REVIEW-06"
+    "MICRO-REVIEW-06",
+    "MICRO-APP-01",
+    "MICRO-AWS-00",
+    "MICRO-DATA-05",
+    "MICRO-SHADOW-01",
+    "MICRO-DATA-06"
   ],
   "completed_macro_checkpoints": [
     {
@@ -75,18 +80,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 943,
-    "coverage_percent": "96.05",
+    "tests_passed": 1098,
+    "coverage_percent": "95.67",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-REVIEW-06_PASS_WITH_LIMITATIONS; MACRO-LEARN-01_DELEGATED_REVIEW_ACCEPTED_WITH_LIMITATIONS; isolated staged scope",
+    "checkpoint": "MICRO-DATA-06 PASS_WITH_LIMITATIONS; full pre-push working tree",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 96,
-    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-06",
-    "remote_ci": "Not verified for current reviewed commit"
+    "type_checked_files": 120,
+    "dependency_audit": "Strict hash-verified locked dependency audit PASS: no known vulnerabilities",
+    "remote_ci": "Checkpoint branch CI pending push",
+    "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "ca059e6",
-    "working_tree": "Reviewed recorded research with availability-time measurements, shared challenger cost reservations, mining policy version identity, and artifact error handling; concurrent application work excluded"
+    "base_commit": "01d24ed",
+    "working_tree": "Checkpoint branch codex/live-readonly-websocket-checkpoint; full local gate, dependency audit and fresh wheel PASS"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -96,10 +102,8 @@
   "current_model_version": "reference-midpoint-logodds-uncertainty-edge-v1 (uncalibrated research estimator)",
   "known_issues": [
     "Venue metadata and rules have not been refreshed",
-    "No credential access or live venue adapters",
     "Remote CI status is tracked on the review pull request",
     "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
-    "Susquehanna detail books lack documented source timestamps and remain degraded",
     "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration",
     "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval",
     "Internal millionth prices and whole shares require venue-boundary validation",
@@ -115,12 +119,66 @@
     "Sparse synthetic research baseline has ten unavailable timed markouts and three unavailable equity marks; marked drawdown is not a complete bound",
     "Markout joins may scale quadratically; per-fill horizon marks remain separate from detector attribution summaries",
     "Hypothesis miner covers reference-value execution review, not every strategy family; observed capacity is per dataset and confidence is heuristic",
-    "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service"
+    "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service",
+    "Research cash/cost/measurement TOML is integrated; general frozen-model CLI loader and production valuation/risk parameter configuration remain unfinished",
+    "AWS bootstrap verified: CLI 2.37.7, profile Susqali, selected Region us-east-2; 24 installed AWS skills, 114 catalog skills and profile-bound MCP configuration; new Codex session required for runtime connection verification; no infrastructure deployed",
+    "New AWS experience restricts Regional resources to the assigned project Region; confirm us-east-2 in AWS Settings before deployment; user selected HIGH AWS guidance",
+    "User-authorized Secrets Manager retrieval and scoped Susquehanna book/positions reads succeeded; engine-versioned books normalize fresh, legacy/database books remain degraded",
+    "Three actual Susquehanna samples passed blocked shadow/replay smoke under a synthetic policy with mapping disabled; not sustained three-venue readiness or real account reconciliation",
+    "GET-only transports are initial bounded primitives, not a complete heartbeat/rate-limit/circuit-breaker service; tournament catalog pagination, durable raw/normalized live recorder and worker restart recovery remain unfinished",
+    "Kalshi and Susquehanna authenticated market WebSockets verified on one AL-02 pilot; no live pushed updates observed during the quiet 35-second run",
+    "Kalshi live snapshot omitted source timestamp and remains degraded; no synthetic source freshness is asserted",
+    "Polymarket live stream, durable multi-market capture, worker restart and real account reconciliation remain unfinished; no personal order/fill channel subscribed"
   ],
   "next_independent_tasks": [
-    "Wire typed public research measurement policy into application configuration and offline diagnostics without relaxing exposure caps",
-    "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
-    "Refresh each mapping's live metadata and settlement rules before any mapping approval"
+    "Complete Polymarket public streaming and expand read-only market coverage",
+    "Refresh market metadata and settlement rules before enabling mappings",
+    "Add durable sanitized live capture, worker recovery and real account reconciliation without orders",
+    "Run sustained three-venue shadow and live/replay comparison",
+    "Prepare AWS infrastructure definitions without deployment; retain pending reviews and safety gates"
   ],
-  "updated_at": "2026-10-01T04:02:27.870348Z"
+  "updated_at": "2026-10-01T05:18:21.460811+00:00",
+  "live_readonly_evidence": {
+    "date": "2026-10-01",
+    "susq_book_http_status": 200,
+    "susq_positions_http_status": 200,
+    "fresh_target_samples": 3,
+    "shadow_rejections": 3,
+    "orders_submitted": 0,
+    "fills": 0,
+    "replay_identical": true,
+    "result_sha256": "52bb4b7509621390c7d64db9ba26f2c0a69d35e7acb6558ad8d1a6c14888b0fa",
+    "reference_python_http_status": {
+      "kalshi": 403,
+      "polymarket": 403
+    },
+    "shadow_ready": false,
+    "policy": "synthetic validation policy; mappings hard disabled"
+  },
+  "live_stream_evidence": {
+    "date": "2026-10-01",
+    "duration_seconds": 35,
+    "scope": "AL-02 Democratic; market channels only",
+    "kalshi": {
+      "connections": 1,
+      "subscriptions": 1,
+      "snapshots": 1,
+      "updates": 0,
+      "failures": 0,
+      "healthy_observations": 0,
+      "degraded_observations": 1
+    },
+    "susq": {
+      "connections": 1,
+      "subscriptions": 1,
+      "rest_snapshots": 7,
+      "updates": 0,
+      "failures": 0,
+      "healthy_observations": 7
+    },
+    "connections_closed": true,
+    "orders_submitted": 0,
+    "mapping_approved": false,
+    "shadow_ready": false
+  }
 }

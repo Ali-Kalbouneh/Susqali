@@ -1,0 +1,117 @@
+"""Bounded read-only WebSocket plumbing and redacted health evidence."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Protocol
+
+from websockets.asyncio.client import connect
+from websockets.exceptions import SecurityError
+
+from susqali.domain.events import MarketDataQuote, SourceStatus
+
+
+class StreamError(ValueError):
+    pass
+
+
+class Socket(Protocol):
+    async def send(self, message: str) -> None: ...
+    async def recv(self) -> str | bytes: ...
+
+
+ConnectFactory = Callable[[str, dict[str, str]], AbstractAsyncContextManager[Socket]]
+
+
+class _NoRedirectConnect(connect):
+    def process_redirect(self, exc: Exception) -> Exception | str:
+        return SecurityError("websocket_redirect_rejected")
+
+
+def connect_readonly(url: str, headers: dict[str, str]) -> AbstractAsyncContextManager[Socket]:
+    # Protocol requests can contain tokens. Never enable websocket wire logging.
+    logger = logging.getLogger("susqali.readonly.websocket")
+    logger.disabled = True
+    return _NoRedirectConnect(
+        url,
+        additional_headers=headers,
+        logger=logger,
+        open_timeout=10,
+        close_timeout=2,
+        ping_interval=20,
+        ping_timeout=20,
+        max_size=1_000_000,
+        max_queue=32,
+    )
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def epoch_ms(at: datetime) -> int:
+    elapsed = at - datetime(1970, 1, 1, tzinfo=UTC)
+    return (elapsed.days * 86400 + elapsed.seconds) * 1000 + elapsed.microseconds // 1000
+
+
+def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise StreamError("duplicate_message_field")
+        result[key] = value
+    return result
+
+
+def message_object(raw: str | bytes) -> dict[str, object]:
+    try:
+        if len(raw) > 1_000_000:
+            raise ValueError
+        value = json.loads(raw, object_pairs_hook=_unique, parse_float=Decimal)
+        if not isinstance(value, dict):
+            raise ValueError
+        return dict(value)
+    except (ValueError, TypeError, UnicodeError):
+        raise StreamError("invalid_stream_message") from None
+
+
+@dataclass(frozen=True, slots=True)
+class StreamResult:
+    venue: str
+    connections: int
+    subscriptions: int
+    snapshots: int
+    updates: int
+    resyncs: int
+    failures: int
+    quotes: tuple[MarketDataQuote, ...]
+    last_fault: str | None
+
+    def summary(self) -> dict[str, object]:
+        return {
+            "venue": self.venue,
+            "connections": self.connections,
+            "subscriptions": self.subscriptions,
+            "snapshots": self.snapshots,
+            "updates": self.updates,
+            "resyncs": self.resyncs,
+            "failures": self.failures,
+            "normalized_observations": len(self.quotes),
+            "healthy_observations": sum(q.status is SourceStatus.HEALTHY for q in self.quotes),
+            "degraded_observations": sum(q.status is SourceStatus.DEGRADED for q in self.quotes),
+            "last_fault": self.last_fault,
+            "connection_closed": True,
+            "order_submission_available": False,
+            "mapping_approved": False,
+        }
+
+
+def validate_duration(duration_seconds: int) -> None:
+    if type(duration_seconds) is not int or not 1 <= duration_seconds <= 300:
+        raise StreamError("stream_duration_out_of_bounds")
