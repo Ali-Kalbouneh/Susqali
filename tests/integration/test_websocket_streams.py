@@ -132,6 +132,7 @@ def test_kalshi_faults_force_fresh_subscription(
     elif kind == "malformed":
         messages = ["not-json"]
     connector = FakeConnector([FakeSocket(messages, timer) for _ in range(3)])
+    sources: list[tuple[str, str | bytes, int]] = []
     result = asyncio.run(
         run_kalshi_stream(
             KalshiCredentials(ApiCredential("synthetic"), ed25519.Ed25519PrivateKey.generate()),
@@ -140,11 +141,23 @@ def test_kalshi_faults_force_fresh_subscription(
             duration_seconds=20,
             connector=connector,
             sleeper=timer.sleep,
+            on_source=lambda kind, raw, at, epoch: sources.append((kind, raw, epoch)),
         )
     )
     assert result.failures == 3
     assert "private-server-error" not in json.dumps(result.summary())
     assert result.last_fault is not None
+
+    if kind == "gap":
+        assert [kind for kind, _, _ in sources] == ["kalshi_snapshot", "kalshi_delta"] * 3
+        assert all(
+            json.loads(raw)["seq"] == json.loads(messages[-1])["seq"]
+            for kind, raw, _ in sources
+            if kind == "kalshi_delta"
+        )
+        assert len(result.quotes) == 3  # Gap frames are retained but never become quotes.
+    else:
+        assert not sources
 
 
 def susq_join_reply(status: str = "ok") -> str:

@@ -1331,3 +1331,319 @@ MACRO-DATA-02 personally reviewed and accepted with limitations by the user
 on 2026-10-01. Deployment/order gates remain closed; prior ALPHA/FINANCE/SIM
 reviews remain pending. Source-event boundary inspection confirmed original
 wire recording requires separate privacy filtering and adapter replay validation.
+
+The user personally reviewed and accepted MACRO-ALPHA-01, MACRO-FINANCE-01 and
+MACRO-SIM-01 on 2026-10-01. Acceptance retains the documented limitations.
+Remaining safe implementation and AWS shadow deployment authorized under D046.
+
+## 2026-10-01 — MICRO-AWS-02: unattended shadow supervision
+
+PASS WITH LIMITATIONS. User-authorized D046 deployment created `susqali-shadow`
+in us-east-2 using the active paid project, existing VPC/subnet and exact existing
+secret ARN. No inbound ports, human credentials or order authority. An immutable
+799cc2e wheel release passed manifest checks and foundation replay on Linux.
+Unprivileged capture and c98dbd6 maintenance run under systemd; typed shadow mode,
+retained encrypted volume, remote checksum/chain/replay-export restore, redacted
+CloudWatch health metrics and five missing-data-breaching alarms are operational.
+
+Full shared gate: 1,209 tests PASS, 96.16% branch-aware coverage; Ruff, strict mypy,
+secret scan, config/mapping/replay gates PASS. Pinned cfn-lint 1.57.1 and Guard
+3.2.1/five pinned official rules PASS. Account-aware change sets had no validation
+errors; monitoring/IAM updates replaced no instance or retained state.
+
+Actual acceptance: forced SIGKILL restarted automatically (NRestarts=1), preserving
+all 29 pre-crash committed events as an identical chain prefix (32 final events).
+EC2 reboot preserved the prefix and XFS volume UUID, automatically restarted the
+worker/timer and passed remote backup/restore again. Clock skew observed below
+55 microseconds. CloudTrail confirmed delivered audit logs; a real heartbeat
+alarm arrived through encrypted SNS into internal SQS. Health logs confirm
+heartbeat/archive success while feeds remain unhealthy and orders unavailable.
+
+Checksum gates rejected a malformed binary transfer and an extra-newline script
+before activation. Initial maintenance failed closed due to an omitted explicit
+mode override and incorrectly formed logging ARN; corrected code/config was fully
+tested, committed and redeployed before acceptance. No secrets exposed.
+
+MICRO-AWS-03 remains incomplete because original sanitized source recording and
+its durable retention are missing. MACRO-AWS-01 and MACRO-SHADOW-01 are not passed.
+Next: source recording/adapter replay, feed recovery, atomic account/economic
+ledger proof, scoped rule equivalence, configuration/model and learning coverage.
+
+## 2026-10-01 — source evidence implementation (runtime acceptance pending)
+
+Local shared gate PASS: 1,221 tests, 95.47% branch-aware coverage, Ruff, strict mypy
+on 148 files, secret/config/mapping/replay gates. Separate private bounded atomic
+hash-chain source journals record Kalshi snapshots/deltas, Polymarket books,
+Susquehanna REST books and sanitized batches, preserving exact numbers, receive
+clocks, market scope and connection epochs. Creator/settlement-user metadata,
+participants/order IDs, transport headers, authentication and account traffic
+are excluded. Book/state parser replay, concurrency, tampering, privacy rejection,
+source failure propagation, backup collision and compressed restore conflicts
+are tested. CLI verification prints only public counts/digests.
+
+Archive v2 bundles canonical and sanitized source databases; legacy v1 restores
+remain supported. Actual remote source equality must pass before receipt/pruning.
+Original unrecognized source files remain protected. New source code has not yet
+been deployed; no actual source retention acceptance claimed. Polymarket change
+and source control/gap frames remain incomplete, and continuous coverage, account
+proof, settlement equivalence, configuration/model and learning still need work.
+
+## 2026-10-01 — partial source runtime and remote recovery verified
+
+Installed committed release b6330cc after the shared 1,221-test gate, 95.47%
+coverage and fresh installed-wheel smoke passed. Live Susquehanna deliveries
+include extra model, correlation and source-sequence metadata. The initial strict
+delivery schema failed closed; the correction retains revision/previousRevision
+used by adapter state and discards those extra fields. A regression test covers
+this actual shape without persisting private correlation identifiers.
+
+The unprivileged service completed segment dc9364755cd84e4ca81468e026104db5 with
+100 canonical events and 16 source records: one Kalshi snapshot, two deltas, eight
+Polymarket books, four Susquehanna REST books and one batch. Maintenance uploaded,
+downloaded and restored the archive, verified canonical replay and exact source
+record equality, then wrote its verified receipt. Source chain 576385d4408e6e5f
+12783977a438f113a914ecb7591af94598b43c2d2da0af1a; archive SHA256 ed156c40c2a3eff8
+87d61c39f14077ad3fee870c5fd944eb14f811fa141643af. No secrets/account bodies printed.
+
+This is partial source acceptance. Complete control/gap recording, continuous
+feed recovery, real account/economic ledger proof, rules, model/configuration and
+sustained whole-system shadow remain outstanding. No MACRO or live-order gate
+is passed by this result.
+
+Forced main-process SIGKILL triggered automatic recovery to active/running. All
+27 pre-crash committed source records survived with an identical chain prefix
+(1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333).
+Both GitHub CI runs on b6330cc passed. Source-specific reboot remains untested;
+previous canonical reboot acceptance is recorded separately.
+
+## 2026-10-01 — continuous capture implementation (runtime acceptance pending)
+
+The shared gate passed 1,229 tests with 95.48% coverage, Ruff, strict mypy,
+secret/config/mapping checks and unchanged foundation replay. Continuous capture
+rotates journals separately from feed connection lifetimes, preserves immutable
+source/receipt clocks on carried state, serializes threaded REST source writes
+with rotation, persists per-segment summaries and links, and measures aggregate
+observations while retaining at most 256 diagnostic quotes per continuous feed.
+Susquehanna refreshes its token before expiry through a new authenticated join
+and authoritative REST resync. Storage failures cancel the whole feed group; a
+terminated faulty feed cancels siblings rather than allowing silent partial capture.
+
+Tests cover multiple rotations with one feed invocation, stale carried state,
+concurrent source writers, identical backup replay, disk reserve failure, fatal
+source privacy rejection, sibling cancellation and planned token renewal.
+Official public API docs were read again (canonical OpenAPI SHA256
+8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c):
+https://sig.thesuper.market/api/v1/docs documents 3-hour tokens, mandatory REST
+resync on refresh, and best-effort revision semantics. Existing Polymarket
+snapshot-only recovery remains conservative. Source deltas spanning segments
+require prior segments; complete control/gap recording and live acceptance remain
+outstanding. No shadow, canary or live-order gate is passed by these local tests.
+
+## 2026-10-01 — live rotation and economic account witnesses
+
+Committed continuous release c94b9f6 passed clean installed-wheel smoke and both
+GitHub CI runs before activation on EC2. Actual unprivileged capture completed
+two linked segments, 98/102 canonical events and 16/18 source records, with
+identical replay and verified S3 archive receipts for each. Kalshi remained on
+connection epoch 1 across rotation. Susquehanna/Polymarket still have genuine
+reconnects; worker NRestarts=0. This short check is not sustained shadow acceptance.
+
+Read-only economic witnesses add explicitly scoped transactions/collateral
+GETs, bounded complete cursor walks, exact-number/schema/scope checks, duplicate
+and cycle rejection, repeated witness comparisons and privacy-minimized output.
+Nonempty economic history or outstanding collateral prevents a flat-seed claim.
+No raw account bodies are persisted. Shared local gate: 1,255 tests PASS, 95.53%
+coverage, Ruff, strict mypy on 152 files, secret/config/mapping/replay checks.
+This diagnostic does not prove an atomic account checkpoint or grant live orders.
+Runtime economic contract verification and true ledger reconciliation remain next.
+
+## 2026-10-01 — Production shadow: fresh election terms and economic read rounds
+
+Status: PASS WITH LIMITATIONS LOCALLY; live-order gate remains closed. Public
+Susquehanna server-rendered contract data verifies AL-02's party, district,
+election date and tournament assignment. The scoped API omits these terms, so
+this specific public-page fallback reads data without executing scripts and
+retains only an explicit material allowlist. Bounded traversal, duplicate fields,
+ambiguous identity, changed party/date/scope, unknown contract shapes and naive
+settlement clocks fail closed. Fresh settlement is 2026-11-04T17:00:00Z versus the
+registry's midnight value; the probe reports the mutation and grants no mapping
+approval. Terms SHA256: 61dec04c2929f5257b7c3a20b121522a2ae1ba53c735848f17e2f2318ecf119b.
+
+Current official sources checked: https://sig.thesuper.market/api/v1/docs,
+https://sig.thesuper.market/markets/318?tournament=midterm-elections,
+https://sig.thesuper.market/docs/settlement-and-payouts and
+https://predictionscup.com/rules/ (updated September 30). Market-specific
+resolution-source clauses remain unavailable in this structured projection.
+
+Deployed 735ff18 read-only economic diagnostic found one complete-history
+OPENING_BALANCE deposit equal to tournament seed and no collateral components.
+Its repeated order/fill projection checkpoints did not agree; account reconciliation
+remains false. No account balances, event IDs or raw account bodies were logged.
+An optional five-worker read round preserves ordered cash brackets, sequential
+pagination, shared locked budgets and joined completion even on faults. Only one
+exact seed-sized OPENING_BALANCE deposit with zero quantity and no order/price or
+advance is recognized as initialization; altered amounts and extra events fail.
+Kalshi valid gap deltas are now recorded before the unusable-book gate, while
+remaining excluded from normalized quotes.
+
+Verification: full scripts/check.py PASS, 1,290 tests, 95.52% branch-aware aggregate
+coverage, strict mypy on 154 files, Ruff, secret/config/mapping/replay checks.
+Offline sdist/wheel build PASS. Latest deployed service 735ff18 is active with
+zero restarts; push and PR CI for 735ff18 passed dependency audit. This is not
+sustained shadow acceptance, complete source/control replay or live readiness.
+
+## 2026-10-01 — MICRO-SHADOW-03: typed policy and exact archived replay context
+
+Status: PASS WITH LIMITATIONS LOCALLY. Research TOML schema 2 supplies exact typed
+reference blend, uncertainty, edge and timing parameters to captured replay.
+Schema-1 artifacts migrate through explicit legacy defaults. Costs still derive
+from the research cost model; configured parameters cannot grant mappings,
+account reconciliation, positive risk caps or order availability.
+
+Continuous summaries retain the complete public research policy and canonical
+configuration hash. Archive schema 3 adds a validated context member containing
+that policy, its hash, the exact replay configuration/decision digests and the
+previous-segment link. Restore reconstructs the saved typed policy and reproduces
+the original digest even after current parameters change. Rehashed but altered
+context, injected authority, wrong policy hashes, unknown fields and differing
+replay results fail closed. Maintenance compares restored context before a receipt
+or pruning, retains legacy summaries without falsely claiming policy archival,
+and deletes a new summary only after repeated remote verification. Legacy v1/v2
+archives remain supported. The previous-segment link does not make a delta source
+segment independently replayable or establish complete wire/control capture.
+
+Package maintenance with the application release so the systemd unit selects
+matching code via the same immutable release symlink. Bootstrap waits for an
+in-progress oneshot, handles activating/deactivating states and restores the timer
+on exit. No CloudFormation resources or live-order authority change here.
+
+Verification: scripts/check.py PASS, 1,345 tests, 95.57% branch-aware coverage,
+strict mypy on 158 files, Ruff, secret/config/mapping/replay checks; offline build
+PASS. The fresh-wheel check is recorded with release validation. Runtime policy
+archive acceptance remains pending. The reference estimator is still untrained;
+this checkpoint does not demonstrate profitable calibration or sustained shadow.
+
+Deployed readiness follow-up: 1f45f71 is active with zero restarts. Both CI jobs
+passed. Actual three-venue rule reads verified AL-02 identity and the saved
+settlement mutation. A bounded parallel economic read succeeded within 30 seconds:
+zero orders/fills/positions, one exact opening deposit, unchanged economic history,
+zero collateral, shared order/fill checkpoint in the first round, but changed
+order/fill projections across repeated reads. Account reconciliation remains false.
+An earlier economic read failed closed with generic redacted output; retry succeeded.
+
+## 2026-10-01 — MICRO-EXEC-05: initial flat-seed reconciliation
+
+Status: PASS WITH LIMITATIONS LOCALLY; runtime acceptance pending. Official API
+coverage identifies the newest engine event reflected by reporting projections,
+not an account-only revision. Repeated reads now compare actual order/fill rows
+and require nonregressing checkpoints instead of requiring checkpoint equality.
+Different projection clocks are reported separately. Complete pagination within
+a view retains its conservative consistent-checkpoint requirement.
+
+Add explicit probe-account --economic --reconcile-initial --state for the narrow
+initial flat-account boundary. Derive expected cash from the complete, single
+OPENING_BALANCE deposit; compare independently with stable reported cash and
+empty repeated orders/fills/positions plus zero collateral. Any other economic
+activity, future deposit clock, conflicting local state, changed rows, missing
+coverage, slow reads or storage corruption blocks initialization. Persist only
+normalized state with private file modes and require exact recovery after append.
+Default diagnostics still never assert reconciliation. This explicit operation
+can assert only flat_seed_only reconciliation; it does not reconcile a traded
+account, supply an atomic snapshot, enable orders or establish canary readiness.
+
+Verification: scripts/check.py PASS, 1,358 tests, 95.60% branch-aware coverage,
+strict mypy on 159 files; Ruff, secret/config/mapping/replay checks and build PASS.
+Regression tests distinguish engine movement from new orders/fills and reject
+checkpoint regression. Expected/observed mismatch, missing opening deposit,
+fee activity, changed/future deposits, corrupt persistence and symlink paths fail
+closed; a fresh store recovers the exact normalized opening state.
+
+## 2026-10-01 — deployed fb72722 acceptance follow-up
+
+Both CI jobs passed (36910969872 / 36910975422), including dependency audit;
+the fresh installed-wheel smoke passed. Explicit initial-account reconciliation
+passed on AWS twice in independent processes, recovering private normalized
+state at revisions 1 and 2. Complete opening-deposit history, stable cash, empty
+orders/fills/positions, zero collateral and nonregressing projection checkpoints
+passed within the shared read budget. Database mode is 0600. Scope remains
+flat_seed_only: traded-account reconciliation and live-order authority are absent.
+Evidence: SSM 2d4d10d9-4b51-41c4-9a12-b9bed882460d and
+24448632-1fd7-4a03-91cc-7efd78096e57.
+
+Actual S3 download of segment 5b20380668584b78850bf7999b887c32 passed archive
+checksum, restore, saved-policy validation and exact original blocked replay
+digest validation. Archive SHA256: 1ca12b17fe699b771fb136fc016504caae059900ba173e54c0d934f443b17485.
+Hypothetical-account context remained explicit. These close the initial-account
+and policy-archive runtime acceptance tasks; feed health, traded-account ledger,
+semantic mappings, calibrated strategy, sustained shadow and canary remain open.
+
+## 2026-10-01 — continuous Polymarket depth recovery follow-up
+
+Status: LOCAL PASS; AWS runtime acceptance pending. Keep the public market
+WebSocket open during authoritative REST book refresh after target price-change
+or best-bid/ask hints. Invalidate first, require exact token/condition identity
+and a snapshot timestamp at least the latest pending hint and previous book.
+Coalesce burst hints while allowing at most one public GET per second per market.
+REST uses one attempt and a bounded timeout; failures reconnect fail closed.
+Preserve actual venue/receipt clocks and sanitized REST evidence. Frames buffered
+before the authoritative snapshot remain recorded but cannot roll state back.
+Metadata changes still require a fresh subscription and metadata validation.
+No arithmetic update semantics or source freshness is invented. Control-source
+coverage and sustained network acceptance remain incomplete.
+
+Verification: scripts/check.py PASS: 1,368 tests, 95.57% coverage, strict mypy
+on 159 files, Ruff, secret/config/mapping checks and deterministic replay. Focused
+cases cover retained sockets, burst coalescing, stale/wrong-identity/malformed
+REST responses, HTTP failure, network failure and source privacy/recovery.
+Offline deployable sdist/wheel build and fresh installed-wheel smoke PASS.
+
+## 2026-10-01 — AWS Polymarket recovery acceptance and source-hint follow-up
+
+Both cda6ed2 CI jobs passed; committed wheel installed on the existing shadow
+worker by SSM 9637b544-633b-40f8-b986-fd8bcc00309a. The worker remained active
+with zero supervision restarts. A 55-second public continuous probe
+(SSM d59a0ed0-9727-4d7e-a472-1562f96f97b3) handled 826 depth hints, 31 REST
+snapshots and 32 normalized observations across two connections, with one failure.
+Snapshot ages ranged from 0.055687 to 1.59173 seconds. The improvement is real,
+but sustained feed acceptance remains open and the failure cause is unconfirmed.
+
+Follow-up retains strict privacy-bounded price-change and best-bid/ask hints in
+the source chain, with their original event and receipt clocks. A reporting
+snapshot older than the latest hint cannot produce a quote: keep the book invalid
+and retry at the existing one-GET-per-second rate within a five-second window,
+then reconnect if recovery remains incomplete. This handles reporting lag without
+claiming freshness or applying uncertain delta arithmetic. Remaining control
+frames are still not completely covered. Focused synthetic tests distinguish
+transient lag recovery from permanent lag timeout and reject private/invalid
+hint fields. Follow-up AWS acceptance remains pending.
+
+Full source-hint / bounded-lag follow-up verification: scripts/check.py PASS,
+1,382 tests, 95.60% coverage, strict mypy on 159 files, Ruff, secret/config/mapping
+checks and deterministic replay. Offline sdist/wheel build PASS. Installed-wheel
+check and new remote CI are reported separately.
+Fresh installed-wheel replay, repeated-process run and live rejection PASS.
+
+253148f runtime follow-up: both CI jobs passed (36918363779 / 36918371338);
+SSM 23bd2d78-a10d-4dfd-96ed-ef34c62f5736 installed the exact committed release.
+SSM b50f983a-a66c-4bc6-8703-68cb3cdf3974 verified 55 seconds of actual public
+traffic: one connection, zero failures, 144 hints, 24 REST refreshes and
+25 normalized observations. All 169 sanitized source records recovered exactly
+in a fresh process (chain 7b247acdb8dbba3c2eacf8b7dcd4473546817912bb20e37291ecd25d637ffce2).
+No supervision restarts or order authority; mapping approval false. This closes
+the short-run same-socket/source-recording acceptance, not sustained busy-market
+feed acceptance. S3 and source-specific reboot follow-ups are in progress.
+
+SSM fd0cf0d0-fae0-4e79-b3f9-f2c20ec7e652 initiated a controlled instance
+reboot after recording a committed source prefix including four depth hints.
+SSM bb29b80e-ca5d-4759-bab3-a77b63a0a5ca verified a changed boot ID, exact
+seven-record prefix recovery (50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092),
+retained-volume UUID, active capture and maintenance timer, zero supervision
+restarts and normal clock synchronization (4.702 microseconds observed skew).
+Actual S3 download/restore of segment 20427495b08e4d5fa3978d83786e0653
+restored all 442 source records exactly, including 399 hints and 43 REST books;
+original saved policy and blocked replay also verified. Archive SHA256:
+62477fdcbebb7789cd1582089722fe79def96f8afdde1bb9d9ff44e9f21f723e.
+SSM 112bf7dd-779a-4938-9bcc-e2bce437c24b confirmed postboot integrated
+capture includes Kalshi snapshots/deltas, Susquehanna REST/batches and Polymarket
+books/hints/REST. Full control-frame coverage and sustained all-venue feed
+health remain incomplete. No live-order authority or MACRO pass is inferred.

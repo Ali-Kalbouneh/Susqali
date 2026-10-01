@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, replace
@@ -243,7 +244,14 @@ class SQLiteStateStore:
         if self._path in (":memory:", ""):
             raise StateStoreError("Durable snapshots require a filesystem database path")
         try:
-            Path(self._path).parent.mkdir(parents=True, exist_ok=True)
+            path = Path(self._path)
+            if path.is_symlink():
+                raise StateStoreError("Durable snapshot path cannot be a symlink")
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if not path.exists():
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                os.close(descriptor)
+            path.chmod(0o600)
             with closing(self._connect()) as connection:
                 connection.execute("PRAGMA journal_mode=WAL")
                 connection.execute(

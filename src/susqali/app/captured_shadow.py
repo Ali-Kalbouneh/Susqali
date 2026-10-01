@@ -1,18 +1,17 @@
 """Versioned blocked research policy for captured inputs; no account authority."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 from susqali.domain.market_state import CanonicalMarketState
-from susqali.domain.values import Identifier, Quantity, Venue
+from susqali.domain.values import Identifier, Quantity
 from susqali.finance.decision import FinancialDecisionRequest
 from susqali.operations.research_config import ResearchConfig
 from susqali.risk.engine import RiskLimits, RiskSnapshot
 from susqali.risk.portfolio import PortfolioLimits, PortfolioSnapshot
 from susqali.simulation.recorded import RecordedEvent
 from susqali.simulation.runner import BotReplayResult, run_bot_recording
-from susqali.strategy.timing import DecisionHistory, TimingPolicy
-from susqali.valuation.edge import EdgeConfig, UncertaintyConfig
-from susqali.valuation.reference import ReferenceBlendConfig
+from susqali.strategy.timing import DecisionHistory
 
 
 def replay_captured(events: tuple[RecordedEvent, ...], config: ResearchConfig) -> BotReplayResult:
@@ -38,18 +37,10 @@ def replay_captured(events: tuple[RecordedEvent, ...], config: ResearchConfig) -
             maximum_maker_disagreement=Decimal(0),
             execution_plan_ready=False,
             has_conflicting_order=False,
-            reference_config=ReferenceBlendConfig(
-                5000,
-                2500,
-                Decimal("0.0001"),
-                ((Venue.KALSHI, Decimal(1)), (Venue.POLYMARKET, Decimal(1))),
-                50,
-            ),
-            uncertainty_config=UncertaintyConfig(
-                5000, Decimal(1), Decimal(1), Decimal(1), Decimal(1), Decimal(1), 50
-            ),
-            edge_config=EdgeConfig(5000, allowance, Decimal(1), Decimal(1), 50),
-            timing_policy=TimingPolicy(Decimal(1), 1, 0, 0),
+            reference_config=config.valuation.reference,
+            uncertainty_config=config.valuation.uncertainty,
+            edge_config=replace(config.valuation.edge, per_contract_cost=allowance),
+            timing_policy=config.valuation.timing,
             decision_history=DecisionHistory(),
             risk_snapshot=RiskSnapshot(cash),
             risk_limits=RiskLimits(Decimal(0), Decimal(0), Decimal(0)),

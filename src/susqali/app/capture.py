@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import shutil
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,20 +15,23 @@ from susqali.adapters.kalshi.stream import run_kalshi_stream
 from susqali.adapters.streaming import (
     InvalidationObserver,
     QuoteObserver,
+    SourceObserver,
     StreamError,
     StreamResult,
     utc_now,
 )
 from susqali.adapters.susq.stream import run_susq_stream
+from susqali.app.capture_rotation import CaptureRotation
 from susqali.app.captured_shadow import replay_captured
 from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import Identifier, MarketKey, Venue
 from susqali.operations.capture_markets import CaptureMarket, load_capture_markets
 from susqali.operations.health import write_health
-from susqali.operations.research_config import load_research_config
-from susqali.operations.secrets import load_aws_api_credential, load_aws_secret_text
+from susqali.operations.research_config import ResearchConfig, load_research_config
+from susqali.operations.secrets import ApiCredential, load_aws_api_credential, load_aws_secret_text
 from susqali.storage.live import JournalSink, LiveJournal
+from susqali.storage.source import SourceJournal
 
 
 async def capture_live(
@@ -39,8 +43,13 @@ async def capture_live(
     region: str,
     policy_path: Path = Path("config/research.toml"),
     market_ids: tuple[str, ...] = ("318",),
+    continuous: bool = False,
 ) -> dict[str, object]:
-    if type(duration_seconds) is not int or not 1 <= duration_seconds <= 86400:
+    if (
+        type(continuous) is not bool
+        or type(duration_seconds) is not int
+        or not 1 <= duration_seconds <= 86400
+    ):
         raise StreamError("capture_duration_invalid")
     watchlist = load_capture_markets(market_ids)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -68,6 +77,10 @@ async def capture_live(
         region=region,
         field_name="Susquehanna_API_KEY_ID",
     )
+    if continuous:
+        return await capture_connected(
+            directory, duration_seconds, watchlist, research, kalshi, susq
+        )
     summaries: list[dict[str, object]] = []
     remaining = duration_seconds
     while remaining:
@@ -76,6 +89,7 @@ async def capture_live(
         interval = min(60, remaining)
         token = uuid4().hex
         journal = LiveJournal(directory / f"capture-{token}.sqlite3")
+        source = SourceJournal(directory / f"source-{token}.sqlite3")
         sink = JournalSink(journal, token)
         observed_markets: set[MarketKey] = set()
 
@@ -102,6 +116,11 @@ async def capture_live(
                 lambda: invalidate(Venue.KALSHI),
                 lambda: invalidate(Venue.SUSQ),
                 lambda: invalidate(Venue.POLYMARKET),
+            )
+
+        def source_observer(item: CaptureMarket, source: SourceJournal = source) -> SourceObserver:
+            return lambda kind, raw, at, connection: source.append(
+                kind, raw, at, item.market, connection
             )
 
         tasks: list[asyncio.Task[StreamResult]] = []
@@ -131,6 +150,7 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_k,
                             )
                         ),
@@ -143,6 +163,7 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_s,
                             )
                         ),
@@ -153,12 +174,14 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_p,
                             )
                         ),
                     )
                 )
             group.create_task(evaluate_while_open())
+        source_count, source_chain = source.verify()
         count, chain = journal.verify()
         export_hash = journal.export(directory / f"capture-{token}.jsonl")
         backup_hash = journal.backup(directory / f"backup-{token}.sqlite3")
@@ -170,6 +193,9 @@ async def capture_live(
             {
                 "segment": token,
                 "events": count,
+                "source_records": source_count,
+                "source_chain_sha256": source_chain,
+                "source_batch_coverage_complete": False,
                 "chain_sha256": chain,
                 "export_sha256": export_hash,
                 "backup_sha256": backup_hash,
@@ -188,6 +214,119 @@ async def capture_live(
         "capture_markets": [item.market.stable_key() for item in watchlist],
         "registry_sha256": watchlist[0].registry_sha256,
         "segments": summaries,
+        "result_sha256": digest,
+        "order_submission_available": False,
+        "mapping_approved": False,
+        "shadow_ready": False,
+    }
+
+
+SEGMENT_SECONDS = 60
+
+
+async def capture_connected(
+    directory: Path,
+    duration_seconds: int,
+    watchlist: tuple[CaptureMarket, ...],
+    research: ResearchConfig,
+    kalshi: KalshiCredentials,
+    susq: ApiCredential,
+) -> dict[str, object]:
+    rotation = CaptureRotation(directory, research)
+    tasks: list[asyncio.Task[StreamResult]] = []
+    summaries: list[dict[str, object]] = []
+
+    def observers(
+        item: CaptureMarket,
+    ) -> tuple[
+        QuoteObserver,
+        SourceObserver,
+        InvalidationObserver,
+        InvalidationObserver,
+        InvalidationObserver,
+    ]:
+        return (
+            lambda quote, kind: rotation.quote(quote, kind, item.market),
+            lambda kind, raw, at, connection: rotation.source(
+                kind, raw, at, connection, item.market
+            ),
+            lambda: rotation.invalidate(item.market, Venue.KALSHI, utc_now()),
+            lambda: rotation.invalidate(item.market, Venue.SUSQ, utc_now()),
+            lambda: rotation.invalidate(item.market, Venue.POLYMARKET, utc_now()),
+        )
+
+    async def evaluate_and_rotate() -> None:
+        next_rotation = time.monotonic() + SEGMENT_SECONDS
+        while any(not task.done() for task in tasks):
+            await asyncio.sleep(min(1, SEGMENT_SECONDS))
+            if not any(not task.done() for task in tasks):
+                break
+            if any(task.done() and task.result().last_fault is not None for task in tasks):
+                raise StreamError("capture_feed_terminated")
+            rotation.evaluate(utc_now())
+            if time.monotonic() >= next_rotation or rotation.current.sink.count >= 8000:
+                old = rotation.rotate(utc_now())
+                summaries.append(await asyncio.to_thread(rotation.finish, old, utc_now()))
+                if len(summaries) >= 10000:
+                    raise StreamError("capture_segment_budget_exhausted")
+                next_rotation = time.monotonic() + SEGMENT_SECONDS
+
+    async with asyncio.TaskGroup() as group:
+        for item in watchlist:
+            quote, source, invalidate_k, invalidate_s, invalidate_p = observers(item)
+            tasks.extend(
+                (
+                    group.create_task(
+                        run_kalshi_stream(
+                            kalshi,
+                            ticker=item.kalshi_ticker,
+                            market=item.market,
+                            duration_seconds=duration_seconds,
+                            continuous=True,
+                            on_quote=quote,
+                            on_source=source,
+                            on_invalidate=invalidate_k,
+                        )
+                    ),
+                    group.create_task(
+                        run_susq_stream(
+                            susq,
+                            slug="midterm-elections",
+                            market_id=item.susq_market_id,
+                            expected_title=item.susq_title,
+                            market=item.market,
+                            duration_seconds=duration_seconds,
+                            continuous=True,
+                            on_quote=quote,
+                            on_source=source,
+                            on_invalidate=invalidate_s,
+                        )
+                    ),
+                    group.create_task(
+                        probe_polymarket_stream(
+                            market_id=item.polymarket_id,
+                            expected_title=item.polymarket_title,
+                            market=item.market,
+                            duration_seconds=duration_seconds,
+                            continuous=True,
+                            on_quote=quote,
+                            on_source=source,
+                            on_invalidate=invalidate_p,
+                        )
+                    ),
+                )
+            )
+        group.create_task(evaluate_and_rotate())
+    if rotation.current.sink.count:
+        summaries.append(await asyncio.to_thread(rotation.finish, rotation.current, utc_now()))
+    digest = hashlib.sha256(json.dumps(summaries, sort_keys=True).encode()).hexdigest()
+    return {
+        "event": "live_capture_completed",
+        "capture_markets": [item.market.stable_key() for item in watchlist],
+        "registry_sha256": watchlist[0].registry_sha256,
+        "segments": summaries,
+        "streams": [task.result().summary() for task in tasks],
+        "stream_summary_scope": "run",
         "result_sha256": digest,
         "order_submission_available": False,
         "mapping_approved": False,

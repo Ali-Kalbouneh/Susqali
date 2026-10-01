@@ -274,3 +274,47 @@ def test_history_routes_require_scope_and_escape_cursor() -> None:
     ]:
         with pytest.raises(PublicReadError):
             tournament_url(endpoint, SLUG, **kwargs)
+
+
+@pytest.mark.parametrize("mode", ["engine_progress", "regression", "new_order", "new_fill"])
+def test_engine_progress_is_distinct_from_account_changes(mode: str) -> None:
+    class Advancing(Reader):
+        def __init__(self) -> None:
+            super().__init__()
+            self.histories: dict[TournamentEndpoint, int] = {}
+
+        def get(
+            self,
+            endpoint: TournamentEndpoint,
+            slug: str,
+            market_id: str | None = None,
+            *,
+            tournament_id: str | None = None,
+            cursor: str | None = None,
+        ) -> PublicResponse:
+            if endpoint in (TournamentEndpoint.ORDERS, TournamentEndpoint.FILLS):
+                index = self.histories.get(endpoint, 0)
+                self.histories[endpoint] = index + 1
+                raw = page()
+                initial = 10 if endpoint is TournamentEndpoint.ORDERS else 11
+                raw["coverage"]["projectedThroughSequence"] = initial + index * (
+                    -1 if mode == "regression" else 2
+                )
+                if index == 1 and mode == "new_order" and endpoint is TournamentEndpoint.ORDERS:
+                    raw["data"] = [order()]
+                if index == 1 and mode == "new_fill" and endpoint is TournamentEndpoint.FILLS:
+                    raw["data"] = [fill()]
+                return PublicResponse(200, encoded(raw))
+            return super().get(
+                endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor
+            )
+
+    result = probe_account(Advancing(), parallel=True)
+    assert result["stable_bracketed_reads"] is (mode == "engine_progress")
+    assert result["flat_seed_account_verified"] is (mode == "engine_progress")
+    assert result["account_reconciled"] is False
+    projection = result["projection_observation"]
+    checks = result["checks"]
+    assert isinstance(projection, dict) and isinstance(checks, dict)
+    assert projection["shared_first_round_checkpoint"] is False
+    assert checks["history_checkpoints_nondecreasing"] is (mode != "regression")

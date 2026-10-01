@@ -83,3 +83,6 @@ registry updates after transitions, immutable collections, Decimal-context
 isolation, version-2 candidate identity, and multi-leg partial-fill downside.
 The installed artifact matches the foundation replay baseline and rejects live
 mode; strict dependency auditing reports no known vulnerabilities.
+
+Personal review accepted by the user on 2026-10-01 with the stated limitations.
+No canary/live-order authorization is inferred.

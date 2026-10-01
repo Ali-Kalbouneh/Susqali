@@ -16,7 +16,7 @@ Environment=AWS_REGION=us-east-2
 Environment=AWS_CONFIG_FILE=/dev/null
 Environment=AWS_SHARED_CREDENTIALS_FILE=/dev/null
 UnsetEnvironment=AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
-ExecStart=/opt/susqali/current/.venv/bin/susqali capture-live --instance-role --region us-east-2 --duration 86400 --directory /var/lib/susqali/capture
+ExecStart=/opt/susqali/current/.venv/bin/susqali capture-live --continuous --instance-role --region us-east-2 --duration 86400 --directory /var/lib/susqali/capture
 Restart=always
 RestartSec=15
 TimeoutStopSec=30

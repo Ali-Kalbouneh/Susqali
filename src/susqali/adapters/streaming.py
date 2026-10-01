@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import deque
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -26,8 +27,13 @@ class Socket(Protocol):
     async def recv(self) -> str | bytes: ...
 
 
+SourceObserver = Callable[[str, str | bytes, datetime, int], None]
 QuoteObserver = Callable[[MarketDataQuote, str], None]
 InvalidationObserver = Callable[[], None]
+
+
+def ignore_source(kind: str, raw: str | bytes, at: datetime, connection: int) -> None:
+    pass
 
 
 def ignore_quote(quote: MarketDataQuote, kind: str) -> None:
@@ -104,8 +110,14 @@ class StreamResult:
     failures: int
     quotes: tuple[MarketDataQuote, ...]
     last_fault: str | None
+    observation_counts: tuple[int, int, int] | None = None
 
     def summary(self) -> dict[str, object]:
+        counts = self.observation_counts or (
+            len(self.quotes),
+            sum(q.status is SourceStatus.HEALTHY for q in self.quotes),
+            sum(q.status is SourceStatus.DEGRADED for q in self.quotes),
+        )
         return {
             "venue": self.venue,
             "connections": self.connections,
@@ -114,9 +126,9 @@ class StreamResult:
             "updates": self.updates,
             "resyncs": self.resyncs,
             "failures": self.failures,
-            "normalized_observations": len(self.quotes),
-            "healthy_observations": sum(q.status is SourceStatus.HEALTHY for q in self.quotes),
-            "degraded_observations": sum(q.status is SourceStatus.DEGRADED for q in self.quotes),
+            "normalized_observations": counts[0],
+            "healthy_observations": counts[1],
+            "degraded_observations": counts[2],
             "last_fault": self.last_fault,
             "connection_closed": True,
             "order_submission_available": False,
@@ -124,6 +136,27 @@ class StreamResult:
         }
 
 
-def validate_duration(duration_seconds: int) -> None:
-    if type(duration_seconds) is not int or not 1 <= duration_seconds <= 300:
+def validate_duration(duration_seconds: int, *, continuous: bool = False) -> None:
+    if (
+        type(continuous) is not bool
+        or type(duration_seconds) is not int
+        or not (1 <= duration_seconds <= (86400 if continuous else 300))
+    ):
         raise StreamError("stream_duration_out_of_bounds")
+
+
+class QuoteWindow:
+    """Bounded diagnostic samples; durable callbacks receive every observation."""
+
+    def __init__(self, *, continuous: bool) -> None:
+        self.samples: deque[MarketDataQuote] = deque(maxlen=256 if continuous else 10000)
+        self.total = self.healthy = self.degraded = 0
+
+    def append(self, quote: MarketDataQuote) -> None:
+        self.samples.append(quote)
+        self.total += 1
+        self.healthy += quote.status is SourceStatus.HEALTHY
+        self.degraded += quote.status is SourceStatus.DEGRADED
+
+    def counts(self) -> tuple[int, int, int]:
+        return self.total, self.healthy, self.degraded

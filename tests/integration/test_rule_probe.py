@@ -121,3 +121,48 @@ def test_compatibility_host_is_explicit_fixed_and_public_only() -> None:
         PublicHttpTransport(kalshi_compatibility="bad")  # type: ignore[arg-type]
     with pytest.raises(PublicReadError):
         public_url(PublicEndpoint.KALSHI_MARKET, "KX", kalshi_compatibility="bad")  # type: ignore[arg-type]
+
+
+def test_structured_rules_detect_registry_timestamp_mutation_and_stay_blocked(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.contract.test_susq_account import cash
+    from tests.unit.test_susq_rules import candidate, page
+
+    class StructuredPublic(Public):
+        def get(self, endpoint: PublicEndpoint, identifier: str) -> PublicResponse:
+            if endpoint is PublicEndpoint.SUSQ_RULE_PAGE:
+                value = candidate()
+                value["tournaments"][0]["id"] = cash()["id"]
+                return PublicResponse(200, page(value))
+            return super().get(endpoint, identifier)
+
+    class ScopedSusq(Susq):
+        def get(
+            self,
+            endpoint: TournamentEndpoint,
+            slug: str,
+            market_id: str | None = None,
+            *,
+            tournament_id: str | None = None,
+            cursor: str | None = None,
+        ) -> PublicResponse:
+            if endpoint is TournamentEndpoint.INFO:
+                return PublicResponse(200, json.dumps(cash()).encode())
+            return super().get(
+                endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor
+            )
+
+    result = probe_rules(
+        load_capture_markets(("318",))[0], StructuredPublic(), ScopedSusq(), structure=True
+    )
+    assert result["susq_structured_election_identity_verified"] is True
+    assert result["susq_settlement_date_changed_since_registry"] is True
+    assert result["mapping_approved"] is False
+    monkeypatch.setattr(
+        "susqali.app.cli.load_aws_api_credential", lambda **kwargs: ApiCredential("test")
+    )
+    monkeypatch.setattr("susqali.app.cli.TournamentReadTransport", lambda _: ScopedSusq())
+    monkeypatch.setattr("susqali.app.cli.PublicHttpTransport", lambda **_: StructuredPublic())
+    assert main(["probe-rules", "--structure", "--instance-role"]) == 0
+    assert json.loads(capsys.readouterr().out)["mapping_approved"] is False

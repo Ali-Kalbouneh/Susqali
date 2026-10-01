@@ -21,6 +21,7 @@ class PublicEndpoint(StrEnum):
     POLYMARKET_BOOK = "polymarket_book"
     KALSHI_MARKET = "kalshi_market"
     KALSHI_BOOK = "kalshi_book"
+    SUSQ_RULE_PAGE = "susq_rule_page"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +40,13 @@ def public_url(
     if not isinstance(endpoint, PublicEndpoint) or not isinstance(identifier, str):
         raise PublicReadError("invalid_public_request")
     pattern = (
-        r"[0-9]{1,100}" if endpoint.value.startswith("polymarket") else r"[A-Z0-9][A-Z0-9.-]{0,99}"
+        r"[0-9]{1,20}"
+        if endpoint is PublicEndpoint.SUSQ_RULE_PAGE
+        else (
+            r"[0-9]{1,100}"
+            if endpoint.value.startswith("polymarket")
+            else r"[A-Z0-9][A-Z0-9.-]{0,99}"
+        )
     )
     if re.fullmatch(pattern, identifier) is None:
         raise PublicReadError("invalid_public_identifier")
@@ -51,9 +58,11 @@ def public_url(
             PublicEndpoint.POLYMARKET_BOOK: "https://clob.polymarket.com/book?token_id=",
             PublicEndpoint.KALSHI_MARKET: "https://external-api.kalshi.com/trade-api/v2/markets/",
             PublicEndpoint.KALSHI_BOOK: "https://external-api.kalshi.com/trade-api/v2/markets/",
+            PublicEndpoint.SUSQ_RULE_PAGE: "https://sig.thesuper.market/markets/",
         }[endpoint]
         + identifier
         + ("/orderbook?depth=10" if endpoint is PublicEndpoint.KALSHI_BOOK else "")
+        + ("?tournament=midterm-elections" if endpoint is PublicEndpoint.SUSQ_RULE_PAGE else "")
     )
     if kalshi_compatibility and endpoint in (
         PublicEndpoint.KALSHI_MARKET,

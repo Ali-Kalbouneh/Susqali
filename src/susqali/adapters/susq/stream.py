@@ -16,11 +16,14 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    QuoteWindow,
+    SourceObserver,
     StreamError,
     StreamResult,
     connect_readonly,
     ignore_invalidation,
     ignore_quote,
+    ignore_source,
     message_object,
     utc_now,
     validate_duration,
@@ -37,7 +40,6 @@ from susqali.adapters.susq.realtime import (
     mint_realtime_session,
     tournament_identity,
 )
-from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import MarketKey, utc
 from susqali.operations.secrets import ApiCredential
 
@@ -157,7 +159,14 @@ class TournamentStreamState:
 
 
 def scoped_detail(
-    transport: TournamentReadTransport, slug: str, market_id: str, expected_title: str
+    transport: TournamentReadTransport,
+    slug: str,
+    market_id: str,
+    expected_title: str,
+    *,
+    on_source: SourceObserver = ignore_source,
+    clock: Callable[[], datetime] = utc_now,
+    connection: int = 1,
 ) -> TournamentMarketDetail:
     response = transport.get(TournamentEndpoint.MARKET_DETAIL, slug, market_id)
     if response.status != 200:
@@ -165,6 +174,7 @@ def scoped_detail(
     detail = parse_tournament_market_detail(response.body)
     if detail.market_id.value != market_id or detail.title != expected_title:
         raise StreamError("susq_market_identity_mismatch")
+    on_source("susq_rest", response.body, clock(), connection)
     return detail
 
 
@@ -176,8 +186,10 @@ async def run_susq_stream(
     expected_title: str,
     market: MarketKey,
     duration_seconds: int = 30,
+    continuous: bool = False,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
+    on_source: SourceObserver = ignore_source,
     on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -185,21 +197,35 @@ async def run_susq_stream(
     identity_loader: Callable[[ApiCredential, str], str] = tournament_identity,
     detail_loader: Callable[[], TournamentMarketDetail] | None = None,
 ) -> StreamResult:
-    validate_duration(duration_seconds)
+    validate_duration(duration_seconds, continuous=continuous)
     transport = TournamentReadTransport(credential)
     read_detail = detail_loader or (
-        lambda: scoped_detail(transport, slug, market_id, expected_title)
+        lambda: scoped_detail(
+            transport,
+            slug,
+            market_id,
+            expected_title,
+            on_source=on_source,
+            clock=clock,
+            connection=max(1, connections),
+        )
     )
     deadline = time.monotonic() + duration_seconds
     connections = subscriptions = snapshots = updates = resyncs = failures = 0
-    quotes: list[MarketDataQuote] = []
+    quotes = QuoteWindow(continuous=continuous)
     fault = None
-    while time.monotonic() < deadline and failures < 3 and len(quotes) < 10000:
+    while (
+        time.monotonic() < deadline
+        and (continuous or failures < 3)
+        and (continuous or quotes.total < 10000)
+    ):
         try:
             async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
                 session = await asyncio.to_thread(session_loader, credential)
-                if (session.expires_at - clock()).total_seconds() <= duration_seconds:
+                lifetime = (session.expires_at - clock()).total_seconds()
+                if lifetime <= (60 if continuous else duration_seconds):
                     raise StreamError("realtime_token_near_expiry")
+                renew_at = time.monotonic() + lifetime - 60
                 tournament_id = await asyncio.to_thread(identity_loader, credential, slug)
                 join = session.join(tournament_id, market_id)
                 async with connector(session.websocket_url(), {}) as ws:
@@ -222,7 +248,10 @@ async def run_susq_stream(
                     refresh_at = heartbeat_at = time.monotonic()
                     heartbeat_ref: str | None = None
                     ref = 1
-                    while time.monotonic() < deadline and len(quotes) < 10000:
+                    while time.monotonic() < deadline and (continuous or quotes.total < 10000):
+                        if continuous and time.monotonic() >= renew_at:
+                            on_invalidate()
+                            break
                         if time.monotonic() >= refresh_at or state.resync_required:
                             if state.resync_required:
                                 on_invalidate()
@@ -231,20 +260,17 @@ async def run_susq_stream(
                             state = state.accept_rest(detail)
                             detail = state.detail
                             observed = clock()
-                            quote_count = len(quotes)
                             for exchange in detail.exchanges:
                                 if exchange.option == "YES":
-                                    quotes.append(
-                                        from_susq_market_detail(
-                                            detail,
-                                            exchange_id=exchange.exchange_id,
-                                            expected_option="YES",
-                                            market=market,
-                                            observed_at=observed,
-                                        )
+                                    captured = from_susq_market_detail(
+                                        detail,
+                                        exchange_id=exchange.exchange_id,
+                                        expected_option="YES",
+                                        market=market,
+                                        observed_at=observed,
                                     )
-                            for captured in quotes[quote_count:]:
-                                on_quote(captured, "snapshot")
+                                    quotes.append(captured)
+                                    on_quote(captured, "snapshot")
                             snapshots += 1
                             refresh_at = time.monotonic() + 5
                             fault = None
@@ -298,29 +324,27 @@ async def run_susq_stream(
                         ):
                             raise StreamError("unexpected_susq_broadcast")
                         state = state.accept_batch(broadcast["payload"])
+                        on_source("susq_batch", raw, clock(), connections)
                         updates += 1
                         if not state.resync_required:
-                            quote_count = len(quotes)
                             for exchange in state.detail.exchanges:
                                 if exchange.option == "YES":
-                                    quotes.append(
-                                        from_susq_market_detail(
-                                            state.detail,
-                                            exchange_id=exchange.exchange_id,
-                                            expected_option="YES",
-                                            market=market,
-                                            observed_at=clock(),
-                                        )
+                                    captured = from_susq_market_detail(
+                                        state.detail,
+                                        exchange_id=exchange.exchange_id,
+                                        expected_option="YES",
+                                        market=market,
+                                        observed_at=clock(),
                                     )
-                            for captured in quotes[quote_count:]:
-                                on_quote(captured, "snapshot")
+                                    quotes.append(captured)
+                                    on_quote(captured, "snapshot")
         except (TimeoutError, OSError, WebSocketException, ValueError) as exc:
             on_invalidate()
             if time.monotonic() >= deadline:
                 break
             failures += 1
             fault = str(exc) if isinstance(exc, StreamError) else "susq_connection_unavailable"
-            await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
+            await sleeper(min(2 ** min(failures - 1, 5), max(0, deadline - time.monotonic())))
     on_invalidate()
     return StreamResult(
         "susq",
@@ -330,6 +354,7 @@ async def run_susq_stream(
         updates,
         resyncs,
         failures,
-        tuple(quotes),
+        tuple(quotes.samples),
         fault,
+        quotes.counts(),
     )

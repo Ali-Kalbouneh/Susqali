@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Durable bounded live capture/replay and recovery verified; feed gap elimination, atomic account reconciliation and raw source recording remain next",
+  "active_workstream": "Production shadow completion: source recording, feed recovery, reconciliation, configuration and authorized AWS shadow deployment",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -39,7 +39,10 @@
     "MICRO-DATA-08",
     "MICRO-SHADOW-02",
     "MICRO-EXEC-04",
-    "MICRO-AWS-01"
+    "MICRO-AWS-01",
+    "MICRO-AWS-02",
+    "MICRO-SHADOW-03",
+    "MICRO-EXEC-05"
   ],
   "completed_macro_checkpoints": [
     {
@@ -55,17 +58,17 @@
     {
       "id": "MACRO-ALPHA-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-FINANCE-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-SIM-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-LEARN-01",
@@ -78,31 +81,26 @@
       "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     }
   ],
-  "pending_user_reviews": [
-    "MACRO-ALPHA-01",
-    "MACRO-FINANCE-01",
-    "MACRO-SIM-01"
-  ],
+  "pending_user_reviews": [],
   "blocked_safety_gates": [
     "live_orders",
-    "paid_cloud_resources",
     "public_network_services",
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1198,
-    "coverage_percent": "96.16",
+    "tests_passed": 1382,
+    "coverage_percent": "95.60",
     "coverage_floor_percent": "95",
-    "checkpoint": "MACRO-DATA-02 PASS_WITH_LIMITATIONS / PENDING_USER_REVIEW",
+    "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 144,
-    "dependency_audit": "Both remote CI runs passed strict hash-verified dependency audit for code commit 38c112e; lockfile unchanged",
-    "remote_ci": "PR #14: push run 36892889514 and pull-request run 36892947076 PASS for code commit 38c112e, including strict hash-verified dependency audit; record-only follow-up CI tracked on PR",
-    "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
+    "type_checked_files": 159,
+    "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 253148f push 36918363779 and pull request 36918371338 PASS",
+    "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "4532ce5",
-    "working_tree": "codex/shadow-runtime-recovery; tested code commit 38c112e; draft PR https://github.com/Ali-Kalbouneh/Susqali/pull/14"
+    "base_commit": "799cc2e",
+    "working_tree": "codex/production-shadow-completion"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -113,7 +111,7 @@
   "known_issues": [
     "Remote CI status is tracked on the review pull request",
     "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
-    "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration",
+    "Reference blend remains uncalibrated; schema-2 typed valuation parameters are now wired to capture replay and policy-linked archives passed actual S3 download and exact policy/replay restoration",
     "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval",
     "Internal millionth prices and whole shares require venue-boundary validation",
     "Secret scan uses limited patterns, not comprehensive secret detection",
@@ -128,8 +126,7 @@
     "Markout joins may scale quadratically; per-fill horizon marks remain separate from detector attribution summaries",
     "Hypothesis miner covers reference-value execution review, not every strategy family; observed capacity is per dataset and confidence is heuristic",
     "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service",
-    "Research cash/cost/measurement TOML is integrated; general frozen-model CLI loader and production valuation/risk parameter configuration remain unfinished",
-    "AWS bootstrap verified: CLI 2.37.7, profile Susqali, selected Region us-east-2; 24 installed AWS skills, 114 catalog skills and profile-bound MCP configuration; new Codex session required for runtime connection verification; no infrastructure deployed",
+    "Research cash/cost/measurement TOML is integrated; typed valuation configuration is wired into capture replay; general frozen-model loading and production risk integration remain unfinished",
     "New AWS experience restricts Regional resources to the assigned project Region; confirm us-east-2 in AWS Settings before deployment; user selected HIGH AWS guidance",
     "User-authorized Secrets Manager retrieval and scoped Susquehanna book/positions reads succeeded; engine-versioned books normalize fresh, legacy/database books remain degraded",
     "Three actual Susquehanna samples passed blocked shadow/replay smoke under a synthetic policy with mapping disabled; not sustained three-venue readiness or real account reconciliation",
@@ -137,25 +134,25 @@
     "Polymarket public REST metadata/book and market WebSocket now verified; conservative relevant-price-change resubscription is bounded and not sustained incremental depth synchronization",
     "One 35-second three-venue pilot received six Kalshi live deltas, seven Susquehanna REST snapshots and eight Polymarket recovery snapshots; no real account reconciliation or whole-system shadow readiness",
     "Optional Polymarket feature broadcasts produced a condition mismatch in a later pilot and were disabled; unknown condition/token events remain fail-closed",
-    "Canonical live journals, verified backups, bounded local archives and crash recovery are implemented; original sanitized wire/source recording and adapter replay from that evidence are still missing",
+    "Canonical journals and sanitized source books/batches have verified local archive/restore and adapter replay tests; five-kind source capture passed actual S3 download/restore and process-prefix recovery; control/gap source frames are not yet fully covered",
     "One worker supports at most four selected contracts; no sustained 237-contract feed coverage or multiplexed shared subscription service",
     "Shared Susquehanna budget is process-local (80 reads per rolling minute); operate one worker per credential; concurrent processes require a shared limiter",
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
     "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
     "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; atomic cash/position checkpoint and economic ledger/lifecycle proof are still absent",
-    "CloudFormation and systemd artifacts passed local checks only; no resources deployed, no Linux unattended restart, remote archive restore, clock or alert delivery acceptance",
-    "Local completed-segment heartbeat is not a per-feed health or readiness signal; original raw recordings and application CloudWatch alarms remain unfinished"
+    "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
+    "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Record sanitized original venue source events and replay adapter parsing from captured inputs",
-    "Resolve officially verified Polymarket incremental depth semantics and eliminate unreconciled gaps",
-    "Refresh scoped settlement rules and validate mapping equivalence before approval",
-    "Obtain atomic account/economic-ledger proof and integrate exact real-account reconciliation",
-    "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
-    "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
+    "Fix Polymarket depth recovery without repeated WebSocket resubscriptions; preserve actual source clocks and fail closed on invalid snapshots",
+    "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
+    "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
+    "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
+    "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
+    "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T16:37:03.335238+00:00",
+  "updated_at": "2026-10-01T20:09:52.662664+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -393,5 +390,224 @@
     "history_complete": true,
     "stable_bracketed_reads": false,
     "reason": "atomic_account_checkpoint_and_economic_ledger_proof_required"
+  },
+  "aws_shadow_evidence": {
+    "date": "2026-10-01",
+    "region": "us-east-2",
+    "stack": "susqali-shadow",
+    "stack_status": "UPDATE_COMPLETE",
+    "application_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
+    "operations_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
+    "instance": "i-01a732b665c6c4eec",
+    "unprivileged_user": "susqali",
+    "inbound_ports": [],
+    "process_restart_verified": true,
+    "precrash_committed_prefix_preserved": true,
+    "instance_reboot_verified": true,
+    "retained_volume_uuid": "c870e928-03f8-4cdf-88b2-4a146023bec0",
+    "reboot_committed_prefix_preserved": true,
+    "remote_canonical_archive_restore_verified": true,
+    "remote_replay_export_identical": true,
+    "health_log_shipping_verified": true,
+    "cloudtrail_delivery_verified": true,
+    "internal_alert_delivery_verified": true,
+    "clock_skew_observed_microseconds": 55,
+    "heartbeat_healthy": true,
+    "archive_verified": true,
+    "feeds_healthy": false,
+    "shadow_ready": false,
+    "order_submission_available": false,
+    "tests": 1382,
+    "source_wire_retention_verified": false,
+    "source_specific_reboot_verified": true
+  },
+  "source_recording_evidence": {
+    "status": "DEPLOYED_PARTIAL_SOURCE_REMOTE_RESTORE_VERIFIED",
+    "kinds": [
+      "kalshi_snapshot",
+      "kalshi_delta",
+      "polymarket_book",
+      "susq_rest",
+      "susq_batch"
+    ],
+    "source_numbers_exact": true,
+    "creator_and_participant_identity_removed": true,
+    "auth_and_account_traffic_excluded": true,
+    "adapter_state_replay_tested": true,
+    "canonical_and_source_archive_restore_tested": true,
+    "remote_source_restore_required_before_prune": true,
+    "all_control_and_gap_frames_captured": false,
+    "tests": 1221,
+    "coverage_percent": "95.47",
+    "application_revision": "b6330ccfa65f7e479b079d6fe79cc3e85edd094f",
+    "segment": "dc9364755cd84e4ca81468e026104db5",
+    "source_records": 16,
+    "source_chain_sha256": "576385d4408e6e5f12783977a438f113a914ecb7591af94598b43c2d2da0af1a",
+    "source_kind_counts": {
+      "kalshi_snapshot": 1,
+      "kalshi_delta": 2,
+      "polymarket_book": 8,
+      "susq_rest": 4,
+      "susq_batch": 1
+    },
+    "remote_source_restore_identical": true,
+    "remote_archive_sha256": "ed156c40c2a3eff887d61c39f14077ad3fee870c5fd944eb14f811fa141643af",
+    "source_restart_prefix_verified": true,
+    "source_precrash_committed_records": 27,
+    "source_precrash_chain_sha256": "1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333"
+  },
+  "continuous_capture_evidence": {
+    "status": "DEPLOYED_ROTATION_AND_REMOTE_RESTORE_VERIFIED_SHORT_RUN",
+    "connections_independent_of_rotation": true,
+    "immutable_quote_clocks_preserved": true,
+    "diagnostic_quote_samples_bounded": 256,
+    "total_observation_counts_preserved": true,
+    "planned_susq_token_renewal_tested": true,
+    "source_thread_rotation_serialized": true,
+    "fatal_storage_cancels_all_feeds": true,
+    "tests": 1229,
+    "coverage_percent": "95.48",
+    "limitations": [
+      "Polymarket remains conservative snapshot-only recovery",
+      "Control and gap source frame recording remains incomplete",
+      "A delta source segment may need prior segments for book reconstruction",
+      "No sustained busy-market or 237-contract acceptance"
+    ],
+    "application_revision": "c94b9f6ba4169239eda530c3456b9dc7a5d93dac",
+    "verified_segments": [
+      "92110e43bc8f4d478604ec96e4c76f0d",
+      "e8811e076f6a450c9881cced0b258e0e"
+    ],
+    "kalshi_connection_epoch_across_rotation": 1,
+    "process_restarts_during_observed_run": 0,
+    "sustained_shadow_acceptance": false
+  },
+  "economic_account_evidence": {
+    "status": "DEPLOYED_READ_ONLY_WITNESS_VERIFIED_RECONCILIATION_BLOCKED",
+    "explicit_tournament_transactions_and_collateral": true,
+    "economic_coverage_and_pagination_enforced": true,
+    "exact_number_and_scope_tests_pass": true,
+    "repeated_economic_witness_without_authority": true,
+    "atomic_account_witness_available": false,
+    "account_reconciled": false,
+    "tests": 1255,
+    "coverage_percent": "95.53",
+    "application_revision": "1f45f716add6175b8a9133834561ebdf3e59ca73",
+    "economic_entries": 1,
+    "observed_entry_kind": "deposit",
+    "observed_transaction_type": "OPENING_BALANCE",
+    "opening_deposit_equals_seed": true,
+    "collateral_components": 0,
+    "shared_history_checkpoint": true,
+    "stable_bracketed_reads": false,
+    "parallel_rounds_local_tested": true,
+    "parallel_rounds_runtime_tested": true,
+    "within_read_budget": true,
+    "opening_balance_only": true,
+    "repeated_order_projection_unchanged": false,
+    "repeated_fill_projection_unchanged": false
+  },
+  "fresh_rule_evidence": {
+    "status": "DEPLOYED_THREE_VENUE_READ_ONLY_IDENTITY_AND_STRUCTURED_TERMS_VERIFIED",
+    "market_id": "318",
+    "terms_sha256": "61dec04c2929f5257b7c3a20b121522a2ae1ba53c735848f17e2f2318ecf119b",
+    "settlement_date": "2026-11-04T17:00:00+00:00",
+    "registry_settlement_date_changed": true,
+    "mapping_approved": false,
+    "full_resolution_source_clause_available": false,
+    "page_creator_identity_excluded": true,
+    "official_openapi_sha256": "8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c",
+    "kalshi_rules_sha256": "55b7d2647ff0e272e513b302c498281a0207de19137fbfd16b3b094187395ed0",
+    "polymarket_rules_sha256": "3c4ef9b0f8c351ab0325600ce576d3770dab747abb17b2f43edbcb0080721920"
+  },
+  "capture_policy_archive_evidence": {
+    "status": "DEPLOYED_ACTUAL_S3_DOWNLOAD_POLICY_AND_REPLAY_RESTORE_VERIFIED",
+    "research_schema": 2,
+    "archive_schema": 3,
+    "typed_exact_valuation_parameters": true,
+    "policy_restored_without_current_configuration": true,
+    "original_replay_digest_enforced_on_restore": true,
+    "previous_segment_link_archived": true,
+    "legacy_archives_supported_without_policy_claim": true,
+    "unknown_authority_fields_rejected": true,
+    "parameters_untrained": true,
+    "source_replay_self_contained": false,
+    "tests": 1358,
+    "coverage_percent": "95.60",
+    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "segment": "5b20380668584b78850bf7999b887c32",
+    "archive_sha256": "1ca12b17fe699b771fb136fc016504caae059900ba173e54c0d934f443b17485",
+    "research_config_hash": "86ee6fb2255f0d227031d49fa9c1fa5b9da3a04340d1c17bf9db6ced911fff17",
+    "ssm_command_id": "24448632-1fd7-4a03-91cc-7efd78096e57"
+  },
+  "seed_reconciliation_evidence": {
+    "status": "DEPLOYED_INITIAL_FLAT_ACCOUNT_AND_FRESH_PROCESS_RECOVERY_VERIFIED",
+    "scope": "flat_seed_only",
+    "engine_checkpoint_progress_distinct_from_account_rows": true,
+    "regressing_checkpoint_rejected": true,
+    "full_single_opening_deposit_required": true,
+    "cash_derived_independently_from_economic_history": true,
+    "persisted_normalized_snapshot_recovered": true,
+    "account_file_mode": "0600",
+    "nonflat_economic_ledger_supported": false,
+    "default_diagnostic_account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1358,
+    "coverage_percent": "95.60",
+    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "account_reconciled": true,
+    "seed_state_revision": 2,
+    "stable_bracketed_reads": true,
+    "within_read_budget": true,
+    "ssm_command_ids": [
+      "2d4d10d9-4b51-41c4-9a12-b9bed882460d",
+      "24448632-1fd7-4a03-91cc-7efd78096e57"
+    ]
+  },
+  "polymarket_recovery_evidence": {
+    "status": "DEPLOYED_SHORT_RUN_SOCKET_AND_SOURCE_RECOVERY_VERIFIED",
+    "continuous_socket_retained_during_depth_refresh": true,
+    "public_rest_snapshot_only": true,
+    "rest_requests_per_market_per_second_maximum": 1,
+    "burst_hints_coalesced": true,
+    "identity_and_hint_timestamp_floor_enforced": true,
+    "source_and_receipt_clocks_preserved": true,
+    "buffered_pre_snapshot_books_retained_without_rollback": true,
+    "incremental_delta_semantics_assumed": false,
+    "tests": 1368,
+    "coverage_percent": "95.57",
+    "limitations": [
+      "AWS runtime acceptance pending",
+      "Price-change and other control-frame recording remains incomplete",
+      "No sustained busy-market or full-market acceptance"
+    ],
+    "sanitized_rest_recording_local_tested": true,
+    "application_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
+    "ssm_command_id": "b50f983a-a66c-4bc6-8703-68cb3cdf3974",
+    "duration_seconds": 55,
+    "depth_hints": 144,
+    "rest_snapshots": 24,
+    "connections": 1,
+    "failures": 0,
+    "observations": 25,
+    "snapshot_age_seconds_maximum": "1.59173",
+    "hint_source_recording_followup": "DEPLOYED_VERIFIED",
+    "bounded_lag_retry_followup": "DEPLOYED_SHORT_RUN_VERIFIED",
+    "sustained_acceptance": false,
+    "followup_local_tests": 1382,
+    "followup_coverage_percent": "95.60",
+    "source_records": 169,
+    "source_chain_sha256": "7b247acdb8dbba3c2eacf8b7dcd4473546817912bb20e37291ecd25d637ffce2",
+    "fresh_process_source_recovery": true,
+    "actual_remote_hint_restore_identical": true,
+    "remote_segment": "20427495b08e4d5fa3978d83786e0653",
+    "remote_source_records": 442,
+    "remote_hint_records": 399,
+    "remote_rest_records": 43,
+    "remote_archive_sha256": "62477fdcbebb7789cd1582089722fe79def96f8afdde1bb9d9ff44e9f21f723e",
+    "source_reboot_prefix_verified": true,
+    "preboot_committed_records": 7,
+    "preboot_chain_sha256": "50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092",
+    "reboot_verification_ssm": "bb29b80e-ca5d-4759-bab3-a77b63a0a5ca"
   }
 }

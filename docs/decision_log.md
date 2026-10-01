@@ -551,3 +551,117 @@ alarm publishing. Validate locally without creating resources. Linux supervision
 remote restore, clock synchronization, log shipping and visible alerts require a
 separately authorized deployment. AWS login renewal permits existing live reads;
 it does not authorize resources or orders.
+
+## 2026-10-01 — D046: remaining shadow work and AWS deployment authorized
+
+The user personally accepted ALPHA, FINANCE and SIM, then instructed: "Finish all
+the rest of the work as fast as possible, no need to ask for any persmission from
+me." In the immediate AWS infrastructure discussion this authorizes the remaining
+AWS shadow deployment and supersedes the earlier no-deployment restriction.
+Complete the concrete tested artifact and validation before applying changes.
+It does not explicitly authorize a canary-order stage or normal live limits;
+all live-order creation and external-venue execution remain blocked.
+
+## 2026-10-01 — D047: verified unattended shadow operations
+
+Deploy only tested committed application/operations revisions. Preserve encrypted
+retained EBS and versioned private S3, run unprivileged with instance-role access,
+and notify an internal SQS inbox without sending messages to external recipients.
+Canonical archives must survive actual remote download/restore and exact export
+comparison; reverify remote recovery before local pruning after 24 hours. Protect
+current/unverified journals and original source evidence. CloudWatch reports
+heartbeat, archive, feed freshness and disk separately; missing metrics breach.
+AWS supervision passing does not imply healthy feeds, real reconciliation,
+original source retention or approval to place any live order.
+
+## 2026-10-01 — D048: privacy-bounded source evidence
+
+Persist original decoded market fields only through explicit schema allowlists
+and exact-number serialization. Remove market creator/settlement-user metadata
+and batch participant/order identifiers that do not affect adapter state. Never
+capture credentials, headers, join replies, private account responses or unknown
+message types. Capture source failures are fatal storage failures, not reconnect
+signals. Keep source journals distinct from canonical decisions; checksums prove
+internal consistency rather than authenticating venue provenance. Require source
+restore equality alongside canonical replay before remote verification or pruning.
+Partial book/batch coverage cannot establish complete original-wire coverage.
+
+## 2026-10-01 — D049: recording rotation preserves live connections
+
+Keep the bounded probe path for diagnostics; select an explicit continuous path
+for the worker. Rotate recording targets under one lock shared with threaded
+REST source callbacks, without closing feed connections. Carry normalized state
+with original source/receipt clocks and a current evaluation clock, so storage
+rotation cannot imply fresh venue data. Preserve segment links and committed
+backups. Continuous drivers retain bounded quote samples and exact cumulative
+counts, reconnect with capped backoff, and renew Susquehanna tokens through a
+fresh join plus authoritative REST sync. Unknown schema/storage faults remain
+fail-closed. This transport change does not authorize orders or promote mappings.
+
+## 2026-10-01 — D050: fresh public contract terms and bounded economic reads
+
+The official scoped market API lacks structured election details exposed on the
+market Info page. Use a fixed public URL and bounded, non-executing hydration-data
+parser only for those unavailable terms. Retain a material allowlist, reject
+ambiguous or changed identities, and report registry settlement-clock mutation.
+Do not infer a full resolution-source clause or approval from a checksum.
+
+Recognize a single exact OPENING_BALANCE seed deposit as account initialization,
+without equating bracketed observations with atomic reconciliation. Optional
+parallel view reads share a locked rate budget, finish before the next round and
+retain sequential pagination plus outer cash brackets. Preserve well-formed
+Kalshi gap frames as evidence before invalidation; they never become usable quotes.
+The user's request for live trading as soon as possible prioritizes this work;
+canary order creation still requires its explicit stage approval and passed gates.
+
+## 2026-10-01 — D051: replay uses saved research policy, not current defaults
+
+Configure reference, uncertainty, edge and timing in strict public TOML with exact
+Decimal strings. Preserve explicit schema-1 migration defaults. Financial risk,
+mapping and account gates remain outside this research policy. Mark the estimator
+uncalibrated rather than claiming fitted or verified training provenance.
+
+Archive a complete bounded public policy snapshot, its configuration hash, the
+replay digest and prior-segment link. On restore, reconstruct the snapshot and
+require the original decision digest; do not silently replay old data with today's
+policy. Never archive arbitrary diagnostics or account data as context. Policy
+hashes prove internal consistency, not venue provenance or genuine model training.
+Legacy archives without policy context keep that limitation. Select application
+and maintenance from one committed release and wait for existing maintenance
+before switching. No canary authorization follows from these changes.
+
+## 2026-10-01 — D052: projection progress is not an account mutation
+
+Current official API docs define projectedThroughSequence as the newest engine
+event reflected by reporting views. Compare complete own order/fill rows across
+repeated reads and require checkpoint nonregression; differing checkpoints are
+separate diagnostics, not proof of changed own rows. Retain conservative paging
+checks. This corrects an unnecessarily restrictive diagnostic comparison.
+
+Refine D044's atomic-witness limitation only for an explicit, independently
+reconstructed initial flat account: one complete exact opening deposit, stable
+cash, no orders/fills/positions or collateral, timely repeated reads and exact
+persisted recovery. Record reconciliation_scope=flat_seed_only. All traded or
+otherwise active accounts still require full economic ledger reconciliation.
+Default probes remain diagnostic and no order-stage authorization is inferred.
+
+## 2026-10-01 — D053: authoritative depth refresh on the existing public socket
+
+Use bounded public REST snapshots to repair uncertain Polymarket incremental
+depth without repeatedly reconnecting continuous capture. Require identity and
+nonregressing hint/book timestamps, invalidate during recovery, coalesce pending
+hints and retain source snapshots. No assumption about nonzero delta assignment
+semantics is required. Thin-market timestamp staleness remains visible.
+Official documentation checked: https://docs.polymarket.com/api-reference/market-data/get-order-book
+and https://docs.polymarket.com/api-reference/rate-limits; the market WebSocket
+schema was checked against https://raw.githubusercontent.com/Polymarket/agent-skills/main/websocket.md.
+This does not approve mappings, model calibration or order submission.
+
+## 2026-10-01 — D054: record recovery hints and bound reporting lag
+
+Retain only validated public price-change and best-bid/ask schema fields in the
+source chain. Do not archive arbitrary controls or private envelopes. Authoritative
+REST older than pending hints is evidence of incomplete recovery, not a fresh
+quote: keep the book invalid, coalesce hints, retry at one read per second and
+reconnect after a five-second unresolved recovery window. Do not infer that the
+one observed cda6ed2 reconnect was caused by reporting lag; its cause is unconfirmed.

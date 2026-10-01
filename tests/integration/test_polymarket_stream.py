@@ -9,7 +9,7 @@ import pytest
 
 from susqali.adapters.polymarket.book import PolymarketBookError, parse_book
 from susqali.adapters.polymarket.stream import market_messages, run_polymarket_stream
-from susqali.adapters.public_http import PublicReadError, PublicResponse
+from susqali.adapters.public_http import PublicEndpoint, PublicReadError, PublicResponse
 from susqali.adapters.streaming import StreamError, StreamResult
 from susqali.app.cli import main
 from susqali.app.polymarket_stream import probe_polymarket_stream
@@ -319,3 +319,198 @@ def test_invalid_wrapped_frame_and_sibling_identity() -> None:
                 market=MARKET,
             )
         )
+
+
+class RecoveryTransport:
+    def __init__(self, timer: VirtualClock, responses: list[PublicResponse | Exception]) -> None:
+        self.timer = timer
+        self.responses = iter(responses)
+        self.calls: list[float] = []
+
+    def get(self, endpoint: PublicEndpoint, identifier: str) -> PublicResponse:
+        assert endpoint is PublicEndpoint.POLYMARKET_BOOK and identifier == TOKEN.value
+        self.calls.append(self.timer.value)
+        value = next(self.responses)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+
+def rest_response(timestamp: str, **changes: object) -> PublicResponse:
+    value = {key: val for key, val in book(timestamp).items() if key != "event_type"}
+    value.update(changes)
+    return PublicResponse(200, json.dumps(value).encode())
+
+
+def hint(timestamp: str, kind: str = "price_change") -> str:
+    return json.dumps(
+        {
+            "event_type": kind,
+            "market": CONDITION.value,
+            "timestamp": timestamp,
+            **(
+                {"price_changes": [{"asset_id": TOKEN.value}]}
+                if kind == "price_change"
+                else {"asset_id": TOKEN.value}
+            ),
+        }
+    )
+
+
+@pytest.mark.parametrize("kind", ["price_change", "best_bid_ask"])
+def test_continuous_recovery_keeps_socket_and_preserves_source_clocks(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    # The REST snapshot covers an older frame already buffered on this socket.
+    messages = [
+        json.dumps(book()),
+        hint("1790712001000", kind),
+        json.dumps(book("1790712000500")),
+        json.dumps(book("1790712002000")),
+    ]
+    transport = RecoveryTransport(timer, [rest_response("1790712001000")])
+    sources: list[str] = []
+    invalidations: list[int] = []
+    socket = FakeSocket(messages, timer)
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=4,
+            connector=FakeConnector([socket]),
+            book_transport=transport,
+            on_source=lambda kind, *_: sources.append(kind),
+            on_invalidate=lambda: invalidations.append(len(sources)),
+            clock=lambda: datetime(2026, 9, 29, tzinfo=UTC),
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.connections == 1 and result.subscriptions == 1 and result.failures == 0
+    assert result.snapshots == 2 and result.updates == 1 and result.resyncs == 1
+    assert len(result.quotes) == 3 and result.quotes[1].event_timestamp == datetime(
+        2026, 9, 29, 20, 0, 1, tzinfo=UTC
+    )
+    assert sources == [
+        "polymarket_book",
+        "polymarket_hint",
+        "polymarket_rest",
+        "polymarket_book",
+        "polymarket_book",
+    ]
+    assert invalidations[0] == 2
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        PublicResponse(503, b""),
+        PublicReadError("network_unavailable"),
+        PublicResponse(200, b"{}"),
+        rest_response("1790712001000", market="0x" + "b" * 64),
+        rest_response("1790712001000", asset_id="456"),
+    ],
+)
+def test_failed_continuous_snapshot_invalidates_and_reconnects(
+    monkeypatch: pytest.MonkeyPatch, response: PublicResponse | Exception
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    transport = RecoveryTransport(timer, [response])
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=4,
+            connector=FakeConnector(
+                [
+                    FakeSocket([json.dumps(book()), hint("1790712001000")], timer),
+                    FakeSocket([json.dumps(book("1790712002000"))], timer),
+                ]
+            ),
+            book_transport=transport,
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.connections == 2 and result.failures == 1
+    assert len(result.quotes) == 2 and result.snapshots == 2
+
+
+def test_recovery_rate_bound_coalesces_hints_without_reconnecting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    transport = RecoveryTransport(
+        timer, [rest_response("1790712001000"), rest_response("1790712004000")]
+    )
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=4,
+            connector=FakeConnector(
+                [
+                    FakeSocket(
+                        [json.dumps(book()), *[hint(f"179071200{i}000") for i in range(1, 5)]],
+                        timer,
+                    )
+                ]
+            ),
+            book_transport=transport,
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.connections == 1 and result.failures == 0 and result.resyncs == 4
+    assert len(transport.calls) == 2 and transport.calls[1] - transport.calls[0] >= 1
+    assert result.snapshots == 3
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+def test_reporting_lag_stays_invalid_until_authoritative_refresh_or_timeout(
+    monkeypatch: pytest.MonkeyPatch, recovers: bool
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    responses: list[PublicResponse | Exception] = (
+        [rest_response("1790712000000"), rest_response("1790712001000")]
+        if recovers
+        else [rest_response("1790712000000")] * 6
+    )
+    transport = RecoveryTransport(timer, responses)
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=8,
+            connector=FakeConnector(
+                [
+                    FakeSocket([json.dumps(book()), hint("1790712001000")], timer),
+                    FakeSocket([json.dumps(book("1790712002000"))], timer),
+                ]
+            ),
+            book_transport=transport,
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.failures == (0 if recovers else 1)
+    assert result.connections == (1 if recovers else 2)
+    assert len(result.quotes) == 2
+    assert result.quotes[1].event_timestamp > result.quotes[0].event_timestamp

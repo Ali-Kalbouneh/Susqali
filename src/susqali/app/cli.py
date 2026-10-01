@@ -22,6 +22,7 @@ from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
 from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
+from susqali.execution.state_store import SQLiteStateStore, StateStoreError
 from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.config import ConfigurationError, load_config
 from susqali.operations.health import check_health
@@ -33,6 +34,7 @@ from susqali.simulation.bot import BotSimulationError
 from susqali.simulation.replay import ReplayError, load_replay, replay
 from susqali.storage.archive import archive_journal, restore_archive
 from susqali.storage.live import JournalError, LiveJournal
+from susqali.storage.source import SourceJournal
 
 
 class _SafeArgumentParser(argparse.ArgumentParser):
@@ -59,11 +61,17 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--profile", default="Susqali")
     account.add_argument("--region", default="us-east-2")
     account.add_argument("--instance-role", action="store_true")
+    account.add_argument("--economic", action="store_true")
+    account.add_argument("--parallel", action="store_true")
+    account.add_argument("--reconcile-initial", action="store_true")
+    account.add_argument("--state", type=Path)
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
     rules.add_argument("--secret-name", default="proj/Susqali")
     rules.add_argument("--profile", default="Susqali")
     rules.add_argument("--region", default="us-east-2")
+    rules.add_argument("--instance-role", action="store_true")
+    rules.add_argument("--structure", action="store_true")
     research = commands.add_parser(
         "check-research-config", help="Validate public offline research inputs"
     )
@@ -94,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     poly_stream.add_argument("--duration", type=int, default=30)
     capture = commands.add_parser("capture-live", help="Durable bounded read-only market capture")
     capture.add_argument("--duration", type=int, default=300)
+    capture.add_argument("--continuous", action="store_true")
     capture.add_argument("--market-id", action="append", dest="market_ids")
     capture.add_argument("--directory", type=Path, default=Path("data/runtime/capture"))
     capture.add_argument("--secret-name", default="proj/Susqali")
@@ -103,11 +112,16 @@ def main(argv: list[str] | None = None) -> int:
     capture.add_argument("--policy", type=Path, default=Path("config/research.toml"))
     journal = commands.add_parser("verify-journal", help="Verify a captured canonical hash chain")
     journal.add_argument("path", type=Path)
+    source_journal = commands.add_parser(
+        "verify-source", help="Verify private sanitized source evidence without displaying bodies"
+    )
+    source_journal.add_argument("path", type=Path)
     archive = commands.add_parser(
         "archive-journal", help="Verified local compressed journal bundle"
     )
     archive.add_argument("path", type=Path)
     archive.add_argument("destination", type=Path)
+    archive.add_argument("--source-evidence", type=Path)
     restore = commands.add_parser(
         "restore-journal", help="Verify and restore a local journal bundle"
     )
@@ -131,8 +145,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise JournalError("journal_missing")
             result.update(
                 event="journal_archived",
-                archive_sha256=archive_journal(args.path, args.destination),
+                archive_sha256=archive_journal(
+                    args.path, args.destination, source_evidence=args.source_evidence
+                ),
             )
+        elif args.command == "verify-source":
+            if not args.path.is_file():
+                raise JournalError("source_missing")
+            count, digest = SourceJournal(args.path).verify()
+            result.update(event="source_verified", source_records=count, source_chain_sha256=digest)
         elif args.command == "restore-journal":
             count, digest = restore_archive(args.path, args.destination)
             result.update(event="journal_restored", events=count, chain_sha256=digest)
@@ -141,6 +162,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True))
             return 0 if result["healthy"] else 2
         elif args.command in ("probe-account", "probe-rules"):
+            if args.command == "probe-account" and (
+                (args.reconcile_initial and (not args.economic or args.state is None))
+                or (not args.reconcile_initial and args.state is not None)
+            ):
+                raise SusqContractError("invalid_seed_reconciliation_request")
             credential = load_aws_api_credential(
                 secret_name=args.secret_name,
                 profile=None if getattr(args, "instance_role", False) else args.profile,
@@ -149,7 +175,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             reader = TournamentReadTransport(credential)
             if args.command == "probe-account":
-                result.update(probe_account(reader))
+                result.update(
+                    probe_account(
+                        reader,
+                        economic=args.economic,
+                        parallel=args.parallel,
+                        seed_store=SQLiteStateStore(args.state) if args.reconcile_initial else None,
+                    )
+                )
             else:
                 selected = load_capture_markets(
                     tuple(args.market_ids) if args.market_ids else ("318",)
@@ -158,7 +191,12 @@ def main(argv: list[str] | None = None) -> int:
                     event="fresh_rule_checks_completed",
                     mapping_approved=False,
                     observations=[
-                        probe_rules(item, PublicHttpTransport(kalshi_compatibility=True), reader)
+                        probe_rules(
+                            item,
+                            PublicHttpTransport(kalshi_compatibility=True),
+                            reader,
+                            structure=args.structure,
+                        )
                         for item in selected
                     ],
                 )
@@ -173,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
                         region=args.region,
                         policy_path=args.policy,
                         market_ids=tuple(args.market_ids) if args.market_ids else ("318",),
+                        continuous=args.continuous,
                     )
                 )
             )
@@ -255,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         KalshiAuthenticationError,
         PolymarketDiscoveryError,
         JournalError,
+        StateStoreError,
         BotSimulationError,
         SusqContractError,
         KalshiDiscoveryError,

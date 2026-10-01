@@ -1,0 +1,131 @@
+"""Rotate durable journals independently of live feed connection lifetimes."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import threading
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
+
+from susqali.adapters.streaming import StreamError
+from susqali.app.captured_shadow import replay_captured
+from susqali.domain.events import MarketDataQuote
+from susqali.domain.values import Identifier, MarketKey, Venue
+from susqali.operations.health import write_health
+from susqali.operations.research_config import ResearchConfig
+from susqali.storage.live import JournalSink, LiveJournal
+from susqali.storage.source import SourceJournal
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    token: str
+    previous: str | None
+    sink: JournalSink
+    source: SourceJournal
+
+
+class CaptureRotation:
+    """One locked writer target; REST source callbacks also run on worker threads."""
+
+    def __init__(self, directory: Path, research: ResearchConfig) -> None:
+        self.directory, self.research = directory, research
+        self.lock = threading.RLock()
+        self.latest: dict[tuple[MarketKey, Venue], MarketDataQuote] = {}
+        self.identities: dict[tuple[MarketKey, Venue], Identifier] = {}
+        self.markets: set[MarketKey] = set()
+        self.current = self.new_segment(None)
+
+    def new_segment(self, previous: str | None) -> Segment:
+        if shutil.disk_usage(self.directory).free < 1_000_000_000:
+            raise StreamError("capture_disk_reserve_exhausted")
+        token = uuid4().hex
+        return Segment(
+            token,
+            previous,
+            JournalSink(LiveJournal(self.directory / f"capture-{token}.sqlite3"), token),
+            SourceJournal(self.directory / f"source-{token}.sqlite3"),
+        )
+
+    def quote(self, quote: MarketDataQuote, kind: str, expected: MarketKey) -> None:
+        if quote.market != expected:
+            raise StreamError("capture_market_conflict")
+        with self.lock:
+            self.current.sink.quote(quote, kind)
+            self.identities[(quote.market, quote.venue)] = quote.venue_market_id
+            self.latest[(quote.market, quote.venue)] = quote
+            self.markets.add(quote.market)
+
+    def source(
+        self, kind: str, raw: str | bytes, at: datetime, connection: int, market: MarketKey
+    ) -> None:
+        with self.lock:
+            self.current.source.append(kind, raw, at, market, connection)
+
+    def invalidate(self, market: MarketKey, venue: Venue, at: datetime) -> None:
+        with self.lock:
+            key = market, venue
+            self.latest.pop(key, None)
+            if key in self.identities:
+                self.current.sink.invalidate(venue, self.identities[key], market, at)
+
+    def evaluate(self, at: datetime) -> None:
+        with self.lock:
+            for market in sorted(self.markets, key=lambda m: m.stable_key()):
+                self.current.sink.evaluate(market, at)
+
+    def rotate(self, at: datetime) -> Segment:
+        with self.lock:
+            old = self.current
+            self.current = self.new_segment(old.token)
+            # Seed immutable state, keeping original source/receipt timestamps.
+            # Evaluation uses the rotation clock; an old quote stays stale.
+            for key in sorted(self.latest, key=lambda k: (k[0].stable_key(), k[1].value)):
+                self.current.sink.quote(self.latest[key], "snapshot", delivered_at=at)
+            return old
+
+    def finish(self, segment: Segment, at: datetime) -> dict[str, object]:
+        journal = segment.sink.journal
+        source_count, source_chain = segment.source.verify()
+        count, chain = journal.verify()
+        export_hash = journal.export(self.directory / f"capture-{segment.token}.jsonl")
+        backup_path = self.directory / f"backup-{segment.token}.sqlite3"
+        backup_hash = journal.backup(backup_path)
+        replay = replay_captured(journal.events(), self.research)
+        if (
+            replay.digest()
+            != replay_captured(LiveJournal(backup_path).events(), self.research).digest()
+        ):
+            raise StreamError("capture_replay_conflict")
+        summary: dict[str, object] = {
+            "segment": segment.token,
+            "previous_segment": segment.previous,
+            "events": count,
+            "source_records": source_count,
+            "source_chain_sha256": source_chain,
+            "source_batch_coverage_complete": False,
+            "chain_sha256": chain,
+            "export_sha256": export_hash,
+            "backup_sha256": backup_hash,
+            "blocked_shadow_sha256": replay.digest(),
+            "research_config_hash": self.research.config_hash,
+            "research_policy": self.research.public_summary(),
+            "replay_configuration_sha256": replay.config_hash,
+            "shadow_decisions": len(replay.decisions),
+            "replay_identical": True,
+            "hypothetical_account": True,
+            "connections_kept_open_during_rotation": True,
+        }
+        temporary = self.directory / f".summary-{segment.token}.tmp"
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w") as output:
+            json.dump(summary, output, sort_keys=True)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, self.directory / f"summary-{segment.token}.json")
+        write_health(self.directory, at=at, events=count, segment=segment.token)
+        return summary

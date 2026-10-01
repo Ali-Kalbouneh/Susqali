@@ -29,6 +29,24 @@ def test_review_template_keeps_region_network_secret_and_data_boundaries(repo_ro
     assert not {"secretsmanager:PutSecretValue", "s3:DeleteObject", "iam:PassRole"} & actions
 
 
+def test_internal_alert_delivery_and_audit_are_scoped(repo_root: Path) -> None:
+    resources = json.loads((repo_root / "infra/shadow.json").read_bytes())["Resources"]
+    queue = resources["AlertInbox"]["Properties"]
+    assert queue["SqsManagedSseEnabled"] is True
+    subscription = resources["AlertInboxSubscription"]["Properties"]
+    assert subscription["Protocol"] == "sqs"
+    policy = resources["AlertInboxPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
+    assert policy["Condition"]["ArnEquals"]["aws:SourceArn"] == {"Ref": "Alerts"}
+    assert policy["Condition"]["StringEquals"]["aws:SourceAccount"] == {"Ref": "AWS::AccountId"}
+    trail = resources["AuditTrail"]["Properties"]
+    assert trail["IsLogging"] is True and trail["IsMultiRegionTrail"] is False
+    assert trail["EnableLogFileValidation"] is True
+    statements = resources["AuditPolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    for statement in statements[1:]:
+        assert "aws:SourceArn" in statement["Condition"]["StringEquals"]
+    assert resources["AuditBucket"]["DeletionPolicy"] == "Retain"
+
+
 def test_supervisor_is_unprivileged_shadow_without_human_credentials(repo_root: Path) -> None:
     unit = (repo_root / "infra/susqali-capture.service").read_text()
     for directive in (
@@ -43,3 +61,20 @@ def test_supervisor_is_unprivileged_shadow_without_human_credentials(repo_root: 
     ):
         assert directive in unit
     assert "--region us-east-2" in unit and "ReadWritePaths=/var/lib/susqali" in unit
+
+
+def test_shadow_health_alerts_fail_closed_and_publishing_is_scoped(repo_root: Path) -> None:
+    resources = json.loads((repo_root / "infra/shadow.json").read_bytes())["Resources"]
+    alarm_names = []
+    for name in ("Instance", "Heartbeat", "Archive", "Feeds", "Disk"):
+        alarm = resources[name + "Alarm"]["Properties"]
+        assert alarm["TreatMissingData"] == "breaching"
+        assert alarm["AlarmActions"] == [{"Ref": "Alerts"}]
+        alarm_names.append(alarm["AlarmName"]["Fn::Sub"])
+    topic = resources["AlertTopicPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
+    allowed = topic["Condition"]["ArnEquals"]["aws:SourceArn"]
+    assert len(allowed) == len(alarm_names)
+    assert all(any(a["Fn::Sub"].endswith(name) for a in allowed) for name in alarm_names)
+    assert resources["DiskAlarm"]["Properties"]["Threshold"] == 1_000_000_000
+    for name in ("Heartbeat", "Archive", "Feeds"):
+        assert resources[name + "Alarm"]["Properties"]["Threshold"] == 1
