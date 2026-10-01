@@ -665,3 +665,16 @@ REST older than pending hints is evidence of incomplete recovery, not a fresh
 quote: keep the book invalid, coalesce hints, retry at one read per second and
 reconnect after a five-second unresolved recovery window. Do not infer that the
 one observed cda6ed2 reconnect was caused by reporting lag; its cause is unconfirmed.
+
+## 2026-10-01 — D055: retain economic links and validate order scope
+
+Current official OpenAPI Order includes tournamentId. Read it explicitly and
+reject orders outside the requested tournament; never interpret global scope
+as the enrolled tournament. Preserve financial contract/component links and
+settlement metadata for independent ledger reconstruction, without profile or
+display fields. Do not equate current reported quantity with the original
+submission: engine reductions, executable remainders and legacy discarded
+remainders prevent that inference. Require persisted submission evidence and
+complete exact lifecycle totals before resolving UNKNOWN. This is read-boundary
+work, with no new live authority. Source: https://sig.thesuper.market/api/v1/docs
+(current OpenAPI SHA256 8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c).

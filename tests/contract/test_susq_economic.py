@@ -8,7 +8,8 @@ from susqali.adapters.public_http import PublicReadError, PublicResponse
 from susqali.adapters.susq.economic import parse_collateral, parse_economic
 from susqali.adapters.susq.http import TournamentEndpoint, tournament_url
 from susqali.adapters.susq.readonly import SusqContractError
-from susqali.app.account_probe import _economic_history, probe_account
+from susqali.app.account_probe import _economic_history, _opening_balance_only, probe_account
+from susqali.domain.values import Identifier
 from tests.contract.test_susq_account import NOW, SLUG, UUID, Reader, encoded
 
 
@@ -89,6 +90,67 @@ def test_exact_economic_witness_and_explicit_scoped_read_urls() -> None:
     ):
         with pytest.raises(PublicReadError):
             tournament_url(TournamentEndpoint.COLLATERAL, SLUG, **kwargs)
+
+
+def test_economic_contract_and_collateral_links_survive_without_profile_metadata() -> None:
+    row = transaction()
+    row.update(
+        exchangeId="36",
+        marketId="318",
+        componentId="36-37",
+        settlementOption="YES",
+        costBasis=12.5,
+        settlementType="MARKET_SETTLEMENT_WIN",
+    )
+    entry = parse_economic(encoded(page([row])), UUID).entries[0]
+    assert entry.exchange_id == Identifier("36") and entry.market_id == Identifier("318")
+    assert entry.component_id == "36-37" and entry.settlement_option == "YES"
+    assert entry.cost_basis == Decimal("12.5") and entry.settlement_type == "MARKET_SETTLEMENT_WIN"
+    assert not hasattr(entry, "market_title") and not hasattr(entry, "description")
+    assert "36-37" not in repr(entry)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("exchangeId", True),
+        ("marketId", {}),
+        ("componentId", 1),
+        ("componentId", "x" * 257),
+        ("settlementOption", False),
+        ("settlementType", []),
+        ("costBasis", -1),
+        ("costBasis", "12.5"),
+    ],
+)
+def test_invalid_economic_links_and_cost_basis_fail_closed(field: str, value: object) -> None:
+    row = transaction()
+    row[field] = value
+    with pytest.raises(SusqContractError):
+        parse_economic(encoded(page([row])), UUID)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("exchangeId", "36"),
+        ("marketId", "318"),
+        ("componentId", "36-37"),
+        ("settlementOption", "YES"),
+        ("costBasis", 0),
+        ("settlementType", "MARKET_SETTLEMENT_WIN"),
+    ],
+)
+def test_contract_linked_deposit_cannot_initialize_flat_seed(field: str, value: object) -> None:
+    row = transaction()
+    row.update(event_type="deposit", transactionType="OPENING_BALANCE", amount=100000)
+    assert _opening_balance_only(
+        parse_economic(encoded(page([row])), UUID).entries, Decimal(100000)
+    )
+    row[field] = value
+    assert not _opening_balance_only(
+        parse_economic(encoded(page([row])), UUID).entries, Decimal(100000)
+    )
 
 
 @pytest.mark.parametrize(

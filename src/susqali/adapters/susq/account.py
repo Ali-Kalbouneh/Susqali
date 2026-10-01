@@ -94,6 +94,7 @@ class ReadOrder:
     open: bool
     created_at: datetime
     expires_at: datetime | None
+    tournament_id: str | None
 
 
 def _order(value: object) -> ReadOrder:
@@ -108,11 +109,18 @@ def _order(value: object) -> ReadOrder:
         "open",
         "createdAt",
         "expirationDate",
+        "tournamentId",
     }:
         raise SusqContractError("invalid_order_fields")
     quantity = _decimal(item["quantity"], nonnegative=True)
     if quantity == 0 or type(item["open"]) is not bool or item["action"] not in ("buy", "sell"):
         raise SusqContractError("invalid_order_state")
+    scope = item["tournamentId"]
+    if scope is not None and (
+        not isinstance(scope, str)
+        or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", scope) is None
+    ):
+        raise SusqContractError("invalid_order_scope")
     return ReadOrder(
         _id(item["id"]),
         _identifier(item["exchangeId"]),
@@ -123,6 +131,7 @@ def _order(value: object) -> ReadOrder:
         item["open"],
         _time(item["createdAt"]),
         _time(item["expirationDate"]) if item["expirationDate"] is not None else None,
+        scope,
     )
 
 
@@ -174,7 +183,9 @@ class HistoryPage:
     coverage_complete: bool
 
 
-def parse_history(raw: bytes, kind: Literal["orders", "fills"]) -> HistoryPage:
+def parse_history(
+    raw: bytes, kind: Literal["orders", "fills"], *, expected_tournament_id: str | None = None
+) -> HistoryPage:
     root = _obj(_load(raw))
     if kind not in ("orders", "fills") or set(root) not in (
         {"data", "pagination"},
@@ -209,6 +220,14 @@ def parse_history(raw: bytes, kind: Literal["orders", "fills"]) -> HistoryPage:
             raise SusqContractError("invalid_history_coverage")
         complete = coverage["complete"] is True
     parsed = tuple(_order(row) if kind == "orders" else _fill(row) for row in rows)
+    if expected_tournament_id is not None and (
+        re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", expected_tournament_id) is None
+        or any(
+            isinstance(row, ReadOrder) and row.tournament_id != expected_tournament_id
+            for row in parsed
+        )
+    ):
+        raise SusqContractError("history_order_scope_mismatch")
     identifiers = [row.order_id if isinstance(row, ReadOrder) else row.fill_id for row in parsed]
     if len(set(identifiers)) != len(identifiers):
         raise SusqContractError("duplicate_history_id")

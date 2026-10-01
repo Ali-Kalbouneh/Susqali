@@ -63,6 +63,7 @@ def _history(
                 )
             ),
             kind,
+            expected_tournament_id=tournament_id,
         )
         if not page.coverage_complete or page.projection_sequence is None:
             raise SusqContractError("history_projection_unverified")
@@ -164,6 +165,12 @@ def _opening_balance_only(entries: tuple[EconomicEntry, ...], initial: Decimal) 
         and entry.price is None
         and entry.order_type is None
         and entry.outstanding_advance in (None, Decimal(0))
+        and entry.exchange_id is None
+        and entry.market_id is None
+        and entry.component_id is None
+        and entry.settlement_option is None
+        and entry.cost_basis is None
+        and entry.settlement_type is None
     )
 
 

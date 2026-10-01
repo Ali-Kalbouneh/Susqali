@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Production shadow completion: source recording, feed recovery, reconciliation, configuration and authorized AWS shadow deployment",
+  "active_workstream": "Traded-account reconciliation and canary recovery; deployed continuous AWS shadow capture",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -88,19 +88,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1382,
-    "coverage_percent": "95.60",
+    "tests_passed": 1402,
+    "coverage_percent": "95.61",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 159,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 253148f push 36918363779 and pull request 36918371338 PASS",
+    "remote_ci": "PR #15 final f728089 CI 36919586580 / 36919592965 PASS; account-history follow-up CI pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "799cc2e",
-    "working_tree": "codex/production-shadow-completion"
+    "base_commit": "d039b86",
+    "working_tree": "codex/traded-account-reconciliation"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -140,19 +140,19 @@
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
     "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
-    "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; atomic cash/position checkpoint and economic ledger/lifecycle proof are still absent",
+    "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; initial flat account reconciliation is verified; full traded-account economic ledger and integrated order lifecycle proof remain absent",
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Fix Polymarket depth recovery without repeated WebSocket resubscriptions; preserve actual source clocks and fail closed on invalid snapshots",
+    "Build exact traded-account economic ledger and integrated order recovery using verified scoped history; continuous feed fixes remain under sustained observation",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T20:09:52.662664+00:00",
+  "updated_at": "2026-10-01T20:27:05.137390+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -609,5 +609,17 @@
     "preboot_committed_records": 7,
     "preboot_chain_sha256": "50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092",
     "reboot_verification_ssm": "bb29b80e-ca5d-4759-bab3-a77b63a0a5ca"
+  },
+  "account_history_link_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "economic_contract_and_collateral_links_preserved": true,
+    "profile_and_description_fields_excluded": true,
+    "current_order_tournament_schema_validated": true,
+    "foreign_or_global_order_scope_rejected": true,
+    "venue_remainder_not_treated_as_submission_quantity": true,
+    "linked_deposit_cannot_initialize_flat_seed": true,
+    "traded_account_ledger_reconciled": false,
+    "tests": 1402,
+    "coverage_percent": "95.61"
   }
 }

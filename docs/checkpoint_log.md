@@ -1647,3 +1647,23 @@ SSM 112bf7dd-779a-4938-9bcc-e2bce437c24b confirmed postboot integrated
 capture includes Kalshi snapshots/deltas, Susquehanna REST/batches and Polymarket
 books/hints/REST. Full control-frame coverage and sustained all-venue feed
 health remain incomplete. No live-order authority or MACRO pass is inferred.
+
+## 2026-10-01 — account-history links and tournament scope follow-up
+
+PR #15 merged as d039b86 after final f728089 CI passed (36919586580 /
+36919592965). Begin codex/traded-account-reconciliation from merged main.
+
+Preserve validated economic exchange/market/component identifiers, settlement
+option/type and exact cost basis; discard profile, description and display
+metadata. Opening seed initialization rejects any contract/collateral-linked
+deposit. Current official OpenAPI Order requires tournamentId: parse it, retain
+it privately and enforce requested scope across each order-history page.
+Global, foreign, malformed or missing order scope fails closed. Reported quantity
+is executable remainder while open and a reduced reported size when closed; it
+is not original submitted quantity and cannot alone resolve UNKNOWN status.
+
+Verification: scripts/check.py PASS: 1,402 tests, 95.61% branch-aware coverage,
+strict mypy on 159 files, Ruff, secret/config/mapping checks and deterministic
+replay. Offline sdist/wheel and fresh installed-wheel smoke PASS. This fixes
+current read schemas and retains ledger provenance; it does not yet reconcile
+a traded account, infer requested quantity, resolve UNKNOWN or enable orders.
