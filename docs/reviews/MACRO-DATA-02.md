@@ -1,6 +1,6 @@
 # MACRO CHECKPOINT MACRO-DATA-02: durable live capture/replay boundary
 
-Status: **PASS WITH LIMITATIONS; PENDING USER REVIEW**. This establishes durable
+Status: **PASS WITH LIMITATIONS; REVIEWED AND ACCEPTED WITH LIMITATIONS**. This establishes durable
 canonical capture and blocked replay, not MACRO-SHADOW-01 readiness.
 
 Completed capability: up to four isolated contract identities, three venue
@@ -75,3 +75,7 @@ account proof, rule validation, configuration and coverage expansion. Actions
 remaining blocked: infrastructure deployment, public service exposure, mapping
 activation requiring review, all live orders and external-venue execution. Your
 review of this checkpoint does not authorize any of those actions.
+
+Review outcome: the user personally reviewed and accepted this checkpoint on
+2026-10-01 ("i reviewd itm its good"). This accepts the stated limitations and
+does not approve deployment, mapping activation or live orders.

@@ -1326,3 +1326,8 @@ including fresh installed-wheel smoke and strict hash-verified dependency audit.
 Actual 110-event live journal compressed, restored into a fresh directory, chain
 verified and blocked replay digest matched the original. Personal review prompt
 issued for MACRO-DATA-02; safe independent verification continued while pending.
+
+MACRO-DATA-02 personally reviewed and accepted with limitations by the user
+on 2026-10-01. Deployment/order gates remain closed; prior ALPHA/FINANCE/SIM
+reviews remain pending. Source-event boundary inspection confirmed original
+wire recording requires separate privacy filtering and adapter replay validation.

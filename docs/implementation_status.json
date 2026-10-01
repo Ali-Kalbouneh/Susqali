@@ -75,14 +75,13 @@
     {
       "id": "MACRO-DATA-02",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     }
   ],
   "pending_user_reviews": [
     "MACRO-ALPHA-01",
     "MACRO-FINANCE-01",
-    "MACRO-SIM-01",
-    "MACRO-DATA-02"
+    "MACRO-SIM-01"
   ],
   "blocked_safety_gates": [
     "live_orders",
@@ -156,7 +155,7 @@
     "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
     "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
   ],
-  "updated_at": "2026-10-01T16:35:29.509351+00:00",
+  "updated_at": "2026-10-01T16:37:03.335238+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
