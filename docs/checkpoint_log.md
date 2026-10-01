@@ -1530,3 +1530,30 @@ zero orders/fills/positions, one exact opening deposit, unchanged economic histo
 zero collateral, shared order/fill checkpoint in the first round, but changed
 order/fill projections across repeated reads. Account reconciliation remains false.
 An earlier economic read failed closed with generic redacted output; retry succeeded.
+
+## 2026-10-01 — MICRO-EXEC-05: initial flat-seed reconciliation
+
+Status: PASS WITH LIMITATIONS LOCALLY; runtime acceptance pending. Official API
+coverage identifies the newest engine event reflected by reporting projections,
+not an account-only revision. Repeated reads now compare actual order/fill rows
+and require nonregressing checkpoints instead of requiring checkpoint equality.
+Different projection clocks are reported separately. Complete pagination within
+a view retains its conservative consistent-checkpoint requirement.
+
+Add explicit probe-account --economic --reconcile-initial --state for the narrow
+initial flat-account boundary. Derive expected cash from the complete, single
+OPENING_BALANCE deposit; compare independently with stable reported cash and
+empty repeated orders/fills/positions plus zero collateral. Any other economic
+activity, future deposit clock, conflicting local state, changed rows, missing
+coverage, slow reads or storage corruption blocks initialization. Persist only
+normalized state with private file modes and require exact recovery after append.
+Default diagnostics still never assert reconciliation. This explicit operation
+can assert only flat_seed_only reconciliation; it does not reconcile a traded
+account, supply an atomic snapshot, enable orders or establish canary readiness.
+
+Verification: scripts/check.py PASS, 1,358 tests, 95.60% branch-aware coverage,
+strict mypy on 159 files; Ruff, secret/config/mapping/replay checks and build PASS.
+Regression tests distinguish engine movement from new orders/fills and reject
+checkpoint regression. Expected/observed mismatch, missing opening deposit,
+fee activity, changed/future deposits, corrupt persistence and symlink paths fail
+closed; a fresh store recovers the exact normalized opening state.

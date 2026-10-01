@@ -629,3 +629,18 @@ hashes prove internal consistency, not venue provenance or genuine model trainin
 Legacy archives without policy context keep that limitation. Select application
 and maintenance from one committed release and wait for existing maintenance
 before switching. No canary authorization follows from these changes.
+
+## 2026-10-01 — D052: projection progress is not an account mutation
+
+Current official API docs define projectedThroughSequence as the newest engine
+event reflected by reporting views. Compare complete own order/fill rows across
+repeated reads and require checkpoint nonregression; differing checkpoints are
+separate diagnostics, not proof of changed own rows. Retain conservative paging
+checks. This corrects an unnecessarily restrictive diagnostic comparison.
+
+Refine D044's atomic-witness limitation only for an explicit, independently
+reconstructed initial flat account: one complete exact opening deposit, stable
+cash, no orders/fills/positions or collateral, timely repeated reads and exact
+persisted recovery. Record reconciliation_scope=flat_seed_only. All traded or
+otherwise active accounts still require full economic ledger reconciliation.
+Default probes remain diagnostic and no order-stage authorization is inferred.

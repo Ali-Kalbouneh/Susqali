@@ -87,14 +87,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1345,
-    "coverage_percent": "95.57",
+    "tests_passed": 1358,
+    "coverage_percent": "95.60",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 158,
-    "dependency_audit": "Both 1f45f71 CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 1f45f71 push 36908412143 and pull request 36908418636 PASS; policy/archive follow-up CI pending",
+    "type_checked_files": 159,
+    "dependency_audit": "Both 1c16517 CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 1c16517 push 36910111769 and pull request 36910119437 PASS; seed reconciliation follow-up CI pending",
     "build": "Offline sdist/wheel build PASS; follow-up installed-wheel smoke recorded in checkpoint log"
   },
   "current_code_revision": {
@@ -532,5 +532,20 @@
     "source_replay_self_contained": false,
     "tests": 1345,
     "coverage_percent": "95.57"
+  },
+  "seed_reconciliation_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "scope": "flat_seed_only",
+    "engine_checkpoint_progress_distinct_from_account_rows": true,
+    "regressing_checkpoint_rejected": true,
+    "full_single_opening_deposit_required": true,
+    "cash_derived_independently_from_economic_history": true,
+    "persisted_normalized_snapshot_recovered": true,
+    "account_file_mode": "0600",
+    "nonflat_economic_ledger_supported": false,
+    "default_diagnostic_account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1358,
+    "coverage_percent": "95.60"
   }
 }

@@ -22,6 +22,7 @@ from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
 from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
+from susqali.execution.state_store import SQLiteStateStore, StateStoreError
 from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.config import ConfigurationError, load_config
 from susqali.operations.health import check_health
@@ -62,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--instance-role", action="store_true")
     account.add_argument("--economic", action="store_true")
     account.add_argument("--parallel", action="store_true")
+    account.add_argument("--reconcile-initial", action="store_true")
+    account.add_argument("--state", type=Path)
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
     rules.add_argument("--secret-name", default="proj/Susqali")
@@ -159,6 +162,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True))
             return 0 if result["healthy"] else 2
         elif args.command in ("probe-account", "probe-rules"):
+            if args.command == "probe-account" and (
+                (args.reconcile_initial and (not args.economic or args.state is None))
+                or (not args.reconcile_initial and args.state is not None)
+            ):
+                raise SusqContractError("invalid_seed_reconciliation_request")
             credential = load_aws_api_credential(
                 secret_name=args.secret_name,
                 profile=None if getattr(args, "instance_role", False) else args.profile,
@@ -167,7 +175,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             reader = TournamentReadTransport(credential)
             if args.command == "probe-account":
-                result.update(probe_account(reader, economic=args.economic, parallel=args.parallel))
+                result.update(
+                    probe_account(
+                        reader,
+                        economic=args.economic,
+                        parallel=args.parallel,
+                        seed_store=SQLiteStateStore(args.state) if args.reconcile_initial else None,
+                    )
+                )
             else:
                 selected = load_capture_markets(
                     tuple(args.market_ids) if args.market_ids else ("318",)
@@ -279,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         KalshiAuthenticationError,
         PolymarketDiscoveryError,
         JournalError,
+        StateStoreError,
         BotSimulationError,
         SusqContractError,
         KalshiDiscoveryError,
