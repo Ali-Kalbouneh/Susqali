@@ -1714,3 +1714,41 @@ Actual owned-order runtime validation is pending; synthetic tests are explicit.
 Verification: scripts/check.py PASS, 1,489 tests, 95.64% branch-aware coverage,
 strict mypy on 164 files, Ruff, secret/config/mapping checks and replay. Offline
 build and fresh installed-wheel smoke PASS. Follow-up CI pending; no order calls.
+
+## 2026-10-01 — MICRO-EXEC-06: durable original intent and known-ID recovery
+
+Preserve the complete original PlaceOrderCommand, idempotency key, caller risk
+provenance and account/config/mapping/model revisions in a private 0600 SQLite
+WAL journal before any submission transition. Append complete normalized order
+witnesses and lifecycle events transactionally with FULL synchronous writes,
+source idempotency, optimistic revision checks and a verified hash chain. Replay
+revalidates schemas, commands, financial evidence and every state transition.
+Registration is caller-asserted provenance, not execution authorization.
+
+Submitted/cancel-pending restart states become UNKNOWN. Any unresolved outcome
+blocks new registrations and submission of previously prepared orders. Expired
+commands cannot submit. Read-only recovery requires a previously recorded venue
+identity, fresh scoped stable reads, whole-share fills, exact original BUY-limit
+matching, fill-price bounds and monotonic fill identities. Known open orders can
+recover acknowledged/partial; a closed order with the full original quantity can
+recover filled. Persisted complete fill prices/totals replay across process reopen.
+
+Lost acknowledgement without ID, closed partials, expired-open orders, SELLs,
+market orders and fractional recovery stay unresolved. No live transport or
+portfolio reservation integration exists yet. Local hashes detect corruption,
+not authenticated suffix deletion. The journal fully replays at most 10,000
+events and is not a production throughput claim. Runtime owned-order acceptance
+is pending; actual live order/cancel endpoints were never called.
+
+Regression fixes: block previously prepared submissions while another order is
+UNKNOWN; preserve original state after failed submit commit; close failed SQLite
+setup; reject unknown stored fields, scope/cursor mutations and invalid transitions
+even with valid local checksums. An actual subprocess exit immediately after
+committing SUBMITTED recovered UNKNOWN, without guessed identity or replacement.
+
+Changed files: execution/intent_store.py, execution/recovery.py, adapter order_reads.py
+and integration/test_durable_order_recovery.py. scripts/check.py PASS: 1,538 tests,
+95.53% branch-aware coverage, strict mypy on 167 files, Ruff, secret/config/mapping
+checks and deterministic replay. New journal/recovery coverage 92.70%. Offline
+sdist/wheel and fresh installed-wheel smoke PASS. CI pending. MICRO complete
+for this stated scope; MACRO-EXEC/CANARY and full account authority incomplete.

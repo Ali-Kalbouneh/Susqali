@@ -709,3 +709,27 @@ orders as cancelled. Durable original intent and complete lifecycle/account
 linkage are still required to resolve UNKNOWN. Official source freshly retrieved:
 https://sig.thesuper.market/api/v1/docs (canonical SHA256
 1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).
+
+## 2026-10-01 — D058: write-ahead original commands and conservative known-ID recovery
+
+Durably register full scoped commands and immutable idempotency payloads before
+recording SUBMITTED. Replay an append-only private transactional journal rather
+than treating a recovered reported remainder as original size. Persist normalized
+financial order witnesses so recovery decisions can be reproduced. Both new
+registration and submission of previously prepared orders stop while any outcome
+is unresolved. A recovered SUBMITTED/CANCEL_REQUESTED entry becomes UNKNOWN.
+
+Only a previously recorded venue ID can bind read-only recovery to the original
+command. Do not search by matching price/quantity when acknowledgement identity
+is missing. Resolve supported BUY-limit whole-share open/fully-filled lifecycle
+from fresh scoped complete history; never infer cancellation or expiry from a
+closed partial or expired open flag. Portfolio account/reservations, missing-ID
+responses and terminal witnesses remain subsequent work. No order authority,
+live send/cancel transport or automatic retries are added. Current official API
+semantics and documentation digest are recorded in D057.
+
+Use verified FULL-sync WAL hash-chain records with replayed transition validation
+and a 10,000-event cap for this bounded implementation. Checksums are corruption
+detection, not an authenticated external anchor; suffix loss and production
+scaling need separate operating controls. Caller risk provenance remains an
+assertion and cannot grant live authority.

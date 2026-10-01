@@ -42,7 +42,8 @@
     "MICRO-AWS-01",
     "MICRO-AWS-02",
     "MICRO-SHADOW-03",
-    "MICRO-EXEC-05"
+    "MICRO-EXEC-05",
+    "MICRO-EXEC-06"
   ],
   "completed_macro_checkpoints": [
     {
@@ -88,14 +89,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1489,
-    "coverage_percent": "95.64",
+    "tests_passed": 1538,
+    "coverage_percent": "95.53",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 164,
+    "type_checked_files": 167,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 purchase proof 2888f37 CI 36923540489 / 36923546543 PASS; order-read follow-up pending",
+    "remote_ci": "PR #16 b2d02ff CI 36924302258 / 36924307787 PASS; durable intent follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -145,14 +146,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Build exact traded-account economic ledger and integrated order recovery using verified scoped history; continuous feed fixes remain under sustained observation",
+    "Complete missing-ack identity, cancellation/expiry witnesses and account reservation linkage; known-ID BUY-limit recovery is now journaled and locally tested",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T20:48:22.754569+00:00",
+  "updated_at": "2026-10-01T21:08:20.534144+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -651,5 +652,37 @@
     "tests": 1489,
     "coverage_percent": "95.64",
     "official_openapi_sha256": "1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4"
+  },
+  "durable_intent_recovery_evidence": {
+    "status": "LOCAL_SYNTHETIC_INTEGRATION_AND_PROCESS_EXIT_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "scope": "known_id_buy_limit_whole_share_recovery",
+    "full_original_command_and_provenance_preserved": true,
+    "idempotency_key_payload_reuse_conflicts_rejected": true,
+    "wal_full_sync_transactional_hash_chain": true,
+    "journal_replay_revalidates_transitions_and_financial_evidence": true,
+    "submitted_and_cancel_pending_restart_to_unknown": true,
+    "lost_acknowledgement_without_identity_stays_unknown": true,
+    "all_unresolved_orders_block_registration_and_submission": true,
+    "known_id_open_partial_and_full_fill_recovery": true,
+    "closed_partial_requires_terminal_witness": true,
+    "normalized_order_fill_prices_and_totals_persisted": true,
+    "actual_process_exit_after_submit_tested": true,
+    "failed_write_preserves_unsent_state": true,
+    "source_id_and_revision_conflicts_atomic": true,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "write_transport_connected": false,
+    "account_reservations_integrated": false,
+    "tests": 1538,
+    "coverage_percent": "95.53",
+    "new_module_coverage_percent": "92.70",
+    "limitations": [
+      "No missing-identity recovery or automatic retries",
+      "SELL/market/fractional recovery and cancellation/expiry witnesses unsupported",
+      "Account ledger/reservations and runtime startup wiring incomplete",
+      "Local hashes have no authenticated external suffix anchor",
+      "Journal is bounded to 10000 events and fully replayed on reads",
+      "Live owned-order acceptance remains pending; tests are synthetic"
+    ]
   }
 }

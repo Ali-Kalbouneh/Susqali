@@ -2,6 +2,7 @@
 
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
@@ -48,6 +49,7 @@ class OrderReadWitness:
     signed_total: Decimal
     average_price: Decimal | None
     projection_sequence: int
+    checked_at: datetime
 
 
 def _scope(scope: object, expected: str) -> None:
@@ -162,7 +164,11 @@ def _body(response: PublicResponse) -> bytes:
 
 
 def read_order_witness(
-    reader: OrderReader, *, order_id: int, tournament_id: str
+    reader: OrderReader,
+    *,
+    order_id: int,
+    tournament_id: str,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> OrderReadWitness:
     """Bracket a complete fill history with unchanged scoped order details.
 
@@ -202,7 +208,7 @@ def read_order_witness(
                 fill.fill_id in records
                 or fill.side != before.side
                 or fill.filled_at < before.created_at
-                or fill.filled_at > datetime.now(UTC)
+                or fill.filled_at > clock()
             ):
                 raise SusqContractError("order_fill_history_conflict")
             records[fill.fill_id] = fill
@@ -253,4 +259,5 @@ def read_order_witness(
         total,
         first.average_price,
         repeated.projection_sequence,
+        clock(),
     )
