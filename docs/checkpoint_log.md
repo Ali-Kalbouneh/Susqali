@@ -1415,3 +1415,26 @@ Forced main-process SIGKILL triggered automatic recovery to active/running. All
 (1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333).
 Both GitHub CI runs on b6330cc passed. Source-specific reboot remains untested;
 previous canonical reboot acceptance is recorded separately.
+
+## 2026-10-01 — continuous capture implementation (runtime acceptance pending)
+
+The shared gate passed 1,229 tests with 95.48% coverage, Ruff, strict mypy,
+secret/config/mapping checks and unchanged foundation replay. Continuous capture
+rotates journals separately from feed connection lifetimes, preserves immutable
+source/receipt clocks on carried state, serializes threaded REST source writes
+with rotation, persists per-segment summaries and links, and measures aggregate
+observations while retaining at most 256 diagnostic quotes per continuous feed.
+Susquehanna refreshes its token before expiry through a new authenticated join
+and authoritative REST resync. Storage failures cancel the whole feed group; a
+terminated faulty feed cancels siblings rather than allowing silent partial capture.
+
+Tests cover multiple rotations with one feed invocation, stale carried state,
+concurrent source writers, identical backup replay, disk reserve failure, fatal
+source privacy rejection, sibling cancellation and planned token renewal.
+Official public API docs were read again (canonical OpenAPI SHA256
+8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c):
+https://sig.thesuper.market/api/v1/docs documents 3-hour tokens, mandatory REST
+resync on refresh, and best-effort revision semantics. Existing Polymarket
+snapshot-only recovery remains conservative. Source deltas spanning segments
+require prior segments; complete control/gap recording and live acceptance remain
+outstanding. No shadow, canary or live-order gate is passed by these local tests.

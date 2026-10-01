@@ -19,6 +19,7 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    QuoteWindow,
     SourceObserver,
     StreamError,
     StreamResult,
@@ -31,7 +32,6 @@ from susqali.adapters.streaming import (
     utc_now,
     validate_duration,
 )
-from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import Identifier, MarketKey
 
 KALSHI_WS_URL = "wss://api.elections.kalshi.com/trade-api/ws/v2"
@@ -43,6 +43,7 @@ async def run_kalshi_stream(
     ticker: str,
     market: MarketKey,
     duration_seconds: int = 30,
+    continuous: bool = False,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
     on_source: SourceObserver = ignore_source,
@@ -50,14 +51,18 @@ async def run_kalshi_stream(
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StreamResult:
-    validate_duration(duration_seconds)
+    validate_duration(duration_seconds, continuous=continuous)
     if re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,99}", ticker) is None:
         raise StreamError("invalid_kalshi_ticker")
     deadline = time.monotonic() + duration_seconds
     connections = subscriptions = snapshots = updates = resyncs = failures = 0
-    quotes: list[MarketDataQuote] = []
+    quotes = QuoteWindow(continuous=continuous)
     fault = None
-    while time.monotonic() < deadline and failures < 3 and len(quotes) < 10000:
+    while (
+        time.monotonic() < deadline
+        and (continuous or failures < 3)
+        and (continuous or quotes.total < 10000)
+    ):
         state = KalshiBookSyncState(Identifier(ticker))
         try:
             async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
@@ -77,7 +82,7 @@ async def run_kalshi_stream(
                             }
                         )
                     )
-                    while time.monotonic() < deadline and len(quotes) < 10000:
+                    while time.monotonic() < deadline and (continuous or quotes.total < 10000):
                         try:
                             raw = await asyncio.wait_for(ws.recv(), timeout=10)
                         except TimeoutError:
@@ -130,7 +135,7 @@ async def run_kalshi_stream(
             failures += 1
             fault = str(exc) if isinstance(exc, StreamError) else "kalshi_connection_unavailable"
             # Reconnect invalidates the old book; never reuse it for new deltas.
-            await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
+            await sleeper(min(2 ** min(failures - 1, 5), max(0, deadline - time.monotonic())))
     on_invalidate()
     return StreamResult(
         "kalshi",
@@ -140,6 +145,7 @@ async def run_kalshi_stream(
         updates,
         resyncs,
         failures,
-        tuple(quotes),
+        tuple(quotes.samples),
         fault,
+        quotes.counts(),
     )

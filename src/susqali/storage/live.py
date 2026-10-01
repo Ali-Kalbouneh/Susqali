@@ -209,13 +209,15 @@ class JournalSink:
         self.last_at = value
         return value
 
-    def quote(self, quote: MarketDataQuote, kind: str) -> None:
+    def quote(
+        self, quote: MarketDataQuote, kind: str, *, delivered_at: datetime | None = None
+    ) -> None:
         self.count += 1
         delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{self.count}"))
         self.journal.append(
             RecordedEvent(
                 delivered.event_id,
-                self.at(quote.received_timestamp),
+                self.at(delivered_at or quote.received_timestamp),
                 kind,
                 quote.market,
                 quote=delivered,
@@ -225,7 +227,7 @@ class JournalSink:
         self.journal.append(
             RecordedEvent(
                 Identifier(f"evaluate:{self.session_id}:{self.count}"),
-                self.at(quote.received_timestamp),
+                self.at(delivered_at or quote.received_timestamp),
                 "evaluate",
                 quote.market,
             )

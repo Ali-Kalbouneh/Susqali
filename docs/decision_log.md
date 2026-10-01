@@ -585,3 +585,15 @@ signals. Keep source journals distinct from canonical decisions; checksums prove
 internal consistency rather than authenticating venue provenance. Require source
 restore equality alongside canonical replay before remote verification or pruning.
 Partial book/batch coverage cannot establish complete original-wire coverage.
+
+## 2026-10-01 — D049: recording rotation preserves live connections
+
+Keep the bounded probe path for diagnostics; select an explicit continuous path
+for the worker. Rotate recording targets under one lock shared with threaded
+REST source callbacks, without closing feed connections. Carry normalized state
+with original source/receipt clocks and a current evaluation clock, so storage
+rotation cannot imply fresh venue data. Preserve segment links and committed
+backups. Continuous drivers retain bounded quote samples and exact cumulative
+counts, reconnect with capped backoff, and renew Susquehanna tokens through a
+fresh join plus authoritative REST sync. Unknown schema/storage faults remain
+fail-closed. This transport change does not authorize orders or promote mappings.

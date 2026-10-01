@@ -17,6 +17,7 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    QuoteWindow,
     SourceObserver,
     StreamError,
     StreamResult,
@@ -28,7 +29,6 @@ from susqali.adapters.streaming import (
     utc_now,
     validate_duration,
 )
-from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import Identifier, MarketKey
 
 POLYMARKET_WS_URL = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
@@ -69,6 +69,7 @@ async def run_polymarket_stream(
     market: MarketKey,
     sibling_token_id: Identifier | None = None,
     duration_seconds: int = 30,
+    continuous: bool = False,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
     on_source: SourceObserver = ignore_source,
@@ -76,7 +77,7 @@ async def run_polymarket_stream(
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StreamResult:
-    validate_duration(duration_seconds)
+    validate_duration(duration_seconds, continuous=continuous)
     if (
         re.fullmatch(r"[0-9]{1,100}", token_id.value) is None
         or re.fullmatch(r"0x[a-fA-F0-9]{64}", condition_id.value) is None
@@ -92,9 +93,14 @@ async def run_polymarket_stream(
         allowed_tokens.add(sibling_token_id.value)
     deadline = time.monotonic() + duration_seconds
     connections = subscriptions = snapshots = updates = resyncs = failures = 0
-    quotes: list[MarketDataQuote] = []
+    quotes = QuoteWindow(continuous=continuous)
     fault = None
-    while time.monotonic() < deadline and failures < 3 and len(quotes) < 10000 and connections < 30:
+    while (
+        time.monotonic() < deadline
+        and (continuous or failures < 3)
+        and (continuous or quotes.total < 10000)
+        and (continuous or connections < 30)
+    ):
         book: PolymarketBook | None = None
         try:
             async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
@@ -112,7 +118,7 @@ async def run_polymarket_stream(
                     initial_deadline = time.monotonic() + 10
                     awaiting_pong = False
                     counted_subscription = False
-                    while time.monotonic() < deadline and len(quotes) < 10000:
+                    while time.monotonic() < deadline and (continuous or quotes.total < 10000):
                         now = time.monotonic()
                         if now >= heartbeat:
                             if awaiting_pong:
@@ -219,8 +225,8 @@ async def run_polymarket_stream(
             fault = (
                 str(exc) if isinstance(exc, StreamError) else "polymarket_connection_unavailable"
             )
-            await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
-    if connections == 30 and time.monotonic() < deadline:
+            await sleeper(min(2 ** min(failures - 1, 5), max(0, deadline - time.monotonic())))
+    if not continuous and connections == 30 and time.monotonic() < deadline:
         fault = "polymarket_resnapshot_budget_exhausted"
     on_invalidate()
     return StreamResult(
@@ -231,6 +237,7 @@ async def run_polymarket_stream(
         updates,
         resyncs,
         failures,
-        tuple(quotes),
+        tuple(quotes.samples),
         fault,
+        quotes.counts(),
     )

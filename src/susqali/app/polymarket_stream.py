@@ -31,6 +31,7 @@ _DEFAULT_MARKET = MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.D
 async def probe_polymarket_stream(
     *,
     duration_seconds: int,
+    continuous: bool = False,
     transport: PublicTransport | None = None,
     on_quote: QuoteObserver = ignore_quote,
     on_source: SourceObserver = ignore_source,
@@ -39,7 +40,7 @@ async def probe_polymarket_stream(
     expected_title: str = "Will the Democratic Party win the AL-02 House seat?",
     market: MarketKey = _DEFAULT_MARKET,
 ) -> StreamResult:
-    validate_duration(duration_seconds)
+    validate_duration(duration_seconds, continuous=continuous)
     client = transport if transport is not None else PublicHttpTransport()
     response = await asyncio.to_thread(client.get, PublicEndpoint.POLYMARKET_MARKET, market_id)
     if response.status != 200:
@@ -72,4 +73,5 @@ async def probe_polymarket_stream(
         sibling_token_id=metadata.no_token_id,
         market=market,
         duration_seconds=duration_seconds,
+        continuous=continuous,
     )

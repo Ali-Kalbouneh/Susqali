@@ -132,7 +132,7 @@
     "Polymarket public REST metadata/book and market WebSocket now verified; conservative relevant-price-change resubscription is bounded and not sustained incremental depth synchronization",
     "One 35-second three-venue pilot received six Kalshi live deltas, seven Susquehanna REST snapshots and eight Polymarket recovery snapshots; no real account reconciliation or whole-system shadow readiness",
     "Optional Polymarket feature broadcasts produced a condition mismatch in a later pilot and were disabled; unknown condition/token events remain fail-closed",
-    "Canonical journals and sanitized source books/batches have verified local archive/restore and adapter replay tests; deploying source recording and proving actual remote retention remain in progress; control/gap source frames are not yet fully covered",
+    "Canonical journals and sanitized source books/batches have verified local archive/restore and adapter replay tests; five-kind source capture passed actual S3 download/restore and process-prefix recovery; control/gap source frames are not yet fully covered",
     "One worker supports at most four selected contracts; no sustained 237-contract feed coverage or multiplexed shared subscription service",
     "Shared Susquehanna budget is process-local (80 reads per rolling minute); operate one worker per credential; concurrent processes require a shared limiter",
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
@@ -452,5 +452,23 @@
     "source_restart_prefix_verified": true,
     "source_precrash_committed_records": 27,
     "source_precrash_chain_sha256": "1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333"
+  },
+  "continuous_capture_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "connections_independent_of_rotation": true,
+    "immutable_quote_clocks_preserved": true,
+    "diagnostic_quote_samples_bounded": 256,
+    "total_observation_counts_preserved": true,
+    "planned_susq_token_renewal_tested": true,
+    "source_thread_rotation_serialized": true,
+    "fatal_storage_cancels_all_feeds": true,
+    "tests": 1229,
+    "coverage_percent": "95.48",
+    "limitations": [
+      "Polymarket remains conservative snapshot-only recovery",
+      "Control and gap source frame recording remains incomplete",
+      "A delta source segment may need prior segments for book reconstruction",
+      "No sustained busy-market or 237-contract acceptance"
+    ]
   }
 }
