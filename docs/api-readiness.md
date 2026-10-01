@@ -105,3 +105,59 @@ Official references: [API docs](https://sig.thesuper.market/api/v1/docs),
 4. Keep all work deterministic/offline. Live authenticated reads need a separate
    explicit setup; order creation, cloud resources, and public services retain
    their existing safety gates.
+
+## 2026-10-01 live read-only update (supersedes timestamp/transport notes above)
+
+The current [Susquehanna API reference](https://sig.thesuper.market/api/v1/docs)
+was fetched directly and its embedded OpenAPI inspected. `BookVersion` on
+`TournamentExchangeWithOrderbook.asOf` supplies `sequence` and engine capture
+clock `at`; null denotes a database read without a version. Live scoped detail
+also returned `thumbnailUrl`. These additions are validated. Engine snapshots may
+normalize healthy; legacy/database snapshots remain degraded. Freshness rejects
+future/stale times. Snapshot versions are retained in the DTO, not interpreted
+as contiguous delta cursors.
+
+Authorized Secrets Manager retrieval and authenticated scoped book/positions
+GETs succeeded. Secret and raw account responses stayed in memory. A three-poll
+fail-closed shadow smoke passed; it is not sustained readiness or reconciliation.
+
+[Gamma market detail](https://docs.polymarket.com/api-reference/markets/get-market-by-id)
+documents encoded `outcomes`; an actual public response confirmed this shape.
+The parser now validates Yes/No labels and token orientation. The Python public
+GET probe returned 403 for both reference venues; it treats these as down, with
+no automatic mapping activation. Kalshi metadata schema remains unvalidated;
+no live reference-book or streaming health claim is made.
+
+[Kalshi book docs](https://docs.kalshi.com/api-reference/market/get-market-orderbook)
+currently document `orderbook_fp.yes_dollars/no_dollars` for REST, distinct from
+our existing WebSocket snapshot format. Do not feed REST responses into the
+stream parser or invent server timestamps. Current tournament guide was also
+checked; live deployment and order semantics require their own full revalidation.
+
+
+## 2026-10-01 authenticated WebSocket update
+
+This supersedes earlier claims that no authenticated transport exists or that
+Kalshi source timestamps are mandatory. The user authorized existing Secrets
+Manager fields for bounded read-only pilots. No secret values are persisted.
+
+[Kalshi's official WebSocket quick start](https://docs.kalshi.com/getting_started/quick_start_websockets)
+documents primary and shared production hosts and the signed handshake path.
+The primary returned 403; the documented shared host authenticated and delivered
+a snapshot. RSA-PSS SHA256 and Ed25519 signing are tested independently. The
+observed snapshot omitted sending_ts_ms; its quote remains degraded. Contiguous
+delta/reconnect behavior is tested synthetically; no live delta was observed.
+
+The current [Susquehanna OpenAPI](https://sig.thesuper.market/api/v1/docs)
+documents POST /realtime/token, private tournament market topics, market_batch
+revisions and authoritative REST resynchronization. The driver uses the documented
+[Supabase protocol](https://supabase.com/docs/guides/realtime/protocol), private
+market join, heartbeat acknowledgements and periodic REST refresh. Token
+destinations are restricted to HTTPS Supabase project hosts; redirects fail.
+The live private join succeeded and seven engine-versioned REST samples were
+healthy during 35 seconds, without pushed market updates. Personal order/fill
+channels are not subscribed. Both sockets close at the bounded deadline.
+
+This remains one-market read-only evidence. Polymarket live streaming, fresh
+metadata/rule checks, durable capture and real reconciliation remain unfinished.
+No mapping approval, order authority, deployment or MACRO-SHADOW-01 claim.

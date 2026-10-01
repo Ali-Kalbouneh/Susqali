@@ -1002,6 +1002,77 @@ training provenance, missing horizons/equity marks, and no automatic promotion
 remain explicit limitations. Safe offline application integration may continue;
 live orders, model promotion, credentials and cloud/deployment gates stay closed.
 
+## 2026-10-01 — MICRO-APP-01: public offline research configuration
+
+Status: PASS WITH LIMITATIONS. Added `config/research.toml`, immutable typed
+configuration, explicit public summary/hash and a configured application replay
+bridge. Bounded strict TOML rejects unknown/credential fields, unquoted or invalid
+financial values, environment interpolation, malformed windows and bad encoding.
+Synthetic cash/cost inputs are not actual account state or official venue fees.
+The original application's zero exposure caps and live/canary rejection are
+unchanged. Shadow/halted modes cannot invoke the new recorded-research bridge.
+
+`check-research-config` now validates offline inputs through the common local/CI
+gate. `inspect-research` verifies checksum and research-only envelope without
+printing arbitrary fields, fitting models, promoting, writing files or contacting
+venues. Configured replay matches the reviewed research baseline exactly.
+General frozen-model deserialization/CLI replay and production strategy parameter
+configuration remain incomplete; callers supply an already validated typed model.
+
+Verification: full working tree `scripts/check.py` PASS, 971 tests, 96.10% branch-aware
+coverage, strict mypy on 100 files, Ruff, secret scan, offline contracts and saved
+baselines. All 28 new configuration/application test cases pass, including poisoned
+artifact fields and redacted failures. Offline build and fresh-wheel smoke PASS,
+including installed CLI research-policy validation. Dependencies unchanged; no
+network, authentication, resource creation or order transport introduced.
+
+Recorded research macro has been independently reviewed; personal review and
+safety-critical gates remain pending. Continue with the AWS bootstrap prerequisite
+and remaining offline integration; this supplemental micro is not a new macro or
+deployment/shadow readiness claim.
+
+## 2026-10-01 — MICRO-AWS-00: bootstrap in progress
+
+Status: IN PROGRESS, not a completed checkpoint. Current official setup instructions
+were read in full. macOS detected; curl and uv 0.12.20 verified; official CLI host
+connectivity verified. Downloaded and inspected AWS's complete shell installer,
+then installed AWS CLI 2.37.7 locally after approval; installer verified the macOS
+package signing identity. Profile `Susqali` uses project/deployment Region
+`us-east-2`. Browser login completed and the read-only STS identity check succeeded;
+account identifiers and credential material were not printed or recorded.
+
+Next user-participated step is the Agent Toolkit wizard, using its required
+`us-east-1` service Region. MCP profile binding, catalog verification and appropriate
+AWS experience rules remain pending; existing instructions must be preserved.
+No cloud resources, deployment, public service or live orders were created.
+Whole-system live-data readiness remains unproven: actual venue transport,
+authenticated read-only setup and sustained capture/replay-consistent shadow
+testing are still required. Offline validation is not a substitute for that run.
+
+## 2026-10-01 — MICRO-AWS-00: bootstrap verification
+
+Status: PASS WITH LIMITATIONS. User supplied the official Toolkit setup command;
+execution completed successfully for Codex only. Installed 24 default AWS skills
+globally; remote catalog verification returned 114 available skills. Added only
+`AWS_MCP_PROXY_PROFILES=Susqali` to the generated AWS MCP configuration, preserving
+its command/arguments and other server entries. Installed the already verified
+uv/uvx 0.12.20 binaries into the local tools directory after approval so the
+generated `uvx` launcher resolves. Added the complete official new-experience rules
+to root AGENTS.md under stable markers without deleting project instructions.
+
+Profile is `Susqali`; selected Region is `us-east-2`; Toolkit setup/catalog use
+`us-east-1` as required. Identity, installed CLI, catalog and local profile binding
+checks passed. No credentials, account identifiers or configuration caches enter
+the repository. No paid resources, deployment, public services or orders created.
+
+Required next action: end this setup session and start a new Codex session to load
+the newly installed skills, rules and MCP connection. Actual runtime MCP use has
+not been verified here. Confirm assigned project Region in AWS Settings and plan
+status before any deployment; a locally selected Region alone is not proof of
+the project's allowed Region. AWS guidance preference has been asked separately.
+Live-data transports and whole-system shadow testing remain required; completing
+this bootstrap does not satisfy MACRO-AWS-01 or MACRO-SHADOW-01.
+
 
 ## 2026-10-01 — MACRO-LEARN-01 delegated checkpoint review
 
@@ -1026,3 +1097,123 @@ were excluded. MACRO-LEARN-01's review is complete by explicit delegation, not
 represented as a personal inspection by the user. Other pending checkpoints
 and all live-order, canary/promotion, credential, cloud and deployment gates are
 unchanged. Continue safe offline application integration.
+
+## 2026-10-01 — MICRO-DATA-05 / MICRO-SHADOW-01: read-only live boundary and blocked shadow smoke
+
+Status: PASS WITH LIMITATIONS (MICRO only). Resumed at the user's request;
+no infrastructure deployment or live orders authorized. Existing working-tree
+application changes were preserved. Checked local filenames: `.env.example`
+exists, no `.env`; no secret file contents were read.
+
+Changed: `adapters/public_http.py`, `adapters/susq/http.py`,
+`operations/secrets.py`, `adapters/polymarket/discovery.py`,
+`adapters/susq/readonly.py`, `adapters/normalize.py`, `app/public_probe.py`,
+`app/shadow.py`, CLI, and associated contract/unit/integration tests.
+The public transport allows only explicit discovery/book GET routes, bounds
+responses/timeouts/retries, rejects redirects and omits HTTP error bodies.
+The authenticated transport permits only scoped tournament markets/detail/positions
+GETs. The user identified an existing Secrets Manager secret and JSON field;
+retrieval uses profile Susqali and selected Region us-east-2, with CLI stdout
+captured in memory, hidden credential repr, no values in argv or exception output.
+
+Current official Susquehanna API docs were fetched and their embedded OpenAPI
+inspected. BookVersion now documents `asOf.sequence` (last engine event) and
+`asOf.at` (engine capture clock); null means an unversioned database read.
+The live detail adds `thumbnailUrl`. The parser accepts/validates these additions;
+only open engine-versioned observations can be healthy, and future/stale timestamps
+still fail the canonical freshness check. REST versions are not contiguous stream
+sequence cursors. Legacy fixtures/database reads remain degraded. Gamma's documented
+encoded outcome labels are now supported, with reversed labels mapped correctly
+and nonbinary/ambiguous labels rejected.
+
+Actual authorized read-only evidence: Susquehanna market 318 returned HTTP 200,
+exact expected ID/title matched, versioned YES book normalized fresh; tournament
+positions returned HTTP 200 and passed existing parsing (values not printed/saved).
+A bounded three-poll run produced three fresh target samples, three
+`mapping_unapproved` rejections, zero fills and zero orders; immediate replay of the
+same in-memory inputs matched exactly. Result SHA256:
+`52bb4b7509621390c7d64db9ba26f2c0a69d35e7acb6558ad8d1a6c14888b0fa`.
+Validation deliberately used a synthetic test policy/cash, with mapping authority
+hard disabled; it does not assert actual account reconciliation or profitability.
+
+Polymarket Gamma market 1280801 returned 200 through an initial curl read and
+confirmed encoded `outcomes`. Both reference metadata reads through the Python
+transport returned 403; Kalshi curl also returned 403. No access restrictions
+were bypassed. Reference books, streaming recovery and a sustained three-venue
+shadow run remain unverified. No mapping was approved or mutated.
+
+Verification: `.venv/bin/python scripts/check.py` PASS — 1,034 tests,
+95.73% branch-aware coverage, strict mypy on 109 files, Ruff formatting/lint,
+secret scan, registry audit and unchanged saved replay baselines. Tests include
+bounded transient/permanent retry behavior, route/redirect restrictions, secret
+failure redaction, engine timestamp validation, database degradation, outcome
+orientation, whole-system blocked shadow replay and unchanged simulated balances.
+`uv build --offline` PASS. Fresh installed-wheel smoke is recorded below.
+
+Not MACRO-SHADOW-01: no sustained healthy reference feeds, approved rule checksums,
+real account-to-simulator reconciliation, complete live recorder/restart worker,
+or whole-system live hypothetical fill assessment. Pending MACRO reviews remain
+pending. Next: diagnose documented public reference connectivity, add complete
+metadata/rule refresh and durable live capture, then sustained shadow/replay tests.
+
+Fresh installed-wheel verification: `.venv/bin/python scripts/wheel_smoke.py
+--uv /Users/alikalbouneh/.local/bin/uv` PASS — isolated install, repeated-process
+saved replay baseline, research config validation and live-mode rejection.
+Final `git diff --check` and secret scan PASS. No dependencies changed. Existing
+pending reviews remain unchanged; no new MACRO capability is claimed complete.
+
+
+## 2026-10-01 — MICRO-DATA-06: authenticated bounded market WebSockets
+
+Status: PASS WITH LIMITATIONS (MICRO only). User authorized using the existing
+Kalshi/Susquehanna Secrets Manager fields and pushing a tested checkpoint PR.
+No infrastructure deployment or live orders authorized.
+
+Changed: shared streaming transport, Kalshi signing/stream driver, Susquehanna
+realtime token/private market driver and revision fold, named secret loader,
+probe-streams CLI, source-time normalization, locked runtime dependencies, wheel
+smoke and auth/contract/state/driver/application tests. Preserved prior local
+research/application integration and included it in this checkpoint.
+
+The transport rejects redirects, bounds JSON frames/queues/retries/duration,
+uses fixed redacted errors, and disables websocket wire logging. Kalshi signs
+only the market-data handshake path, resets synchronization on reconnect, and
+rejects gaps. Susquehanna mints scoped realtime tokens through the documented
+POST, joins only the private tournament market topic, handles version ordering,
+revision gaps, compact resync, null trade sequence, settlement, expiry and
+heartbeat acknowledgement; REST snapshots bootstrap/recover state and refresh
+every five seconds. Secrets/private keys/token responses remain in memory.
+
+Live evidence: 35 seconds on AL-02 Democratic, one connection/subscription per
+venue, zero failures. Kalshi snapshot count 1, pushed updates 0; its absent source
+timestamp keeps the observation degraded. Susquehanna healthy REST snapshots 7,
+pushed updates 0; private channel join and heartbeat succeeded. Both sockets
+closed at completion. No user order/fill channel, orders or deployment.
+
+Fixed defects: idle initialized Kalshi book caused needless reconnect; quiet
+books now remain subscribed without becoming fresh by receipt alone. Missing
+Kalshi source time degrades instead of rejecting an otherwise valid snapshot.
+Reconnect quote IDs carry a session namespace. Invalid PEM now returns the
+CLI's redacted failure. Fresh-wheel runtime installation uses hash-verified
+locked dependencies downloaded into the temporary environment; the first
+offline-cache attempt failed because cffi was unavailable from that cache.
+
+Verification: full shared gate PASS, 1,098 tests, 95.67% branch-aware coverage,
+strict mypy on 120 files, Ruff, secret scan, mapping audit and unchanged saved
+replay baselines. Strict hash-verified dependency audit: no known vulnerabilities.
+Final sdist/wheel build PASS; fresh installed-wheel verification recorded below.
+Tests exercise signatures, private topic scope, redirects, malformed frames,
+subscription errors, heartbeat, reconnect, gaps, expiry, duplicate revisions,
+REST/version ordering, redaction and disabled order authority.
+
+Limitations: no actual pushed market update observed during the quiet pilot;
+stream update behavior is covered by synthetic fault injection. No Polymarket
+live streaming, durable live recorder, multi-market worker, real account
+reconciliation or sustained whole-system shadow readiness. Registry approvals
+remain zero. Not a new MACRO checkpoint; existing personal reviews stay pending.
+Next: Polymarket/coverage, fresh metadata/rules, durable recording/recovery and
+sustained shadow/replay comparison.
+
+Final rebuilt-wheel verification PASS: isolated installation, repeated-process
+foundation-v1 replay digest, public/research config validation and live rejection.
+`git diff --check` PASS. Remote checkpoint CI will be checked after push.

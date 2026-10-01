@@ -24,7 +24,9 @@ def test_official_schema_snapshot_and_delta_fixture() -> None:
     updated = book.apply_delta(delta_raw)
 
     assert (book.sequence, updated.sequence) == (2, 3)
+    assert book.sending_timestamp is not None
     assert book.sending_timestamp.isoformat() == "2026-09-29T20:00:00+00:00"
+    assert updated.sending_timestamp is not None
     assert updated.sending_timestamp.isoformat() == "2026-09-29T20:00:01+00:00"
     assert book.market_ticker.value == "FED-23DEC-T3.00"
     assert book.best_quote().yes_bid == Price.from_string("0.2200")
@@ -271,3 +273,21 @@ def test_sync_state_wrong_market_snapshot_is_rejected() -> None:
     assert not rejected.synchronized
     assert rejected.fault == SyncFault.SNAPSHOT_REJECTED
     assert rejected.usable_book is None
+
+
+def test_live_snapshot_without_sending_time_is_valid_but_degraded() -> None:
+    from datetime import UTC, date, datetime
+
+    from susqali.adapters.normalize import from_kalshi_book
+    from susqali.domain.events import SourceStatus
+    from susqali.domain.values import MarketKey, Office, Party
+
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    del raw["sending_ts_ms"]
+    book = KalshiOrderBook.from_snapshot(json.dumps(raw))
+    received = datetime(2026, 10, 1, 12, tzinfo=UTC)
+    market = MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.DEMOCRATIC)
+    quote = from_kalshi_book(book, market=market, received_timestamp=received)
+    assert book.sending_timestamp is None
+    assert quote.status is SourceStatus.DEGRADED
+    assert not quote.is_fresh(received, 5000)

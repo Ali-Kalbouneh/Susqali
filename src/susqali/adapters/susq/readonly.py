@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from susqali.domain.values import DomainError, Identifier
+from susqali.domain.values import DomainError, Identifier, utc
 
 MAX_RESPONSE_BYTES = 5_000_000
 MAX_ROWS = 10_000
@@ -184,6 +185,28 @@ class TournamentBookLevel:
 
 
 @dataclass(frozen=True, slots=True)
+class BookVersion:
+    sequence: int
+    at: datetime
+
+
+def _book_version(value: object) -> BookVersion | None:
+    if value is None:
+        return None
+    raw = _obj(value)
+    if set(raw) != {"sequence", "at"}:
+        raise SusqContractError("Unsupported book version fields")
+    sequence = raw["sequence"]
+    if type(sequence) is not int or not 0 <= sequence <= 2**63 - 1:
+        raise SusqContractError("Invalid book version sequence")
+    try:
+        at = utc(datetime.fromisoformat(_required_text(raw["at"]).replace("Z", "+00:00")))
+    except (ValueError, DomainError):
+        raise SusqContractError("Invalid book version timestamp") from None
+    return BookVersion(sequence, at)
+
+
+@dataclass(frozen=True, slots=True)
 class TournamentBookExchange:
     exchange_id: Identifier
     option: str | None
@@ -193,6 +216,7 @@ class TournamentBookExchange:
     asks: tuple[TournamentBookLevel, ...]
     best_bid: Decimal | None
     best_ask: Decimal | None
+    as_of: BookVersion | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,7 +394,7 @@ def _book_levels(value: object) -> tuple[TournamentBookLevel, ...]:
 def _book_exchange(value: object) -> TournamentBookExchange:
     raw = _obj(value)
     expected = {"id", "option", "latestPrice", "initialPrice", "bids", "asks", "bestBid", "bestAsk"}
-    if set(raw) != expected:
+    if set(raw) not in (expected, expected | {"asOf"}):
         raise SusqContractError("Unsupported orderbook exchange fields")
     bids, asks = _book_levels(raw["bids"]), _book_levels(raw["asks"])
     best_bid = _optional_decimal(raw["bestBid"], probability=True)
@@ -390,14 +414,14 @@ def _book_exchange(value: object) -> TournamentBookExchange:
         asks,
         best_bid,
         best_ask,
+        _book_version(raw.get("asOf")),
     )
 
 
 def parse_tournament_market_detail(raw: str | bytes) -> TournamentMarketDetail:
     """Parse scoped market detail with embedded exchange orderbooks.
 
-    The documented response has no book event timestamp, so this DTO deliberately
-    does not claim quote freshness and has no direct healthy-state conversion.
+    Current engine reads carry BookVersion; legacy/database reads remain unversioned.
     """
     market = _obj(_load(raw))
     expected = {
@@ -416,8 +440,10 @@ def parse_tournament_market_detail(raw: str | bytes) -> TournamentMarketDetail:
         "overround",
         "hasArbitrageOpportunity",
     }
-    if set(market) != expected:
+    if set(market) not in (expected, expected | {"thumbnailUrl"}):
         raise SusqContractError("Unsupported tournament market detail fields")
+    if "thumbnailUrl" in market:
+        _text(market["thumbnailUrl"], nullable=True)
     if market["status"] not in {"open", "closed", "settled"}:
         raise SusqContractError("Invalid market status")
     for field in ("createdAt", "settlementDate", "settledWith", "settledOn"):

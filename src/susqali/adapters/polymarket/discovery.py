@@ -92,6 +92,17 @@ def parse_market(raw: str | bytes) -> PolymarketMarket:
     if "clobTokenIds" in market and market["clobTokenIds"] is not None:
         yes_token, no_token = _token_pair(market["clobTokenIds"])
     # The current public SDK model exposes outcome-tagged token IDs directly.
+    outcome_labels = market.get("outcomes")
+    if isinstance(outcome_labels, str):
+        try:
+            labels = json.loads(outcome_labels)
+        except json.JSONDecodeError:
+            raise PolymarketDiscoveryError("Invalid encoded outcome labels") from None
+        if labels not in (["Yes", "No"], ["No", "Yes"]):
+            raise PolymarketDiscoveryError("Expected explicit binary outcome labels")
+        if labels == ["No", "Yes"]:
+            yes_token, no_token = no_token, yes_token
+        market = {**market, "outcomes": None}
     if "outcomes" in market and market["outcomes"] is not None:
         outcomes = _object(market["outcomes"])
         yes_outcome = _object(outcomes.get("yes"))

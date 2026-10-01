@@ -39,6 +39,38 @@ def main(argv: list[str] | None = None) -> int:
         executable = environment / (
             "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
         )
+        requirements = work / "runtime-requirements.txt"
+        subprocess.run(
+            [
+                uv,
+                "export",
+                "--locked",
+                "--no-dev",
+                "--no-emit-project",
+                "--format",
+                "requirements-txt",
+                "--output-file",
+                str(requirements),
+            ],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [
+                uv,
+                "pip",
+                "install",
+                "--no-cache",
+                "--require-hashes",
+                "--python",
+                str(executable),
+                "--requirements",
+                str(requirements),
+            ],
+            cwd=work,
+            check=True,
+        )
         subprocess.run(
             [
                 uv,
@@ -81,6 +113,25 @@ def main(argv: list[str] | None = None) -> int:
             check=True,
             capture_output=True,
         )
+        checked_research = subprocess.run(
+            [
+                str(console),
+                "--config",
+                str(root / "config/defaults.toml"),
+                "--risk",
+                str(root / "config/risk.toml"),
+                "check-research-config",
+                "--policy",
+                str(root / "config/research.toml"),
+            ],
+            cwd=work,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        research = json.loads(checked_research.stdout)
+        if research["research_config"]["order_submission_available"] is not False:
+            raise SystemExit("Wheel research configuration crossed its offline boundary")
         command = [
             str(executable),
             "-I",

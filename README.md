@@ -23,7 +23,11 @@ This repository is the implementation workspace for an automated Susquehanna Pre
 
 ## Safety boundary at handoff
 
-Phase 0 adds an offline Python foundation. It contains no API credentials, order submission, cloud infrastructure, or authorization to place orders. Live trading remains disabled until the required tests, checkpoint reviews, and explicit user approval are complete.
+The foundation now includes offline valuation/risk decisions, recorded taker
+simulation with durable account evidence, and versioned research attribution and
+challenger replay. It contains no credentials, real order transport, deployed cloud
+infrastructure, or authorization to trade. Live trading remains disabled until
+the required tests, checkpoint reviews, and explicit user approval are complete.
 
 ## Mapping warning
 
@@ -38,26 +42,50 @@ uv python install 3.13.15
 uv sync --locked
 uv run --locked python scripts/check.py
 uv run --locked susqali check-config
+uv run --locked susqali check-research-config
 uv run --locked susqali audit-mappings
 uv run --locked susqali replay tests/fixtures/replay/foundation-v1.jsonl
 uv build --no-build-isolation
 uv run --locked python scripts/wheel_smoke.py
 ```
 
-No API keys are needed. The first sync downloads development dependencies; the
-application and tests themselves run offline. Use `uv run --locked` to avoid
+No API keys are needed for the offline checks. Initial sync and the fresh-wheel
+check download hash-verified dependencies; the test suite runs offline. Use `uv run --locked` to avoid
 silently changing the lockfile. `BOT_MODE=live` and `BOT_MODE=canary` are rejected.
 Configuration lives in `config/defaults.toml` and `config/risk.toml`. No `.env`
-file is read. The current CLI has no daemon, venue connection, or order command.
+file is read. The CLI provides explicitly invoked bounded read-only probes; it has no daemon
+or order-submission command.
 
 In this workspace uv was installed locally at `.bootstrap-venv/bin/uv`. You can
 run the already-installed offline checks with `.venv/bin/python scripts/check.py`.
 To use local uv without a global cache, run
 `.bootstrap-venv/bin/uv run --locked --offline --cache-dir .uv-cache susqali check-config`.
 
-The replay fixture is synthetic and produces two observations, three rejections,
+The foundation replay fixture is synthetic and produces two observations, three rejections,
 one duplicate, and zero orders. The saved baseline verifies exact repeatability.
 It does not evaluate profitability or simulate fills.
+
+## Offline research inputs and artifacts
+
+`config/research.toml` supplies explicit synthetic starting cash, execution costs,
+queue assumptions and timed-markout windows. These do not alter the application's
+zero exposure limits, establish venue fees, or authorize live orders. Unknown
+fields, non-decimal financial inputs and invalid measurement windows are rejected.
+The typed `susqali.app.research.run_recorded_research` bridge accepts an already
+validated frozen `ResearchModel`; a general CLI model loader is not implemented.
+
+Verify a previously published research summary without printing its contents:
+
+```sh
+uv run --locked susqali inspect-research DIGEST --directory artifacts/research
+```
+
+`DIGEST` is the SHA-256 identifier returned by `ResearchArtifactStore.append`.
+Inspection is read-only; it verifies checksum and research-only envelope, not
+provenance, profitability, full payload semantics or model-promotion eligibility.
+It deliberately does not echo arbitrary fields from an artifact. Runtime research
+artifacts and account databases must remain outside version control. The sparse
+synthetic baseline is a reproducibility test, not independent profitability proof.
 
 The dependency advisory check is separate from the offline gate:
 
@@ -67,9 +95,48 @@ uv export --locked --no-emit-project --format requirements-txt --output-file art
 uv run --locked pip-audit --strict --require-hashes --disable-pip -r artifacts/audit-requirements.txt
 ```
 
-Only the advisory check and initial dependency/runtime installation require
-network access. No venue account is contacted.
+The advisory check, dependency/runtime installation and fresh-wheel dependency
+installation require network access. Offline checks contact no venue account.
 
 Architecture and boundaries: [docs/architecture.md](docs/architecture.md).
 Progress: [implementation status](docs/implementation_status.json),
 [checkpoint log](docs/checkpoint_log.md), and [decision log](docs/decision_log.md).
+
+## Read-only live integration
+
+`uv run --locked susqali probe-public --polymarket-market-id 1280801 --kalshi-ticker KXHOUSERACE-AL02-26-D`
+performs bounded public GET diagnostics. It never enables a mapping or order
+submission; a parsed or HTTP-success response alone does not prove readiness.
+
+The authenticated tournament transport reads an explicitly selected existing AWS
+Secrets Manager JSON field through the AWS CLI, keeping the value in memory.
+Keep actual keys in Secrets Manager, not `.env`; local configuration needs only
+secret identifiers, profile and Region. No `.env` loader was added. The shadow
+application bridge hard-disables mapping authority and uses hypothetical balances.
+Sustained three-venue shadow readiness is still pending; see
+`docs/implementation_status.json` and the MICRO-DATA-05/MICRO-SHADOW-01 log.
+
+
+### Authenticated WebSocket pilot
+
+```sh
+uv run --locked susqali probe-streams --duration 35
+```
+
+This explicitly invoked command retrieves the existing `proj/Susqali` secret
+using profile `Susqali` in `us-east-2`. Its JSON fields are
+`Kalshi_API_KEY_ID`, `Kalshi_API_PRIVATE_KEY`, and `Susquehanna_API_KEY_ID`.
+Values stay in memory and are never printed or written to `.env`.
+
+The duration is bounded to 1–300 seconds. Only the AL-02 Democratic Kalshi
+orderbook and Susquehanna private tournament market channel are subscribed.
+Susquehanna REST snapshots bootstrap and periodically refresh engine state;
+token minting is the only permitted POST. No personal order/fill channel is
+subscribed. Both sockets close at completion. The output contains health
+counters only, with mapping approval, order submission and shadow readiness false.
+
+A 35-second live pilot authenticated and subscribed both venues with no failures.
+Kalshi supplied one snapshot without a source timestamp, so it stayed degraded.
+Susquehanna supplied seven healthy REST snapshots. Neither feed pushed a market
+update during that quiet interval. Sustained multi-market capture, Polymarket
+streaming, account reconciliation and whole-system shadow testing remain unfinished.

@@ -50,9 +50,11 @@ def from_kalshi_book(
         quote.yes_ask,
         quote.yes_bid_size,
         quote.yes_ask_size,
-        book.event_timestamp or book.sending_timestamp,
+        book.event_timestamp or book.sending_timestamp or utc(received_timestamp),
         utc(received_timestamp),
-        SourceStatus.HEALTHY,
+        SourceStatus.HEALTHY
+        if book.event_timestamp or book.sending_timestamp
+        else SourceStatus.DEGRADED,
         book.sequence,
     )
 
@@ -90,10 +92,10 @@ def from_susq_market_detail(
     market: MarketKey,
     observed_at: datetime,
 ) -> MarketDataQuote:
-    """Project a scoped exchange book, but mark it degraded: no source ts exists.
+    """Use engine capture time; legacy/database reads remain degraded.
 
-    `observed_at` is the caller's receipt/capture time only. It is deliberately
-    not promoted to evidence of upstream quote freshness.
+    REST engine sequences need not be contiguous between polls. They are kept
+    in the adapter DTO, not treated as canonical stream delta sequences.
     """
     exchange = next((item for item in detail.exchanges if item.exchange_id == exchange_id), None)
     if exchange is None or exchange.option != expected_option:
@@ -113,8 +115,10 @@ def from_susq_market_detail(
         _price(exchange.best_ask),
         bid_level.quantity if bid_level else Decimal(0),
         ask_level.quantity if ask_level else Decimal(0),
+        exchange.as_of.at if exchange.as_of else observed,
         observed,
-        observed,
-        SourceStatus.DEGRADED,
+        SourceStatus.HEALTHY
+        if exchange.as_of and detail.status == "open"
+        else SourceStatus.DEGRADED,
         None,
     )

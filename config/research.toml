@@ -1,0 +1,14 @@
+# Public offline inputs, not venue fee schedules or account balances.
+schema_version = 1
+simulated_starting_balance = "100000"
+queue_model = "conservative"
+
+[costs]
+fee_per_order = "0.01"
+fee_per_share = "0.002"
+settlement_fee_per_share = "0.001"
+
+[measurement]
+horizons_ms = [1000, 5000, 30000, 300000, 3600000]
+maximum_delay_ms = 1000
+maximum_age_ms = 5000

@@ -427,7 +427,7 @@ Research artifacts are checksum-addressed, atomic, public summaries; checksums d
 not authenticate provenance. No automatic promotion, production model mutation,
 venue transport, credential access or execution authorization is introduced.
 
-## 2026-10-01 — D035: research availability and policy provenance
+## 2026-10-01 — D036: research availability and policy provenance
 
 Offline measurements cannot observe a quote before its recorded event becomes
 available to replay, even if wire receipt was earlier. Research quote copies use
@@ -440,8 +440,22 @@ changes confidence and warning semantics. Terminal rejection suppression still
 uses stable hypothesis identity across versions. These corrections do not grant
 promotion or execution authority.
 
+## 2026-10-01 — D037: public research inputs do not relax execution limits
 
-## 2026-10-01 — D036: user-delegated MACRO-LEARN-01 review
+Offline starting cash, synthetic fees, queue assumptions and measurement windows
+have a separate strict, bounded public TOML configuration. Its hash is distinct
+from the application configuration; it cannot change zero live exposure caps.
+The application bridge accepts a validated frozen model, never an executable
+Python module or test helper loaded by user-supplied path. It permits research,
+backtest and replay modes only. A general serialized policy/model loader remains
+unfinished; no production parameter integration is implied.
+
+Artifact inspection is read-only and displays only the verified digest and fixed
+research-only envelope. It does not echo arbitrary artifact content or claim
+provenance authentication, full schema validation or promotion eligibility.
+
+
+## 2026-10-01 — D038: user-delegated MACRO-LEARN-01 review
 
 The user explicitly instructed Codex to perform the pending review on their
 behalf. This later instruction supersedes the personal-review requirement for
@@ -449,3 +463,43 @@ MACRO-LEARN-01 only. Record the reviewer as Codex by user delegation and accept
 the offline capability with documented limitations. Do not interpret delegation
 as personal code inspection, approval of other pending checkpoints, model
 promotion, live orders, canary trading, credentials or infrastructure authorization.
+
+## 2026-10-01 — D039: resume authorized reads without execution authority
+
+The user requested live-data integration and shadow tests, explicitly excluding
+infrastructure deployment and live orders, then identified the existing
+Susquehanna credential in AWS Secrets Manager. This authorizes reading that
+specific secret for scoped read-only venue requests; it does not authorize secret
+creation, deployment, private reference-venue trading or any order endpoint.
+Keep the credential in memory, never copy it into `.env`, log it, or persist raw
+account responses. GET-only route allowlists and redirect rejection enforce the
+transport boundary. The shadow bridge forces mappings unapproved even if a
+caller supplies an approved synthetic template.
+
+## 2026-10-01 — D040: distinguish engine capture freshness from polling receipt
+
+Current official Susquehanna BookVersion defines engine capture clock and last
+applied event version. Use the capture timestamp for source freshness only when
+present on an open market; null or legacy versions remain degraded. Preserve
+version in the adapter DTO; polling snapshots do not require a contiguous delta
+sequence. A fresh parsed book is not mapping/rule approval, account reconciliation,
+or trading authority. A short blocked-input smoke test cannot satisfy the
+sustained whole-system MACRO-SHADOW-01 checkpoint. Public 403 responses remain
+unusable data and must not trigger a credential or endpoint-scope expansion.
+
+
+## 2026-10-01 — D041: authenticated market-data pilots remain bounded and read-only
+
+The user explicitly authorized the existing Kalshi and Susquehanna secret fields
+for market WebSockets. Store only public secret/profile/Region references in
+configuration; retrieve values in memory, hide repr and wire logs, and reject
+redirects. Susquehanna's documented realtime-token POST is allowed for market
+subscription; order-creation POSTs remain unavailable. Subscribe to tournament
+market data only, without personal order/fill channels.
+
+Use Kalshi's officially documented shared production host after the primary
+production hostname returned 403. No silent runtime host fallback. Preserve
+missing source time as degraded rather than assigning fresh source time from
+local receipt. Snapshot/subscribe success does not approve mappings or establish
+sustained shadow readiness. The user authorized a tested checkpoint branch/PR
+push; this does not authorize merging, deployment or live execution.
