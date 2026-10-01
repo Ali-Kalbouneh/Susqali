@@ -515,9 +515,23 @@
                   }
                 },
                 "ArnLike": {
-                  "aws:SourceArn": {
-                    "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-worker-status"
-                  }
+                  "aws:SourceArn": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-worker-status"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-heartbeat"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-archive"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-feeds"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-disk"
+                    }
+                  ]
                 }
               }
             }
@@ -530,7 +544,7 @@
       "Condition": "SelectedRegion",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Permit only this CloudWatch alarm to publish operational notifications",
+          "why": "Permit only these stack CloudWatch alarms to publish operational notifications",
           "must": [
             "No public or cross-project publishing"
           ]
@@ -561,9 +575,23 @@
                   }
                 },
                 "ArnEquals": {
-                  "aws:SourceArn": {
-                    "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-worker-status"
-                  }
+                  "aws:SourceArn": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-worker-status"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-heartbeat"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-archive"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-feeds"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-disk"
+                    }
+                  ]
                 }
               }
             }
@@ -819,6 +847,258 @@
       "DeletionPolicy": "Retain",
       "UpdateReplacePolicy": "Retain",
       "DependsOn": "AuditPolicy"
+    },
+    "HeartbeatFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow heartbeat",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "Logs"
+        },
+        "FilterPattern": "{ $.event = \"shadow_maintenance\" && $.heartbeat_healthy = * }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "Susqali/Shadow",
+            "MetricName": "Heartbeat",
+            "MetricValue": "$.heartbeat_healthy",
+            "Unit": "Count"
+          }
+        ]
+      }
+    },
+    "HeartbeatAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow heartbeat",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "DependsOn": [
+        "AlertTopicPolicy",
+        "AlertInboxSubscription",
+        "HeartbeatFilter"
+      ],
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-heartbeat"
+        },
+        "AlarmDescription": "Unhealthy or missing shadow heartbeat observations; execution remains blocked",
+        "Namespace": "Susqali/Shadow",
+        "MetricName": "Heartbeat",
+        "Statistic": "Minimum",
+        "Period": 60,
+        "EvaluationPeriods": 3,
+        "DatapointsToAlarm": 2,
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "ArchiveFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow archive",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "Logs"
+        },
+        "FilterPattern": "{ $.event = \"shadow_maintenance\" && $.archive_verified = * }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "Susqali/Shadow",
+            "MetricName": "Archive",
+            "MetricValue": "$.archive_verified",
+            "Unit": "Count"
+          }
+        ]
+      }
+    },
+    "ArchiveAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow archive",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "DependsOn": [
+        "AlertTopicPolicy",
+        "AlertInboxSubscription",
+        "ArchiveFilter"
+      ],
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-archive"
+        },
+        "AlarmDescription": "Unhealthy or missing shadow archive observations; execution remains blocked",
+        "Namespace": "Susqali/Shadow",
+        "MetricName": "Archive",
+        "Statistic": "Minimum",
+        "Period": 60,
+        "EvaluationPeriods": 3,
+        "DatapointsToAlarm": 2,
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "FeedsFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow feeds",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "Logs"
+        },
+        "FilterPattern": "{ $.event = \"shadow_maintenance\" && $.feeds_healthy = * }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "Susqali/Shadow",
+            "MetricName": "Feeds",
+            "MetricValue": "$.feeds_healthy",
+            "Unit": "Count"
+          }
+        ]
+      }
+    },
+    "FeedsAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow feeds",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "DependsOn": [
+        "AlertTopicPolicy",
+        "AlertInboxSubscription",
+        "FeedsFilter"
+      ],
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-feeds"
+        },
+        "AlarmDescription": "Unhealthy or missing shadow feeds observations; execution remains blocked",
+        "Namespace": "Susqali/Shadow",
+        "MetricName": "Feeds",
+        "Statistic": "Minimum",
+        "Period": 60,
+        "EvaluationPeriods": 3,
+        "DatapointsToAlarm": 2,
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "DiskFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow disk",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "Logs"
+        },
+        "FilterPattern": "{ $.event = \"shadow_maintenance\" && $.disk_free_bytes = * }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "Susqali/Shadow",
+            "MetricName": "Disk",
+            "MetricValue": "$.disk_free_bytes",
+            "Unit": "Bytes"
+          }
+        ]
+      }
+    },
+    "DiskAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Detect missing or unhealthy shadow disk",
+          "must": [
+            "Redacted numeric signals only; missing data fails closed; no execution permission"
+          ]
+        }
+      },
+      "DependsOn": [
+        "AlertTopicPolicy",
+        "AlertInboxSubscription",
+        "DiskFilter"
+      ],
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-disk"
+        },
+        "AlarmDescription": "Unhealthy or missing shadow disk observations; execution remains blocked",
+        "Namespace": "Susqali/Shadow",
+        "MetricName": "Disk",
+        "Statistic": "Minimum",
+        "Period": 60,
+        "EvaluationPeriods": 3,
+        "DatapointsToAlarm": 2,
+        "Threshold": 1000000000,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
     }
   },
   "Outputs": {

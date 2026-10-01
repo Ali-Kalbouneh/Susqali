@@ -1,0 +1,37 @@
+[Unit]
+Description=Susqali verified remote archive and redacted health reporting
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/var/lib/susqali
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+User=susqali
+Group=susqali
+WorkingDirectory=/opt/susqali/current
+Environment=BOT_MODE=shadow
+Environment=AWS_REGION=us-east-2
+Environment=AWS_CONFIG_FILE=/dev/null
+Environment=AWS_SHARED_CREDENTIALS_FILE=/dev/null
+UnsetEnvironment=AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+EnvironmentFile=/etc/susqali-maintenance.env
+ExecStartPre=/usr/bin/mountpoint -q /var/lib/susqali
+ExecStart=/opt/susqali/current/.venv/bin/python /opt/susqali/ops/current/maintain_shadow.py --directory /var/lib/susqali/capture --bucket ${ARCHIVE_BUCKET} --log-group ${LOG_GROUP}
+TimeoutStartSec=240
+TimeoutStopSec=30
+KillSignal=SIGINT
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/susqali
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardOutput=journal
+StandardError=journal
+

@@ -61,3 +61,20 @@ def test_supervisor_is_unprivileged_shadow_without_human_credentials(repo_root: 
     ):
         assert directive in unit
     assert "--region us-east-2" in unit and "ReadWritePaths=/var/lib/susqali" in unit
+
+
+def test_shadow_health_alerts_fail_closed_and_publishing_is_scoped(repo_root: Path) -> None:
+    resources = json.loads((repo_root / "infra/shadow.json").read_bytes())["Resources"]
+    alarm_names = []
+    for name in ("Instance", "Heartbeat", "Archive", "Feeds", "Disk"):
+        alarm = resources[name + "Alarm"]["Properties"]
+        assert alarm["TreatMissingData"] == "breaching"
+        assert alarm["AlarmActions"] == [{"Ref": "Alerts"}]
+        alarm_names.append(alarm["AlarmName"]["Fn::Sub"])
+    topic = resources["AlertTopicPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
+    allowed = topic["Condition"]["ArnEquals"]["aws:SourceArn"]
+    assert len(allowed) == len(alarm_names)
+    assert all(any(a["Fn::Sub"].endswith(name) for a in allowed) for name in alarm_names)
+    assert resources["DiskAlarm"]["Properties"]["Threshold"] == 1_000_000_000
+    for name in ("Heartbeat", "Archive", "Feeds"):
+        assert resources[name + "Alarm"]["Properties"]["Threshold"] == 1
