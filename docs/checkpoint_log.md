@@ -618,3 +618,85 @@ Account/mapping/scenario assertions need authoritative integration; simulation
 is a one-event purchase-cost model, without durable idempotent accounting or
 fee posting. Next: independent state-machine/fill-accounting tests behind the
 existing live gates, while the user reviews finance assumptions.
+
+## 2026-10-01 — MICRO-EXEC-01: order state machine
+
+Status: PASS LOCALLY. Added the pure reducer in `src/susqali/execution/orders.py`
+for risk approval, submission, acknowledgement, partial/full fills, cancel
+request/race, rejection, expiry, submission/cancel timeout, and reconciliation.
+Timeouts enter `UNKNOWN`; neither retry nor an absent lookup result creates a
+replacement order. Conflicting state enters `RECONCILIATION_REQUIRED`, and only
+a matching venue snapshot can resolve it. Quantity/status/venue-ID invariants
+are checked at construction and transition boundaries. A parameterized test
+matrix exercises every status/event pair; constructor, fill-overrun, timeout,
+and reconciliation failure paths are covered. The order module has 100%
+measured statement and branch coverage.
+
+Verification: `.venv/bin/python scripts/check.py` PASS; 766 tests, 97.62%
+branch-aware aggregate coverage (95% floor), strict mypy on 70 source files,
+Ruff format/lint, secret scan, configuration/mapping diagnostics, and saved
+foundation replay pass. No order transport, persistence, credentials, or venue
+calls were added. No remote CI ran. Next: MICRO-EXEC-02 fake-server request
+generation, after verifying current official API documentation; live order
+submission remains gated.
+
+## 2026-10-01 — MICRO-EXEC-02: Susquehanna request preparation
+
+Status: PASS WITH LIMITATIONS LOCALLY. Verified the current official API
+Reference and guide, then added pure wire-ready builders in
+`src/susqali/execution/susq_orders.py` for `POST /orders` and
+`DELETE /orders/{id}`. They enforce participant order quantity limits, exact
+0.005 limit ticks, UTC expiry, the documented body names, and numeric JSON
+prices without binary floating point. Requests contain no authentication data
+and are never sent by production code.
+
+The test-only fake models identical idempotency-key/payload replay, changed
+payload conflicts, a 502 `ORDER_STATUS_UNKNOWN` after simulated acceptance,
+and the fill-vs-cancel race. Tests verify that an identical retry returns the
+original order and never creates a second one, while cancellation conflict
+requires order/fill reconciliation. This is a local fake contract test, not a
+real API call or live/sandbox validation.
+
+Verification: `.venv/bin/python scripts/check.py` PASS; 788 tests, 97.70%
+branch-aware aggregate coverage, strict mypy on 73 source files, Ruff, secret
+scan, config/mapping diagnostics, and foundation replay pass. The state reducer
+and request builder each have 100% measured statement/branch coverage. No
+remote CI ran. Next: MICRO-EXEC-03 account reconciliation across restart; all
+credential and live-trading gates remain closed.
+
+## 2026-10-01 — MICRO-REVIEW-03: staged execution behavior review
+
+Status: PASS WITH LIMITATIONS LOCALLY. Reviewed all staged execution code,
+tests, and records against PROJECT_SPEC sections 12.8, 12.9, and the execution
+checkpoints. Fixed loss of pending cancellation on partial fills, duplicate
+fill counting, and reconciliation that could erase previously observed fills.
+Fill events now require stable identities; immutable complete fill ledgers
+reconcile cumulative quantities and survive duplicate delivery after closure
+or reconciliation. Terminal discrepancies can enter reconciliation but cannot
+silently reopen a confirmed terminal order. Invalid snapshot enum strings and
+fully filled cancelled/expired states fail closed.
+
+The transition matrix now defines expectations independently of the production
+table. Added behavioral regressions for cancellation races, duplicate and
+conflicting fills, monotonic reconciliation, immutable evidence, and terminal
+uncertainty. Fake-server scenarios now query authoritative state before an
+uncertain retry, as required by section 12.8. Its responses are explicitly a
+behavior model, not a full response-schema fixture.
+
+Rechecked public https://sig.thesuper.market/api/v1/docs (embedded OpenAPI)
+and https://sig.thesuper.market/docs/markets-and-trading for order quantity,
+ticks, expiry, idempotency, and cancellation semantics. No order endpoint was
+called. No request-builder contract discrepancy was found.
+
+Verification: `.venv/bin/python scripts/check.py` PASS: 799 tests, 97.53%
+branch-aware coverage, Ruff format/lint, strict mypy on 73 files, secret scan,
+configuration/mapping diagnostics, and saved replay. Offline source/wheel build
+and `scripts/wheel_smoke.py` PASS, including fresh-install deterministic replay
+and rejection of live mode. Strict hash-verified `pip-audit` PASS with no known
+vulnerabilities. Remote CI has not run for this commit.
+
+Limitations: this remains pure offline lifecycle/request preparation. Snapshot
+authority, freshness, stable venue fill IDs, and complete fill history are caller
+obligations. Persistent deduplication, response parsing, account recovery,
+network transport, and execution authorization remain future work; this does
+not complete MICRO-EXEC-03 or authorize live trading.
