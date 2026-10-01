@@ -39,7 +39,8 @@
     "MICRO-DATA-08",
     "MICRO-SHADOW-02",
     "MICRO-EXEC-04",
-    "MICRO-AWS-01"
+    "MICRO-AWS-01",
+    "MICRO-AWS-02"
   ],
   "completed_macro_checkpoints": [
     {
@@ -124,7 +125,6 @@
     "Hypothesis miner covers reference-value execution review, not every strategy family; observed capacity is per dataset and confidence is heuristic",
     "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service",
     "Research cash/cost/measurement TOML is integrated; general frozen-model CLI loader and production valuation/risk parameter configuration remain unfinished",
-    "AWS bootstrap verified: CLI 2.37.7, profile Susqali, selected Region us-east-2; 24 installed AWS skills, 114 catalog skills and profile-bound MCP configuration; new Codex session required for runtime connection verification; no infrastructure deployed",
     "New AWS experience restricts Regional resources to the assigned project Region; confirm us-east-2 in AWS Settings before deployment; user selected HIGH AWS guidance",
     "User-authorized Secrets Manager retrieval and scoped Susquehanna book/positions reads succeeded; engine-versioned books normalize fresh, legacy/database books remain degraded",
     "Three actual Susquehanna samples passed blocked shadow/replay smoke under a synthetic policy with mapping disabled; not sustained three-venue readiness or real account reconciliation",
@@ -139,8 +139,8 @@
     "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
     "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; atomic cash/position checkpoint and economic ledger/lifecycle proof are still absent",
-    "CloudFormation and systemd artifacts passed local checks only; no resources deployed, no Linux unattended restart, remote archive restore, clock or alert delivery acceptance",
-    "Local completed-segment heartbeat is not a per-feed health or readiness signal; original raw recordings and application CloudWatch alarms remain unfinished"
+    "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
+    "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
     "Record sanitized original venue source events and replay adapter parsing from captured inputs",
@@ -148,9 +148,9 @@
     "Refresh scoped settlement rules and validate mapping equivalence before approval",
     "Obtain atomic account/economic-ledger proof and integrate exact real-account reconciliation",
     "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
-    "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
+    "Retain and restore sanitized original source evidence; finish AWS operating acceptance and personal infrastructure review; live orders and external execution remain blocked"
   ],
-  "updated_at": "2026-10-01T16:43:15.510830+00:00",
+  "updated_at": "2026-10-01T17:12:28.512544+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -388,5 +388,34 @@
     "history_complete": true,
     "stable_bracketed_reads": false,
     "reason": "atomic_account_checkpoint_and_economic_ledger_proof_required"
+  },
+  "aws_shadow_evidence": {
+    "date": "2026-10-01",
+    "region": "us-east-2",
+    "stack": "susqali-shadow",
+    "stack_status": "UPDATE_COMPLETE",
+    "application_revision": "799cc2ef21427d29e130ad8c57464f4d3aad62c2",
+    "operations_revision": "c98dbd6",
+    "instance": "i-01a732b665c6c4eec",
+    "unprivileged_user": "susqali",
+    "inbound_ports": [],
+    "process_restart_verified": true,
+    "precrash_committed_prefix_preserved": true,
+    "instance_reboot_verified": true,
+    "retained_volume_uuid": "c870e928-03f8-4cdf-88b2-4a146023bec0",
+    "reboot_committed_prefix_preserved": true,
+    "remote_canonical_archive_restore_verified": true,
+    "remote_replay_export_identical": true,
+    "health_log_shipping_verified": true,
+    "cloudtrail_delivery_verified": true,
+    "internal_alert_delivery_verified": true,
+    "clock_skew_observed_microseconds": 55,
+    "heartbeat_healthy": true,
+    "archive_verified": true,
+    "feeds_healthy": false,
+    "shadow_ready": false,
+    "order_submission_available": false,
+    "tests": 1209,
+    "source_wire_retention_verified": false
   }
 }
