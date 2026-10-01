@@ -200,3 +200,74 @@ parameter or evidence of profit. Multi-leg detectors include unmatched-leg loss
 scenarios unless atomic execution or an explicit bounded-legging assumption is
 declared. Those relationship/legging booleans are caller assertions that still
 require future validation against current rules and executable venue behavior.
+
+## 2026-09-30 — D020: initial risk gate rejects instead of silently resizing
+
+For MICRO-RISK-01, measure a binary buy's worst-case loss as its exact price ×
+whole-share quantity. Evaluate the order cap, cumulative exposure for its
+canonical contract, and post-reservation free-balance floor independently; report
+all violated controls and reject without mutating the input snapshot. This gate
+does not size/resize, reserve persistently, combine correlated contracts, or
+authorize submission. Portfolio scenario and kill-switch behavior remain later
+work.
+
+## 2026-09-30 — D021: immutable risk inputs and closed numeric result bounds
+
+Require actual tuples at risk collection boundaries rather than accepting arbitrary
+iterables: validation must neither consume exposure records nor retain mutable
+caller-owned containers. The supported amount range needs 37 coefficient digits
+(19 integer and 18 fractional places); share this bound across inputs and decisions.
+Compute sums and differences with an explicit 50-digit Decimal context, independent
+of caller settings. A sum beyond the maximum permitted contract exposure rejects
+the request and returns unchanged state rather than constructing an oversized result.
+
+## 2026-09-30 — D022: portfolio hard loss uses explicit joint outcomes
+
+Assess gross binary-position cost conservatively by default, but calculate hard
+portfolio downside from caller-supplied joint YES/NO outcome scenarios so valid
+hedges are not double-counted. Scenario-space completeness and group assignments
+are explicit caller declarations and absence of verified scenarios fails closed.
+Group membership is never inferred from ticker text or market identity. The pure
+assessor can include one proposed position without mutating the current snapshot;
+it cannot reserve capital, operate a kill switch, or submit an order.
+
+## 2026-09-30 — D023: decision evidence must persist before research intent
+
+Decision timing requires every prerequisite as explicit evidence, a strategy
+edge floor, distinct qualifying snapshots and a configured persistence duration;
+it also debounces subsequent intent records. Missing prerequisites reset the
+streak. Maker/taker selection compares post-depth executable edge and displayed
+capacity, otherwise preferring a resting maker only with stable fair value and
+sufficient modeled edge. Resting-order logic returns cancellation reasons only.
+These inputs and recommendations are caller-supplied diagnostics; the generated
+intent is explicitly non-submitting and carries no execution authority.
+
+## 2026-09-30 — D024: decision policy emits research proposals only
+
+Represent temporal decision gates and maker/taker preference as pure typed
+functions over immutable evidence. Require healthy inputs, mapping/payoff
+verification, stable valuation, portfolio and depth acceptance, no conflicting
+order, and a complete execution plan before a non-submitting proposal can emerge.
+Persistence counts distinct observations; a missing prerequisite or weak edge
+breaks the streak, and a successful proposal starts the configured debounce.
+Cancellation checks return reasons for an external controller to interpret;
+there is no venue command or order lifecycle here.
+
+## 2026-09-30 — D025: review fixes preserve immutable and deterministic state
+
+Reject mutable or consumable collections at research/risk boundaries. Registry
+registration validates the new research entry while preserving existing validated
+transitions. Fixed Decimal contexts prevent caller precision or trap settings
+from changing financial results; ranking uses exact sign copying. Candidate
+identity version 2 hashes all material output fields and input evidence, permitting
+full-length source identifiers and distinguishing updated reference observations.
+For multi-leg complete sets, all-losing-legs-filled scenarios bound unmatched
+loss without exponential enumeration.
+
+Configured concentration kinds require coverage for every portfolio market;
+assigned groups without caps fail closed. Unconfigured kinds are not implicitly
+claimed as controlled. Timing stores the beginning of a qualifying streak and
+latest observation separately from the bounded count window, preserving continuity
+and ordering through resets. The edge floor is strict as specified in section
+10.5. Negative edges are valid evidence that rejects, not malformed input. Timing
+history remains per stream, with immutable startup policy and no durable state.

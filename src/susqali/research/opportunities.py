@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from hashlib import sha256
 
+from susqali.domain.arithmetic import decimal_calculation
 from susqali.domain.events import MarketDataQuote, SourceStatus
 from susqali.domain.values import DomainError, Identifier, MarketKey, Venue, utc
 
@@ -80,6 +83,18 @@ class OpportunityCandidate:
             raise OpportunityError("Detector name and version are required")
         if not isinstance(self.opportunity_type, OpportunityType):
             raise OpportunityError("Candidate type must be explicit")
+        if any(
+            type(items) is not tuple
+            for items in (
+                self.required_legs,
+                self.payoff_by_scenario,
+                self.execution_assumptions,
+                self.evidence_snapshot_ids,
+            )
+        ):
+            raise OpportunityError("Candidate collections must be immutable tuples")
+        if any(type(item) is not tuple or len(item) != 2 for item in self.payoff_by_scenario):
+            raise OpportunityError("Payoff scenarios must be immutable pairs")
         if not self.required_legs or any(
             not isinstance(leg, OpportunityLeg) for leg in self.required_legs
         ):
@@ -127,6 +142,10 @@ def _bounded(value: Decimal, lower: Decimal | None, upper: Decimal | None) -> bo
     return (
         isinstance(value, Decimal)
         and value.is_finite()
+        and len(value.as_tuple().digits) <= 36
+        and isinstance(exponent := value.as_tuple().exponent, int)
+        and -18 <= exponent <= 18
+        and value.adjusted() <= 18
         and (lower is None or value >= lower)
         and (upper is None or value <= upper)
     )
@@ -160,10 +179,38 @@ def _candidate(
     guaranteed: bool = False,
     fill_probability: Decimal = Decimal("0.5"),
 ) -> OpportunityCandidate:
+    identity = {
+        "name": name,
+        "version": "2",
+        "kind": kind.value,
+        "legs": [
+            (
+                leg.market.stable_key(),
+                leg.venue.value,
+                leg.venue_market_id.value,
+                leg.side.value,
+                str(leg.price),
+                str(leg.capacity),
+            )
+            for leg in legs
+        ],
+        "edge": str(edge),
+        "scenarios": [(key, str(value)) for key, value in scenarios],
+        "capacity": str(capacity),
+        "now": utc(now).isoformat(),
+        "evidence": [item.value for item in evidence],
+        "assumptions": assumptions,
+        "invalidation": invalidation,
+        "guaranteed": guaranteed,
+        "fill_probability": str(fill_probability),
+    }
+    digest = sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     return OpportunityCandidate(
-        opportunity_id=Identifier(f"research:{name}:{evidence[0].value}"),
+        opportunity_id=Identifier(f"research:{digest}"),
         detector_name=name,
-        detector_version="1",
+        detector_version="2",
         opportunity_type=kind,
         required_legs=legs,
         expected_edge=edge,
@@ -181,6 +228,7 @@ def _candidate(
     )
 
 
+@decimal_calculation
 def detect_internal_complement(
     yes_quote: MarketDataQuote,
     no_quote: MarketDataQuote,
@@ -255,6 +303,7 @@ def detect_internal_complement(
     )
 
 
+@decimal_calculation
 def detect_complete_set(
     quotes: tuple[MarketDataQuote, ...],
     *,
@@ -304,6 +353,13 @@ def detect_complete_set(
             (f"only_leg_{index}_fills_then_other_wins", -price - per_share_cost)
             for index, price in enumerate(prices)
         )
+        if len(prices) > 2:
+            # For each winner the worst partial fill buys every losing leg and
+            # misses the winner. This bounds all subsets without 2**N scenarios.
+            scenarios += tuple(
+                (f"all_losing_legs_fill_outcome_{index}_wins", -(cost - price - per_share_cost))
+                for index, price in enumerate(prices)
+            )
     return _candidate(
         name="verified-complete-set",
         kind=OpportunityType.COMPLETE_SET,
@@ -320,6 +376,7 @@ def detect_complete_set(
     )
 
 
+@decimal_calculation
 def detect_logical_bound(
     subset: MarketDataQuote,
     superset: MarketDataQuote,
@@ -409,6 +466,7 @@ def detect_logical_bound(
     )
 
 
+@decimal_calculation
 def detect_stale_quote(
     target: MarketDataQuote,
     *,
@@ -482,6 +540,7 @@ def detect_stale_quote(
     )
 
 
+@decimal_calculation
 def detect_market_making(
     target: MarketDataQuote,
     *,
@@ -559,6 +618,7 @@ def detect_market_making(
     )
 
 
+@decimal_calculation
 def detect_relative_value(
     target: MarketDataQuote,
     reference: MarketDataQuote,

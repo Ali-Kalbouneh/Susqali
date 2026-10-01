@@ -34,9 +34,9 @@ gate. This is not evidence of profitability or readiness to promote any detector
 
 ## Automated tests run
 
-`.venv/bin/python scripts/check.py`: PASS; 469 tests, 97.14% branch-aware
+`.venv/bin/python scripts/check.py`: PASS; 541 tests, 97.80% branch-aware
 aggregate coverage (95% required), opportunity and hypothesis modules each at
-100% measured statement/branch coverage, Ruff and strict mypy on 51 files pass,
+100% measured statement/branch coverage, Ruff and strict mypy on 60 files pass,
 secret scan and config/mapping diagnostics pass.
 
 The existing `foundation-v1` replay baseline is unchanged and reproduced with
@@ -53,8 +53,9 @@ not implemented.
   unmet; every hypothesis and detector stays research-only.
 - Mapping and logical-payoff booleans are caller declarations, not proofs. Fresh
    contract rules are not currently fetched or checksum-validated.
-- Risk sizing, portfolio limits, order intents, execution, persistence, and
-  account reconciliation are absent. No order can be submitted by this code.
+- Pure order/portfolio checks and non-submitting timing proposals now exist, but
+  are not integrated with the detectors. Sizing, execution, durable reservations,
+  persistence, and account reconciliation remain absent. No order can be submitted.
 - Local latency/resource/soak tests and GitHub CI have not run; no venue contract
   changes were made in this checkpoint.
 
@@ -69,7 +70,16 @@ not implemented.
 
 ## Work that continues / remains blocked
 
-While review is pending, continue with the independent half-complete pure risk
-engine checkpoint (`MICRO-RISK-01`). Canary/live status changes, live orders,
+While review is pending, continue with the independent portfolio-risk checkpoint
+(`MICRO-RISK-02`); the per-order/per-contract/balance foundation (`MICRO-RISK-01`)
+is complete. Canary/live status changes, live orders,
 venue credential use, mapping approval, and any claim of profitable behavior
 remain blocked.
+
+## Review corrections
+
+See MICRO-REVIEW-01 in the checkpoint log. Regression coverage now includes
+registry updates after transitions, immutable collections, Decimal-context
+isolation, version-2 candidate identity, and multi-leg partial-fill downside.
+The installed artifact matches the foundation replay baseline and rejects live
+mode; strict dependency auditing reports no known vulnerabilities.

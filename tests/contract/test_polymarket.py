@@ -59,11 +59,11 @@ def test_market_detail_malformed_or_duplicate_tokens_fail_closed(raw: bytes) -> 
         b"not-json",
         b"[]",
         b"{}",
-        b'{"id":"bad id","conditionId":"c","clobTokenIds":"["y","n"]"}',
-        b'{"id":"m","conditionId":"c","clobTokenIds":"["y","y"]"}',
-        b'{"id":"m","conditionId":"c","clobTokenIds":"["y"]"}',
+        b'{"id":"bad id","conditionId":"c","clobTokenIds":"[\\"y\\",\\"n\\"]"}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"[\\"y\\",\\"y\\"]"}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"[\\"y\\"]"}',
         b'{"id":"m","conditionId":"c","clobTokenIds":null}',
-        b'{"id":"m","conditionId":"c","clobTokenIds":"["y","n"]","slug":7}',
+        b'{"id":"m","conditionId":"c","clobTokenIds":"[\\"y\\",\\"n\\"]","slug":7}',
     ],
 )
 def test_discovery_rejects_invalid_shapes_ids_pairs_and_optional_text(raw: bytes) -> None:

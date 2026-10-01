@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ from susqali.domain.events import MarketDataQuote, SourceStatus
 from susqali.domain.values import Identifier, MarketKey, Office, Party, Price, Venue
 from susqali.research.opportunities import (
     ContractSide,
+    OpportunityCandidate,
     OpportunityError,
     OpportunityLeg,
     OpportunityType,
@@ -797,3 +799,128 @@ def test_detector_configuration_rejections_and_remaining_fail_closed_branches() 
         )
         is None
     )
+
+
+def test_candidate_identity_includes_all_evidence_and_handles_long_source_ids() -> None:
+    target = quote(Venue.SUSQ, event="x" * 128)
+    reference = quote(Venue.KALSHI, bid="0.50", ask="0.60", event="reference:first")
+    kwargs: dict[str, Any] = dict(
+        now=NOW, maximum_age_ms=5000, per_share_cost=Decimal(0), payoff_equivalence_verified=True
+    )
+    first = detect_relative_value(target, reference, **kwargs)
+    repeat = detect_relative_value(target, reference, **kwargs)
+    updated = detect_relative_value(
+        target, replace(reference, event_id=Identifier("reference:second")), **kwargs
+    )
+    assert first is not None and updated is not None
+    assert first == repeat
+    assert len(first.opportunity_id.value) <= 128
+    assert first.opportunity_id != updated.opportunity_id
+    changed_cost = detect_relative_value(
+        target, reference, **dict(kwargs, per_share_cost=Decimal("0.01"))
+    )
+    assert changed_cost is not None and changed_cost.opportunity_id != first.opportunity_id
+
+
+def test_all_detectors_ignore_ambient_decimal_context() -> None:
+    from decimal import Inexact, localcontext
+
+    target = quote(Venue.SUSQ)
+    reference = quote(Venue.KALSHI, bid="0.50", ask="0.60")
+    common: dict[str, Any] = dict(now=NOW, maximum_age_ms=5000, per_share_cost=Decimal("0.001"))
+    calls: tuple[Callable[[], OpportunityCandidate | None], ...] = (
+        lambda: detect_relative_value(
+            target, reference, payoff_equivalence_verified=True, **common
+        ),
+        lambda: detect_internal_complement(
+            target,
+            quote(Venue.SUSQ, market_ref=":no"),
+            complement_verified=True,
+            atomic_or_bounded_legging=False,
+            **common,
+        ),
+        lambda: detect_complete_set(
+            (target, quote(Venue.SUSQ, OTHER)),
+            outcomes_verified=True,
+            atomic_or_bounded_legging=False,
+            **common,
+        ),
+        lambda: detect_logical_bound(
+            quote(Venue.SUSQ, bid="0.8", ask="0.9"),
+            quote(Venue.SUSQ, OTHER),
+            subset_relation_verified=True,
+            legging_bounded=False,
+            **common,
+        ),
+        lambda: detect_market_making(
+            target,
+            fair_probability=Decimal("0.5"),
+            proposed_bid=Decimal("0.3"),
+            proposed_ask=Decimal("0.6"),
+            proposed_capacity=Decimal(1),
+            adverse_selection_allowance=Decimal("0.01"),
+            inventory_penalty=Decimal("0.01"),
+            **common,
+        ),
+        lambda: detect_stale_quote(
+            quote(Venue.SUSQ, age_ms=2000),
+            reference_probability=Decimal("0.55"),
+            now=NOW,
+            stale_after_ms=1000,
+            maximum_reference_age_ms=5000,
+            reference_age_ms=0,
+            reference_snapshot_id=Identifier("ref:1"),
+            per_share_cost=Decimal("0.001"),
+            relationship_verified=True,
+        ),
+    )
+    expected = tuple(call() for call in calls)
+    assert all(item is not None for item in expected)
+    with localcontext() as context:
+        context.prec = 1
+        context.Emax = 1
+        context.Emin = -1
+        context.traps[Inexact] = True
+        assert tuple(call() for call in calls) == expected
+
+
+def test_candidate_collections_cannot_be_mutated_after_validation() -> None:
+    candidate = detect_relative_value(
+        quote(Venue.SUSQ),
+        quote(Venue.KALSHI, bid="0.5", ask="0.6"),
+        now=NOW,
+        maximum_age_ms=5000,
+        per_share_cost=Decimal(0),
+        payoff_equivalence_verified=True,
+    )
+    assert candidate is not None
+    with pytest.raises(OpportunityError, match="immutable tuples"):
+        replace(candidate, required_legs=cast(Any, list(candidate.required_legs)))
+    with pytest.raises(OpportunityError, match="immutable pairs"):
+        replace(candidate, payoff_by_scenario=cast(Any, (["win", Decimal(1)],)))
+
+
+@pytest.mark.parametrize("count", [3, 4, 5])
+def test_complete_set_bounds_every_partial_fill_subset(count: int) -> None:
+    from itertools import product
+
+    quotes = tuple(
+        quote(Venue.SUSQ, replace(MARKET, district=f"{i:02d}"), bid="0.01", ask="0.10")
+        for i in range(count)
+    )
+    candidate = detect_complete_set(
+        quotes,
+        now=NOW,
+        maximum_age_ms=5000,
+        per_share_cost=Decimal("0.01"),
+        outcomes_verified=True,
+        atomic_or_bounded_legging=False,
+    )
+    assert candidate is not None
+    worst = min(payoff for _, payoff in candidate.payoff_by_scenario)
+    all_payoffs = [
+        Decimal(fills[winner]) - Decimal("0.11") * sum(fills)
+        for winner in range(count)
+        for fills in product((0, 1), repeat=count)
+    ]
+    assert worst == min(all_payoffs)

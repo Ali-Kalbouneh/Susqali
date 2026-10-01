@@ -350,3 +350,46 @@ def test_promotion_evidence_types_and_counts_are_validated() -> None:
 def test_hypothesis_contract_rejects_malformed_fields(changes: dict[str, object]) -> None:
     with pytest.raises((HypothesisError, ValueError)):
         replace(hypothesis(), **cast(Any, changes))
+
+
+@pytest.mark.parametrize(
+    "target", [HypothesisStatus.REJECTED, HypothesisStatus.RETIRED, HypothesisStatus.SHADOW]
+)
+def test_register_after_transition_preserves_existing_status(target: HypothesisStatus) -> None:
+    first = hypothesis()
+    registry = HypothesisRegistry((first,)).transition(
+        first.hypothesis_id,
+        first.version,
+        target,
+        reason="No edge" if target is not HypothesisStatus.SHADOW else None,
+        evidence=PromotionEvidence(
+            out_of_sample_complete=True, leakage_reviewed=True, sample_count=50
+        ),
+    )
+    updated = registry.register(hypothesis("new"))
+    assert updated.entries[0] == registry.entries[0]
+    assert updated.entries[1].status is HypothesisStatus.RESEARCH
+    assert len(registry.entries) == 1
+
+
+@pytest.mark.parametrize("container", [list, iter])
+def test_registry_rejects_mutable_and_single_use_containers(container: Any) -> None:
+    with pytest.raises(HypothesisError, match="immutable tuple"):
+        HypothesisRegistry(container((hypothesis(),)))
+
+
+def test_research_score_and_ranking_ignore_ambient_decimal_context() -> None:
+    from decimal import Inexact, localcontext
+
+    first = hypothesis("a")
+    better = replace(first, hypothesis_id=Identifier("z"), expected_edge_per_unit=Decimal("0.101"))
+    registry = HypothesisRegistry((first, better))
+    expected = registry.ranked_research()
+    score = better.research_score
+    with localcontext() as context:
+        context.prec = 1
+        context.Emax = 1
+        context.Emin = -1
+        context.traps[Inexact] = True
+        assert better.research_score == score
+        assert registry.ranked_research() == expected

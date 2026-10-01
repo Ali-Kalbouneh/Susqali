@@ -38,6 +38,107 @@ Blocked: any strategy promotion, canary/live, credential use, mapping approval,
 or order submission. The checkpoint changes are committed locally; no remote
 push or GitHub CI run has occurred.
 
+## 2026-09-30 — MICRO-REVIEW-01: Alpha, risk, and timing review corrections
+
+Status: PASS LOCALLY; personal Alpha macro review remains pending. Reviewed the
+staged risk/portfolio/timing modules and committed Alpha implementation. Fixed:
+
+- immutable collection boundaries for hypothesis registries, candidates, and
+  portfolio inputs; new hypotheses can be registered after prior transitions;
+- explicit Decimal contexts for detectors, research ranking, and portfolio math;
+- version-2 candidate IDs hash all material candidate fields and evidence instead
+  of concatenating the first source ID; intent IDs include strategy and market;
+- complete-set scenarios now bound partial fills of multiple losing legs;
+- missing group assignments or caps reject portfolio assessment;
+- timing keeps a persistence anchor and last-observation watermark independently
+  of its bounded snapshot window; failed prerequisites reset only the streak;
+- timing and maker/taker gates require edge strictly above the floor, accept
+  negative edge as a valid rejection input, and reject zero proposed quantity;
+- corrected malformed JSON in discovery tests so semantic checks are exercised.
+
+Changed files: `src/susqali/domain/arithmetic.py`, research hypotheses/opportunities,
+risk engine/portfolio, strategy timing, corresponding unit/property tests,
+Polymarket discovery contract tests, and project review/status records.
+Verification: `.venv/bin/python scripts/check.py` PASS: 541 tests, 97.80% aggregate
+coverage, strict mypy on 60 files, formatting/lint, secret scan, configuration and
+mapping diagnostics. Research/risk/timing modules have 100% measured statement
+and branch coverage. Saved foundation-v1 replay is unchanged; new regressions
+cover hostile Decimal contexts, immutable inputs, transitioned registry updates,
+identity collisions, timing reset/persistence, and exhaustive partial-fill subsets
+for 3–5-leg examples.
+
+`.bootstrap-venv/bin/uv build --offline --no-build-isolation --cache-dir .uv-cache`
+and `.venv/bin/python scripts/wheel_smoke.py --uv .bootstrap-venv/bin/uv` PASS:
+installed-wheel replay matches the saved baseline and live mode is rejected.
+Strict hash-verified pip-audit: no known vulnerabilities. Remote CI will be
+reported on the pull request; local evidence is not a remote CI claim.
+
+Limits: these are research-only pure modules, not an integrated trading pipeline.
+Each configured group kind requires an explicit assignment for every held or
+proposed market, and every assigned group requires a cap. Empty memberships and
+caps mean no concentration axes are configured; semantic completeness and joint
+outcome verification still require an external validated source. Timing callers
+must retain separate history per market/strategy and use immutable startup policy.
+No durable reservation, account reconciliation, venue operation, or live authority
+is introduced. Next: reviewed financial-pipeline integration behind existing gates.
+
+## 2026-09-30 — MICRO-RISK-01: order, contract, and balance limits
+
+Status: PASS. Added pure exact-Decimal checks for binary-buy worst-case loss,
+maximum order notional, cumulative per-contract exposure, and minimum remaining
+free balance. A rejected request reports every binding limit and leaves the
+snapshot unchanged; boundary tests cover exact-limit approval and one-unit
+overages. These checks only assess a proposed request—they do not resize it,
+persist reservations, approve a strategy, or submit an order.
+
+Changed: `src/susqali/risk/engine.py`, `src/susqali/risk/__init__.py`,
+`tests/unit/test_risk.py`, and implementation/decision records. Verification:
+`.venv/bin/python scripts/check.py` PASS; 494 tests, 97.27% aggregate coverage;
+the risk module has 100% measured statement/branch coverage; Ruff and strict
+mypy on 54 files pass, as do the secret scan, configuration/mapping diagnostics,
+and saved deterministic foundation replay. This checkpoint is uncommitted; no
+remote CI has run. Next: MICRO-RISK-02 portfolio scenarios and clustered exposure.
+
+## 2026-09-30 — MICRO-RISK-02: portfolio concentrations and scenario loss
+
+Status: PASS LOCALLY (research-only assessment). Added immutable position,
+cluster-membership, joint-outcome, portfolio-limit, and decision records in
+`src/susqali/risk/portfolio.py`. The pure assessor can stress the current book
+or a proposed position against explicit joint YES/NO scenarios; it nets actual
+scenario payoffs rather than summing standalone maximum losses. Gross exposure
+and configured group caps are conservative sums by caller-supplied race, state,
+chamber, office, party, factor, candidate, event, or construction group. It also
+checks equity drawdown, session loss, and an active kill switch, and rejects if
+scenario coverage is absent or not declared verified.
+
+Verification: `.venv/bin/python scripts/check.py` PASS; 507 tests, 97.45%
+branch-aware aggregate coverage (95% floor), Ruff format/lint, strict mypy on 56
+source files, secret scan, configuration/mapping diagnostics, and deterministic
+foundation replay. The portfolio module has 100% measured statement/branch
+coverage. No remote CI was run. Scenario completeness and group assignments are caller
+assertions; this is not connected to current market metadata, account state,
+strategy, or execution. Durable reservations, open-order/depth/slippage/API/
+reconciliation controls, and an operational kill-switch source are not included.
+All live/execution gates remain blocked. Work is local and uncommitted. Next:
+MICRO-STRATEGY-01 decision timing and maker/taker policy.
+
+## 2026-09-30 — MICRO-STRATEGY-01: decision timing and execution policy
+
+Status: PASS LOCALLY (non-submitting research policy). Implementation in
+`src/susqali/strategy/timing.py` adds explicit
+decision prerequisites, distinct-snapshot persistence and debounce gates,
+deterministic non-submitting research intent records, depth-aware maker/taker
+selection, and pure stale-order cancellation advice. Unit tests exercise these
+behaviors. Current full gate: 517 tests pass, 97.63% branch-aware aggregate
+coverage, strict mypy (59 source files), formatting/lint, secret scan,
+configuration/mapping diagnostics, and deterministic replay pass. The strategy
+module has 100% measured statement/branch coverage. Limitations: evidence flags,
+edge-after-depth calculations, and displayed size are caller supplied; no
+strategy, valuation, risk, account, or venue state is wired into this pure gate.
+The suggested maker/taker result and stale-order reasons do not place, amend, or
+cancel orders. No remote CI was run. Next: MACRO-FINANCE-01 financial decision
+pipeline, with a personal review before any later safety-critical gate.
+
 ## 2026-09-30 — MICRO-ALPHA-01: structural and microstructure detectors
 
 Status: PASS. Added a typed, research-only opportunity record and pure detectors
@@ -402,3 +503,27 @@ complete-set payoff/cost scenarios. Full local gate: 306 tests pass; 91.71%
 aggregate statement/branch coverage; Ruff, strict mypy (46 files), secret scan,
 config/mapping diagnostics, and deterministic foundation replay pass. No live
 data, strategy selection, risk sizing, or execution is included.
+
+## 2026-09-30 — MICRO-RISK-01 review corrections
+
+Status: PASS locally. Require immutable tuples for contract exposures and binding
+limits. Reject lists and one-shot iterators before traversal so input validation
+cannot discard exposure or allow caller mutation of frozen snapshots. Accept all
+37 digits needed by the existing 19-integer/18-fractional-place amount range;
+valid additions no longer fail decision construction. Use a dedicated Decimal
+context so caller exponent limits and traps cannot change risk calculations.
+
+Changed: risk engine, unit/property tests, implementation status, and decision log.
+Regression checks cover both reported defects, result carry beyond the contract
+cap, mutable decision limits, and hostile ambient Decimal settings. A generated
+property compares approval and exact balances against integer arithmetic across
+the supported quantity and amount ranges.
+
+Verification: `.venv/bin/python scripts/check.py` PASS (494 tests; strict mypy on
+54 files; formatting, lint, secret scan, configuration/mapping diagnostics, and
+foundation-v1 replay); risk statement and branch coverage 100%.
+`.bootstrap-venv/bin/uv build --offline --no-build-isolation --cache-dir .uv-cache`
+and `.venv/bin/python scripts/wheel_smoke.py --uv .bootstrap-venv/bin/uv` PASS.
+Wheel replay matches the saved baseline and rejects live mode. No remote CI run
+for these changes. Review scope excludes the earlier unpushed Alpha commit.
+Portfolio controls, durable reservations, and submission remain unimplemented.

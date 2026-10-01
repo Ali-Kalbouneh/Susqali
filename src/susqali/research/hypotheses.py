@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from enum import StrEnum
 
+from susqali.domain.arithmetic import decimal_calculation
 from susqali.domain.values import DomainError, Identifier, utc
 
 
@@ -101,7 +102,11 @@ class OpportunityHypothesis:
             )
         ):
             raise HypothesisError("Observation, mechanism, and falsification test are required")
-        if not self.required_data or any(not item.strip() for item in self.required_data):
+        if (
+            type(self.required_data) is not tuple
+            or not self.required_data
+            or any(not isinstance(item, str) or not item.strip() for item in self.required_data)
+        ):
             raise HypothesisError("Required data sources must be specified")
         if not _decimal(self.expected_edge_per_unit):
             raise HypothesisError("Expected edge must be a finite Decimal")
@@ -158,21 +163,18 @@ class OpportunityHypothesis:
         return tuple(warnings)
 
     @property
+    @decimal_calculation
     def research_score(self) -> Decimal:
         """Transparent queue priority; not a profitability estimate or approval."""
-        with localcontext() as context:
-            context.prec = 50
-            gross = (
-                self.expected_edge_per_unit
-                * self.estimated_fill_probability
-                * self.estimated_capacity
-                * self.confidence
-            )
-            penalties = (
-                self.execution_risk_penalty + self.complexity_penalty + self.correlation_penalty
-            )
-            warning_penalty = Decimal("0.25") if self.warnings else Decimal(0)
-            return gross - penalties - warning_penalty
+        gross = (
+            self.expected_edge_per_unit
+            * self.estimated_fill_probability
+            * self.estimated_capacity
+            * self.confidence
+        )
+        penalties = self.execution_risk_penalty + self.complexity_penalty + self.correlation_penalty
+        warning_penalty = Decimal("0.25") if self.warnings else Decimal(0)
+        return gross - penalties - warning_penalty
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +182,8 @@ class HypothesisRegistry:
     entries: tuple[OpportunityHypothesis, ...] = ()
 
     def __post_init__(self) -> None:
+        if type(self.entries) is not tuple:
+            raise HypothesisError("Registry entries must be an immutable tuple")
         if any(not isinstance(entry, OpportunityHypothesis) for entry in self.entries):
             raise HypothesisError("Registry entries must be typed hypotheses")
         if any(entry.status is not HypothesisStatus.RESEARCH for entry in self.entries):
@@ -207,7 +211,7 @@ class HypothesisRegistry:
             raise HypothesisError("Hypothesis version is already registered")
         if hypothesis.status is not HypothesisStatus.RESEARCH:
             raise HypothesisError("New hypotheses must enter in research status")
-        return HypothesisRegistry((*self.entries, hypothesis))
+        return self._after_validated_transition((*self.entries, hypothesis))
 
     def transition(
         self,
@@ -296,6 +300,10 @@ class HypothesisRegistry:
         return tuple(
             sorted(
                 items,
-                key=lambda item: (-item.research_score, item.hypothesis_id.value, item.version),
+                key=lambda item: (
+                    item.research_score.copy_negate(),
+                    item.hypothesis_id.value,
+                    item.version,
+                ),
             )
         )
