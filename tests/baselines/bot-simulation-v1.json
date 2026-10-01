@@ -1,0 +1,15 @@
+{
+  "version": "bot-simulation-v1",
+  "dataset": "finance-v2-synthetic",
+  "queue_model": "conservative",
+  "starting_balance": "100000",
+  "expected": {
+    "decision": "propose",
+    "order_id": "sim-order-525d4d11e3d576b9da72697c",
+    "status": "filled",
+    "filled": 10,
+    "execution_price": "0.500000",
+    "ending_balance": "99995.000000",
+    "gross_scenario_pnl": ["-5.000000", "5.000000"]
+  }
+}
