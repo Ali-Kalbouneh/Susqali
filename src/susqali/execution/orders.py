@@ -74,6 +74,11 @@ class OrderState:
     venue_order_id: Identifier | None = None
     fills: tuple[OrderFill, ...] = ()
     uncertain_from: OrderStatus | None = None
+    accepted_quantity: Quantity | None = None
+
+    @property
+    def executable_quantity(self) -> Quantity:
+        return self.accepted_quantity or self.requested_quantity
 
     def __post_init__(self) -> None:
         if (
@@ -83,6 +88,13 @@ class OrderState:
         ):
             raise OrderStateError("Order identifiers and quantities must be validated")
         _validate_fills(self.fills, self.filled_quantity)
+        if self.accepted_quantity is not None and (
+            not isinstance(self.accepted_quantity, Quantity)
+            or not 0 < self.accepted_quantity.units <= self.requested_quantity.units
+        ):
+            raise OrderStateError(
+                "Accepted quantity must be positive and within the original request"
+            )
         if self.uncertain_from is not None and (
             not isinstance(self.uncertain_from, OrderStatus)
             or self.status not in (OrderStatus.UNKNOWN, OrderStatus.RECONCILIATION_REQUIRED)
@@ -94,17 +106,17 @@ class OrderState:
             raise OrderStateError("Venue order ID must be validated")
         if self.requested_quantity.units == 0:
             raise OrderStateError("Order quantity must be positive")
-        if self.filled_quantity.units > self.requested_quantity.units:
+        if self.filled_quantity.units > self.executable_quantity.units:
             raise OrderStateError("Filled quantity cannot exceed the requested quantity")
         if (
             self.status in (OrderStatus.CANCELLED, OrderStatus.EXPIRED)
-            and self.filled_quantity == self.requested_quantity
+            and self.filled_quantity == self.executable_quantity
         ):
             raise OrderStateError("Closed unfilled status must leave quantity unfilled")
-        if self.status is OrderStatus.FILLED and (self.filled_quantity != self.requested_quantity):
+        if self.status is OrderStatus.FILLED and (self.filled_quantity != self.executable_quantity):
             raise OrderStateError("Filled status requires the full requested quantity")
         if self.status is OrderStatus.PARTIALLY_FILLED and not (
-            0 < self.filled_quantity.units < self.requested_quantity.units
+            0 < self.filled_quantity.units < self.executable_quantity.units
         ):
             raise OrderStateError("Partial-fill status requires a strict partial quantity")
         if (
@@ -248,10 +260,10 @@ def transition_order(state: OrderState, event: OrderEvent) -> OrderState:
     filled = state.filled_quantity.units
     fills = state.fills
     if event.fill_quantity is not None:
-        if filled + event.fill_quantity.units > state.requested_quantity.units:
+        if filled + event.fill_quantity.units > state.executable_quantity.units:
             raise OrderStateError("Fill event exceeds remaining order quantity")
         filled += event.fill_quantity.units
-        partial = filled < state.requested_quantity.units
+        partial = filled < state.executable_quantity.units
         if (event.kind is OrderEventKind.PARTIAL_FILL) != partial:
             raise OrderStateError("Fill event quantity does not match event kind")
         new_status = (
@@ -273,6 +285,7 @@ def transition_order(state: OrderState, event: OrderEvent) -> OrderState:
         event.venue_order_id if event.kind is OrderEventKind.ACKNOWLEDGE else state.venue_order_id,
         fills,
         state.status if new_status is OrderStatus.UNKNOWN else None,
+        state.accepted_quantity,
     )
 
 
@@ -300,14 +313,14 @@ def reconcile_order(state: OrderState, snapshot: VenueOrderSnapshot) -> OrderSta
     known = {fill.fill_id: fill.quantity for fill in snapshot.fills}
     if any(known.get(fill.fill_id) != fill.quantity for fill in state.fills):
         raise OrderStateError("Reconciliation conflicts with observed fill identities")
-    if snapshot.filled_quantity.units > state.requested_quantity.units:
+    if snapshot.filled_quantity.units > state.executable_quantity.units:
         raise OrderStateError("Reconciled fill exceeds requested quantity")
     if snapshot.status is OrderStatus.FILLED and (
-        snapshot.filled_quantity != state.requested_quantity
+        snapshot.filled_quantity != state.executable_quantity
     ):
         raise OrderStateError("Reconciled filled status requires full quantity")
     if snapshot.status is OrderStatus.PARTIALLY_FILLED and not (
-        0 < snapshot.filled_quantity.units < state.requested_quantity.units
+        0 < snapshot.filled_quantity.units < state.executable_quantity.units
     ):
         raise OrderStateError("Reconciled partial status requires partial quantity")
     if snapshot.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.REJECTED) and (
@@ -315,7 +328,7 @@ def reconcile_order(state: OrderState, snapshot: VenueOrderSnapshot) -> OrderSta
     ):
         raise OrderStateError("Reconciled status conflicts with filled quantity")
     if snapshot.status in (OrderStatus.CANCELLED, OrderStatus.EXPIRED) and (
-        snapshot.filled_quantity.units >= state.requested_quantity.units
+        snapshot.filled_quantity.units >= state.executable_quantity.units
     ):
         raise OrderStateError("Cancelled status must leave quantity unfilled")
     return OrderState(
@@ -325,4 +338,5 @@ def reconcile_order(state: OrderState, snapshot: VenueOrderSnapshot) -> OrderSta
         snapshot.filled_quantity,
         snapshot.venue_order_id,
         snapshot.fills,
+        accepted_quantity=state.accepted_quantity,
     )

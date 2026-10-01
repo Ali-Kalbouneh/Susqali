@@ -153,6 +153,7 @@ def _payload(snapshot: AccountSnapshot) -> bytes:
             {
                 "order_id": order.order_id.value,
                 "requested": order.requested_quantity.units,
+                **({"accepted": order.accepted_quantity.units} if order.accepted_quantity else {}),
                 "status": order.status.value,
                 "filled": order.filled_quantity.units,
                 "venue_order_id": order.venue_order_id.value if order.venue_order_id else None,
@@ -222,6 +223,9 @@ def _decode(payload: bytes) -> AccountSnapshot:
                 ),
                 uncertain_from=(
                     OrderStatus(item["uncertain_from"]) if item["uncertain_from"] else None
+                ),
+                accepted_quantity=(
+                    Quantity(item["accepted"]) if item.get("accepted") is not None else None
                 ),
             )
             for item in value["orders"]

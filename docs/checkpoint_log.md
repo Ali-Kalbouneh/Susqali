@@ -1752,3 +1752,37 @@ and integration/test_durable_order_recovery.py. scripts/check.py PASS: 1,538 tes
 checks and deterministic replay. New journal/recovery coverage 92.70%. Offline
 sdist/wheel and fresh installed-wheel smoke PASS. CI pending. MICRO complete
 for this stated scope; MACRO-EXEC/CANARY and full account authority incomplete.
+
+## 2026-10-01 — MICRO-EXEC-07: placement and terminal recovery evidence
+
+Verified unchanged official OpenAPI digest before implementation. A successful
+engine receipt binds to the exact original request digest; the same idempotency
+key may restore a missing venue ID, but receipt identity alone leaves UNKNOWN
+until scoped fresh complete REST order/fill evidence corroborates it. Store
+normalized receipt financial fields and reject replay drift. No POST/DELETE
+network transport or automatic retry was added; receipt tests are synthetic.
+
+Preserve original requested and explicit admitted quantities separately. Accepted
+size comes only from a validated receipt, never from reported remainder. Fill
+transitions and reconciliation obey the admitted bound while retaining the full
+original command. Old snapshot wire formats/replay hashes remain unchanged when
+no admission evidence exists; new admission evidence is persisted and hashed.
+
+A matching successful cancellation receipt discards its private message and waits
+for a fresh closed complete fill witness. A still-open read retains UNKNOWN;
+full-fill races resolve filled. Explicit SelfTradePrevented receipts can explain
+closed partials. Expiry requires repeated complete scoped status=expired history
+membership, consistent paging/checkpoints, matching order details and a fresh
+complete fill reread. Timestamps or absence alone never classify expiry.
+
+Relevant contract/integration/property/restart tests pass, including resized full
+fill, invalid receipts, source-digest mismatch, terminal conflicts, paging cycles,
+page/time budgets, stale projection, interruptions after expiry evidence and
+private-message removal. scripts/check.py PASS: 1,596 tests, 95.48% coverage,
+strict mypy on 173 files, Ruff, secret/config/mapping checks and saved replay
+baselines. Recovery-boundary coverage 94.24%. Offline sdist/wheel and fresh
+installed-wheel smoke PASS. CI and actual owned-order acceptance pending.
+
+Account ledger/reservations and production dispatch/startup remain incomplete.
+SELL/market/fractional lifecycle support remains conservative. No MACRO-EXEC or
+canary pass and no order authority are inferred. Next: durable account linkage.

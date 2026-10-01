@@ -733,3 +733,25 @@ and a 10,000-event cap for this bounded implementation. Checksums are corruption
 detection, not an authenticated external anchor; suffix loss and production
 scaling need separate operating controls. Caller risk provenance remains an
 assertion and cannot grant live authority.
+
+## 2026-10-01 — D059: exact receipt correlation, admitted size and terminal evidence
+
+Recover lost acknowledgement identity from a success response associated with
+the exact original idempotent request digest. The API documents identical-payload
+replay before mutable preflight checks; response drift or different payload is a
+conflict. Receipt identity remains UNKNOWN until authoritative scoped GETs match.
+This implements receipt ingestion and fake testing, not a live POST retry.
+
+Admission quantity is distinct from original requested quantity. Extend lifecycle
+fill bounds with explicit accepted size; never infer it from reported remainder.
+Retain legacy snapshot/replay encoding when admission is absent rather than
+rewriting frozen baselines for an empty optional field. Include real admission
+evidence in new snapshots and decision hashes.
+
+Only confirmed matching cancellation plus fresh closed complete fills, explicit
+SelfTradePrevented terminal response, or repeated scoped expired-filter membership
+plus current order/fill evidence can explain partial terminal outcomes. Discard
+private cancellation messages. GET absence, open flags and clocks alone do not
+provide terminal proof. Original financial account/reservation authority remains
+separate and unfinished. Official source: https://sig.thesuper.market/api/v1/docs
+(canonical digest 1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).

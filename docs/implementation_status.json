@@ -43,7 +43,8 @@
     "MICRO-AWS-02",
     "MICRO-SHADOW-03",
     "MICRO-EXEC-05",
-    "MICRO-EXEC-06"
+    "MICRO-EXEC-06",
+    "MICRO-EXEC-07"
   ],
   "completed_macro_checkpoints": [
     {
@@ -89,14 +90,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1538,
-    "coverage_percent": "95.53",
+    "tests_passed": 1596,
+    "coverage_percent": "95.48",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 167,
+    "type_checked_files": 173,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 b2d02ff CI 36924302258 / 36924307787 PASS; durable intent follow-up pending",
+    "remote_ci": "PR #16 52eb897 CI 36926650523 / 36926658044 PASS; receipt/expiry follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -146,14 +147,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Complete missing-ack identity, cancellation/expiry witnesses and account reservation linkage; known-ID BUY-limit recovery is now journaled and locally tested",
+    "Integrate durable account reservations and scoped account/lifecycle evidence; receipt-based missing-ID, cancellation and expiry recovery are locally tested",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T21:08:20.534144+00:00",
+  "updated_at": "2026-10-01T21:22:11.561594+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -684,5 +685,25 @@
       "Journal is bounded to 10000 events and fully replayed on reads",
       "Live owned-order acceptance remains pending; tests are synthetic"
     ]
+  },
+  "receipt_and_terminal_recovery_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "request_bound_receipt_restores_missing_identity": true,
+    "exact_replayed_response_drift_rejected": true,
+    "original_and_accepted_quantity_preserved_separately": true,
+    "cancellation_receipt_requires_fresh_complete_closed_fills": true,
+    "self_trade_prevention_terminal_reason_supported": true,
+    "repeated_complete_scoped_expired_filter_membership": true,
+    "stale_or_missing_or_incomplete_expiry_stays_unknown": true,
+    "prior_replay_hashes_preserved": true,
+    "admission_included_in_new_digest": true,
+    "account_reservations_integrated": false,
+    "live_post_or_delete_calls": 0,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1596,
+    "coverage_percent": "95.48",
+    "recovery_boundary_coverage_percent": "94.24",
+    "official_openapi_sha256": "1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4"
   }
 }

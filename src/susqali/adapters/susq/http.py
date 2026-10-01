@@ -44,6 +44,33 @@ def order_read_url(order_id: int, *, fills: bool = False, cursor: str | None = N
     return base + "/fills?" + urlencode(query)
 
 
+def expired_orders_url(tournament_id: str, exchange_id: str, cursor: str | None = None) -> str:
+    if (
+        not isinstance(tournament_id, str)
+        or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", tournament_id) is None
+        or not isinstance(exchange_id, str)
+        or re.fullmatch(r"[0-9]{1,20}", exchange_id) is None
+        or (
+            cursor is not None
+            and (
+                not isinstance(cursor, str)
+                or not 1 <= len(cursor) <= 2048
+                or any(ord(c) < 32 or ord(c) > 126 for c in cursor)
+            )
+        )
+    ):
+        raise PublicReadError("invalid_expired_order_request")
+    query = {
+        "limit": "200",
+        "status": "expired",
+        "tournamentId": tournament_id,
+        "exchangeId": exchange_id,
+    }
+    if cursor is not None:
+        query["cursor"] = cursor
+    return "https://sig.thesuper.market/api/v1/orders?" + urlencode(query)
+
+
 def tournament_url(
     endpoint: TournamentEndpoint,
     slug: str,
@@ -138,6 +165,15 @@ class TournamentReadTransport:
         # The response reader must enforce the expected tournament: these paths
         # derive scope from order ID rather than accepting a tournament query.
         return self._get(order_read_url(order_id, fills=fills, cursor=cursor))
+
+    def get_expired_orders(
+        self,
+        tournament_id: str,
+        exchange_id: str,
+        *,
+        cursor: str | None = None,
+    ) -> PublicResponse:
+        return self._get(expired_orders_url(tournament_id, exchange_id, cursor))
 
     def _get(self, url: str) -> PublicResponse:
         if not isinstance(self.credential, ApiCredential):

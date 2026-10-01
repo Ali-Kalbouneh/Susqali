@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from susqali.adapters.public_http import PublicReadError
+from susqali.adapters.susq.expiry import ExpiryReader, read_expiry_witness
 from susqali.adapters.susq.order_reads import OrderReader, read_order_witness
 from susqali.adapters.susq.readonly import SusqContractError
 from susqali.domain.values import Identifier, utc
@@ -56,6 +57,37 @@ def recover_known_order(
     except (SusqContractError, PublicReadError):
         return RecoveryCheck(prior, "authoritative_order_witness_unavailable")
     at = utc(clock())
+    if (
+        witness.order.expires_at is not None
+        and witness.order.expires_at <= at
+        and prior.expiry_witness is None
+        and prior.cancellation_receipt is None
+        and isinstance(reader, ExpiryReader)
+    ):
+        try:
+            expiry = read_expiry_witness(reader, witness, clock=clock)
+        except (SusqContractError, PublicReadError):
+            return RecoveryCheck(prior, "authoritative_expiry_witness_unavailable")
+        if expiry is not None:
+            expiry_source = Identifier(
+                "expiry-" + hashlib.sha256(source.value.encode()).hexdigest()
+            )
+            prior = store.record_expiry(
+                local_id, expiry_source, expiry, at=utc(clock()), expected_revision=prior.revision
+            )
+            assert (
+                prior.state.venue_order_id is not None and prior.command.tournament_id is not None
+            )
+            try:
+                witness = read_order_witness(
+                    reader,
+                    order_id=int(prior.state.venue_order_id.value),
+                    tournament_id=prior.command.tournament_id.value,
+                    clock=clock,
+                )
+            except (SusqContractError, PublicReadError):
+                return RecoveryCheck(prior, "authoritative_order_witness_unavailable")
+            at = utc(clock())
     try:
         snapshot = recovery_snapshot(prior, witness, at=at)
     except IntentStoreError:
