@@ -1,0 +1,126 @@
+"""Bounded single-writer BUY cash admission; never permission to send an order."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Context, Decimal, localcontext
+from typing import TYPE_CHECKING
+
+from susqali.domain.values import utc
+from susqali.execution.orders import OrderStatus
+from susqali.execution.state_store import AccountSnapshot, StoredSnapshot
+from susqali.execution.susq_orders import OrderAction, PlaceOrderCommand
+from susqali.risk.engine import RiskLimits
+
+if TYPE_CHECKING:
+    from susqali.execution.intent_store import DurableIntent
+
+
+class CashAdmissionError(ValueError):
+    """Fixed classifications only; all account state remains private."""
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CashAdmissionLimits:
+    maximum_order_notional: Decimal
+    maximum_gross_exposure: Decimal
+    minimum_cash: Decimal
+
+    def __post_init__(self) -> None:
+        RiskLimits(self.maximum_order_notional, self.maximum_gross_exposure, self.minimum_cash)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CashAdmission:
+    account_revision: int
+    account_sha256: str
+    limits: CashAdmissionLimits
+    fee_reserve: Decimal
+    order_notional: Decimal
+    available_before: Decimal
+    available_after: Decimal
+    gross_after: Decimal
+
+
+def assess_cash_admission(
+    account: StoredSnapshot,
+    account_sha256: str,
+    intents: tuple[DurableIntent, ...],
+    command: PlaceOrderCommand,
+    limits: CashAdmissionLimits,
+    fee_reserve: Decimal,
+    *,
+    at: datetime,
+) -> CashAdmission:
+    """Check fresh exact journal/account agreement and conservative gross caps.
+
+    The caller must hold the database write lock and verify retained financial
+    evidence. Portfolio/scenario risk, strategy promotion, mappings and execution
+    approval are additional gates; this cash check does not establish them.
+    """
+    at = utc(at)
+    if (
+        command.action is not OrderAction.BUY
+        or command.limit_price is None
+        or command.tournament_id is None
+        or not isinstance(limits, CashAdmissionLimits)
+        or not isinstance(fee_reserve, Decimal)
+    ):
+        raise CashAdmissionError("cash_admission_command_unsupported")
+    RiskLimits(fee_reserve, fee_reserve, Decimal(0))
+    if not timedelta(0) <= at - account.snapshot.captured_at <= timedelta(seconds=5):
+        raise CashAdmissionError("cash_admission_account_stale")
+    expected = AccountSnapshot(
+        account.snapshot.captured_at,
+        account.snapshot.balance,
+        account.snapshot.positions,
+        tuple(item.state for item in intents),
+    )
+    if expected.orders != account.snapshot.orders:
+        raise CashAdmissionError("cash_admission_journal_changed")
+    with localcontext(Context(prec=80)):
+        held = Decimal(0)
+        for item in intents:
+            state, prior = item.state, item.command
+            if state.status in (
+                OrderStatus.SUBMITTED,
+                OrderStatus.CANCEL_REQUESTED,
+                OrderStatus.UNKNOWN,
+                OrderStatus.RECONCILIATION_REQUIRED,
+            ):
+                raise CashAdmissionError("cash_admission_unresolved_order")
+            if (
+                prior.action is not OrderAction.BUY
+                or prior.limit_price is None
+                or prior.tournament_id != command.tournament_id
+            ):
+                raise CashAdmissionError("cash_admission_existing_command_unsupported")
+            if state.status in (OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.EXPIRED):
+                # This purchase-only ledger does not prove fee settlement/refunds.
+                if item.cash_admission is not None:
+                    held += item.cash_admission.fee_reserve
+                continue
+            if item.cash_admission is None:
+                raise CashAdmissionError("cash_admission_prior_reservation_missing")
+            remaining = state.requested_quantity.units
+            if state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
+                remaining = state.executable_quantity.units - state.filled_quantity.units
+            held += prior.limit_price.decimal() * remaining + item.cash_admission.fee_reserve
+        available = account.snapshot.balance - held
+        notional = command.limit_price.cost(command.quantity) + fee_reserve
+        after = available - notional
+        gross = (
+            sum((position.cost_basis for position in account.snapshot.positions), Decimal(0))
+            + held
+            + notional
+        )
+        if available < 0 or after < limits.minimum_cash:
+            raise CashAdmissionError("cash_admission_insufficient_cash")
+        if notional > limits.maximum_order_notional:
+            raise CashAdmissionError("cash_admission_order_cap")
+        if gross > limits.maximum_gross_exposure:
+            raise CashAdmissionError("cash_admission_gross_cap")
+        return CashAdmission(
+            account.revision, account_sha256, limits, fee_reserve, notional, available, after, gross
+        )

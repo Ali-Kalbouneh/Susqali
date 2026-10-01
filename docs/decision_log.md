@@ -788,3 +788,19 @@ Use canonical decimal strings to avoid binary floats and ambient rounding. This
 bounded local corruption check is not an authenticated audit anchor. Atomic risk
 admission and full economic activity support are still required before account
 state can become production execution authority.
+
+## 2026-10-01 — D062: admit cash atomically against retained linked account state
+
+Require account and intent state in one private SQLite database before admitting
+a BUY command. Under the write lock, verify the latest account revision, original
+account checksum, immutable economic evidence, linked proof scope and journal
+state agreement. Reject stale/future evidence, over-spend, order/gross caps,
+unresolved outcomes and missing prior reservations. Persist full admission inputs
+and recompute on replay; two decisions cannot reuse one observed account state.
+
+Keep explicit fee holds until a supported economic ledger proves fee settlement
+or refund. The one-side purchase proof does not supply that evidence, including
+after terminal order recovery. Separate bounded cash admission from production
+scenario risk, validated mappings, strategy promotion and live-stage permission.
+Legacy diagnostic registration remains caller-asserted and cannot inherit verified
+reservation evidence. No network order transport or live authority is added.

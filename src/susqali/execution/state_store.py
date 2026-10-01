@@ -283,6 +283,11 @@ class SQLiteStateStore:
                     "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
                     "first_revision INTEGER NOT NULL)"
                 )
+                connection.execute(
+                    "CREATE TABLE IF NOT EXISTS account_proof_scopes "
+                    "(revision INTEGER PRIMARY KEY REFERENCES account_snapshots(revision), "
+                    "scope TEXT NOT NULL)"
+                )
         except (sqlite3.Error, OSError) as exc:
             raise StateStoreError("Unable to initialize durable state store") from exc
 
@@ -306,11 +311,20 @@ class SQLiteStateStore:
         entries: tuple[EconomicEntry, ...],
         *,
         tournament_id: str,
+        proof_scope: str = "economic_history_only",
     ) -> StoredSnapshot:
         """Commit normalized account and immutable financial history together."""
         try:
+            if proof_scope not in (
+                "economic_history_only",
+                "closed_one_side_purchases_only",
+                "linked_one_side_purchase_budget",
+            ):
+                raise StateStoreError("Account proof scope invalid")
             payload = history_payload(entries, tournament_id)
-            return self._append(source_id, snapshot, economic_payload=payload)
+            return self._append(
+                source_id, snapshot, economic_payload=payload, proof_scope=proof_scope
+            )
         except (EconomicHistoryError, ValueError, TypeError, KeyError):
             raise StateStoreError("Economic history verification failed") from None
 
@@ -320,6 +334,7 @@ class SQLiteStateStore:
         snapshot: AccountSnapshot,
         *,
         economic_payload: bytes | None,
+        proof_scope: str | None = None,
     ) -> StoredSnapshot:
         if not isinstance(source_id, str) or not source_id or len(source_id) > 128:
             raise StateStoreError("Snapshot source identity must be nonempty and bounded")
@@ -348,6 +363,11 @@ class SQLiteStateStore:
                         raise StateStoreError(
                             "Economic source identity conflicts with prior evidence"
                         )
+                    scope = connection.execute(
+                        "SELECT scope FROM account_proof_scopes WHERE revision=?", (prior[0],)
+                    ).fetchone()
+                    if (scope[0] if scope else None) != proof_scope:
+                        raise StateStoreError("Account proof source scope conflicts")
                     connection.execute("COMMIT")
                     return StoredSnapshot(int(prior[0]), source_id, snapshot)
                 if prior_economic is not None:
@@ -377,6 +397,9 @@ class SQLiteStateStore:
                     raise StateStoreError("Durable snapshot did not receive a revision")
                 revision = int(cursor.lastrowid)
                 if economic_payload is not None:
+                    connection.execute(
+                        "INSERT INTO account_proof_scopes VALUES (?,?)", (revision, proof_scope)
+                    )
                     connection.execute(
                         "INSERT OR IGNORE INTO account_economic_boundary VALUES (1,?)", (revision,)
                     )
@@ -408,7 +431,8 @@ class SQLiteStateStore:
             raise StateStoreError("Stored snapshot checksum mismatch; refusing recovery")
         return StoredSnapshot(int(row[0]), str(row[1]), _decode(payload))
 
-    def _economic_history(self, connection: sqlite3.Connection) -> bytes | None:
+    @staticmethod
+    def _economic_history(connection: sqlite3.Connection) -> bytes | None:
         previous: bytes | None = None
         economic_revision = 0
         try:

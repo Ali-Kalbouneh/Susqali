@@ -46,7 +46,8 @@
     "MICRO-EXEC-06",
     "MICRO-EXEC-07",
     "MICRO-EXEC-08",
-    "MICRO-EXEC-09"
+    "MICRO-EXEC-09",
+    "MICRO-EXEC-10"
   ],
   "completed_macro_checkpoints": [
     {
@@ -92,19 +93,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1681,
-    "coverage_percent": "95.56",
+    "tests_passed": 1700,
+    "coverage_percent": "95.49",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 178,
+    "type_checked_files": 180,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 d1ee0e4 CI 36929675255 / 36929684208 PASS; atomic economic-history follow-up pending",
+    "remote_ci": "PR #16 0d07645 CI 36930528206 / 36930534995 PASS; merged as 5718510; cash admission follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "d039b86",
-    "working_tree": "codex/traded-account-reconciliation"
+    "base_commit": "5718510",
+    "working_tree": "codex/atomic-cash-admission"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -149,14 +150,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Add atomic single-writer risk admission against immutable linked account evidence and continue production recovery/startup wiring",
+    "Integrate production startup recovery, risk/scenario controls and final dispatch gates using atomic cash admission",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T21:43:09.576265+00:00",
+  "updated_at": "2026-10-01T21:53:40.625246+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -743,5 +744,38 @@
     "coverage_percent": "95.56",
     "economic_codec_coverage_percent": "98",
     "state_store_coverage_percent": "92.93"
+  },
+  "cash_admission_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_NO_LIVE_AUTHORITY",
+    "same_database_write_lock": true,
+    "fresh_latest_account_revision_and_sha_required": true,
+    "linked_purchase_proof_scope_required": true,
+    "journal_account_orders_must_match": true,
+    "cash_order_and_conservative_gross_caps_enforced": true,
+    "fees_reserved_and_unproved_fee_release_blocked": true,
+    "concurrent_account_revision_reuse_rejected": true,
+    "failed_admission_or_commit_does_not_register_intent": true,
+    "replay_recomputes_cash_admission": true,
+    "legacy_caller_asserted_registration_has_no_cash_admission": true,
+    "production_portfolio_risk_wiring": false,
+    "order_submission_available": false,
+    "account_reconciled": false,
+    "tests": 1700,
+    "coverage_percent": "95.49",
+    "cash_admission_coverage_percent": "92.47"
+  },
+  "shadow_operating_followup": {
+    "observed_at": "2026-10-01T21:53:40.625169+00:00",
+    "capture_active": true,
+    "capture_restarts": 0,
+    "maintenance_latest_result": "success",
+    "archive_verified": true,
+    "heartbeat_healthy": true,
+    "feed_health_all_false": true,
+    "maintenance_start_limit_hits_observed": true,
+    "maintenance_rate_window_fix_pending": true,
+    "runtime_revision": "253148f",
+    "ssm_diagnostic_command": "9c7b2bc7-ffa6-4091-a2cf-084ecf233ce8",
+    "shadow_ready": false
   }
 }
