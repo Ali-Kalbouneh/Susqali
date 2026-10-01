@@ -126,3 +126,25 @@ def test_rejected_decision_preserves_flat_account_without_orders() -> None:
     assert result.account.positions == ()
     assert result.fill is None and result.order_state is None
     assert result.gross_scenario_pnl == ()
+
+
+def test_explicit_fees_are_posted_and_cannot_exceed_reserved_allowance() -> None:
+    import pytest
+
+    from susqali.simulation.bot import BotSimulationError, ExecutionCostModel
+
+    request = replay_request(
+        normalized_three_venue_snapshot((Venue.KALSHI, Venue.POLYMARKET, Venue.SUSQ))
+    )
+    fees = ExecutionCostModel(Decimal("0.01"), Decimal("0.002"), Decimal("0.001"))
+    result = simulate_bot_step(request, starting_balance=Decimal(100000), costs=fees)
+    assert result.account.balance == Decimal("99994.970000")
+    assert [value for _, value in result.net_scenario_pnl] == [Decimal("-5.04"), Decimal("4.96")]
+    with pytest.raises(BotSimulationError, match="allowance"):
+        simulate_bot_step(
+            request,
+            starting_balance=Decimal(100000),
+            costs=ExecutionCostModel(Decimal(100), Decimal(0), Decimal(0)),
+        )
+    with pytest.raises(BotSimulationError, match="finite nonnegative"):
+        ExecutionCostModel(Decimal("NaN"), Decimal(0), Decimal(0))

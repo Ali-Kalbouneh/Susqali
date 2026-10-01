@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "phase": 2,
-  "active_workstream": "MACRO-SIM-01 incomplete: recorded multi-step simulation and net cost accounting",
+  "phase": 4,
+  "active_workstream": "MICRO-LEARN-01 attribution; MACRO-SIM-01 recorded taker simulation review pending",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -22,7 +22,9 @@
     "MICRO-EXEC-03",
     "MICRO-REVIEW-03",
     "MICRO-SIM-02",
-    "MICRO-REVIEW-04"
+    "MICRO-REVIEW-04",
+    "MICRO-SIM-03",
+    "MICRO-REVIEW-05"
   ],
   "completed_macro_checkpoints": [
     {
@@ -44,11 +46,17 @@
       "id": "MACRO-FINANCE-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
       "review_status": "PENDING_USER_REVIEW"
+    },
+    {
+      "id": "MACRO-SIM-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "PENDING_USER_REVIEW"
     }
   ],
   "pending_user_reviews": [
     "MACRO-ALPHA-01",
-    "MACRO-FINANCE-01"
+    "MACRO-FINANCE-01",
+    "MACRO-SIM-01"
   ],
   "blocked_safety_gates": [
     "live_orders",
@@ -57,18 +65,18 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 822,
-    "coverage_percent": "96.79",
+    "tests_passed": 846,
+    "coverage_percent": "95.94",
     "coverage_floor_percent": "95",
-    "checkpoint": "MACRO-SIM-01_INCOMPLETE; MICRO-SIM-02_PASS_WITH_LIMITATIONS; MICRO-REVIEW-04_PASS_WITH_LIMITATIONS; MICRO-EXEC-03_PASS_WITH_LIMITATIONS; MICRO-EXEC-01_PASS; MICRO-EXEC-02_PASS_WITH_LIMITATIONS; MACRO-FINANCE-01_REVIEW_PENDING; MICRO-REVIEW-03_PASS_WITH_LIMITATIONS",
-    "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2), tests/baselines/finance-v2.json, tests/baselines/bot-simulation-v1.json; durable restart and exact partial-fill accounting; lifecycle matrix and fake-server idempotency cases",
-    "type_checked_files": 79,
-    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-04",
+    "checkpoint": "MICRO-REVIEW-05_PASS_WITH_LIMITATIONS; MACRO-SIM-01_PASS_WITH_LIMITATIONS_REVIEW_PENDING; isolated staged scope excludes untracked research work",
+    "replay": "foundation-v1.json, finance-v2.json, bot-simulation-v1.json and bot-recording-v1.json; recorded holdings/fees/settlement, interrupted persistence, process restart, partial/missed fault injection",
+    "type_checked_files": 83,
+    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-05",
     "remote_ci": "not_run_for_current_work"
   },
   "current_code_revision": {
-    "base_commit": "7b995dc",
-    "working_tree": "Reviewed durable snapshot primitives and flat-account single-step gross simulation; full simulated-bot milestone remains incomplete"
+    "base_commit": "a72f129",
+    "working_tree": "Reviewed recorded replay with market-evidence timing, outage persistence reset, kill-switch configuration identity and bounded fees; independent research work excluded"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -87,16 +95,17 @@
     "Internal millionth prices and whole shares require venue-boundary validation",
     "Secret scan uses limited patterns, not comprehensive secret detection",
     "Portfolio scenario completeness and semantic group assignments remain caller assertions; configured group coverage is enforced",
-    "Timing history must be maintained per market and strategy with immutable startup policy; account snapshots are durable, but timing history and an integrated restart workflow are not",
+    "Recorded simulation rebuilds timing and market state by full replay; account-only snapshots do not resume a live worker",
     "Mapping state, reconciled account assertions, scenario proof, and maker estimates remain caller-supplied; requested quantity is bounded by fractional Kelly and risk caps; outputs are not live trading authority",
     "Durable account snapshots and exact restart comparisons are local SQLite primitives; no venue transport or authenticated response parser populates them",
     "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; fake order responses model behavior rather than the complete response schema",
-    "Single-step simulation requires a flat account; balance and gross_scenario_pnl omit fees and execution allowances; not a sustained bot or net strategy P&L"
+    "Recorded simulation starts flat, uses synthetic canonical evidence and explicit synthetic fees; maker intents wait without integrated resting-flow evidence",
+    "Simulation snapshots retain cumulative order history; local no-op-heavy resource profile is not a production soak or busy-market SLO"
   ],
   "next_independent_tasks": [
-    "Complete recorded multi-step simulation, net execution-cost accounting, and failure/performance evidence before MACRO-SIM-01",
+    "Complete MICRO-LEARN-01 attribution and calibration metrics; then time-split lead-lag and champion/challenger research",
     "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
     "Refresh each mapping's live metadata and settlement rules before any mapping approval"
   ],
-  "updated_at": "2026-10-01T02:34:27.323962Z"
+  "updated_at": "2026-10-01T03:05:51.432992Z"
 }

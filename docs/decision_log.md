@@ -371,3 +371,34 @@ gross scenario P&L. It rejects existing holdings rather than dropping them from
 its output. Posting execution fees/allowances and carrying state across recorded
 steps remain required before net strategy P&L or MACRO-SIM-01 completion can be
 claimed. No project requirement or live-execution gate is relaxed.
+
+## 2026-10-01 — D033: recorded simulation accounting and recovery
+
+Recorded replay owns cash and unsettled holdings across all decisions. Settlement
+requires explicit recorded outcome evidence; it is never assumed immediately
+after a fill. Entry fees debit cash, settlement fees reserve free balance and debit
+cash at settlement. Combined fees must fit the financial pipeline's configured
+cost allowance. Filled book depth cannot be consumed again until a new quote
+identity arrives. Simulated taker remainders are cancelled, not left ambiguously
+pending. Maker intents wait until resting-flow evidence is integrated.
+
+Restart is full deterministic replay of immutable input with idempotent append of
+account snapshots; it is not account-only restoration of timing or market state.
+Both policy and canonical recording hashes identify a result. Snapshot source IDs
+hash event identity to keep bounded storage keys without discarding provenance
+from the in-memory result. Unsettled positions suppress final realized P&L.
+Usable executable-side quote marks determine drawdown; missing intervals are not
+interpolated. Synthetic cost parameters are explicit research inputs, not venue
+fee schedules. No API contract or execution authorization is changed.
+
+## 2026-10-01 — D034: replay timing requires new market evidence
+
+A new evaluate event is not a new quote snapshot. Recorded replay derives timing
+observation identity from the canonical market streams, so repeated evaluations
+cannot fabricate persistence or resubmit from unchanged evidence. A disconnected,
+unsynchronized, missing, or stale prerequisite breaks the evidence streak while
+retaining the last-intent time for debounce. Configuration hashing includes the
+kill switch because it affects decisions even though account balances and
+positions are rebuilt dynamically. Synthetic fees and initial cash use bounded
+Decimal inputs before arithmetic. The corrected baseline intentionally removes
+one purchase that had been triggered by repeated evaluation of the same quotes.
