@@ -787,3 +787,101 @@ Remaining boundaries: snapshot comparison does not authenticate the source or
 prove wall-clock freshness; callers must validate both. No venue account parser,
 network transport, backups/restore workflow, or sustained simulated bot is added.
 Next: recorded multi-step accounting and complete MACRO-SIM-01 evidence.
+
+## 2026-10-01 — MACRO-SIM-01: recorded taker simulation
+
+Status: PASS WITH LIMITATIONS; PERSONAL REVIEW PENDING. Latest merged changes
+are incorporated at a72f129. Recorded canonical events now drive the financial
+pipeline, risk checks, simulated order lifecycle, fills, durable account evidence,
+and net settlement P&L. Cash is not recycled between decisions: unsettled holdings
+remain exposed until an explicit settlement event. Actual entry fees are posted,
+settlement fees are reserved, and the configured fee model cannot exceed the
+decision's cost allowance. Repeated evaluations cannot reuse consumed quote depth.
+
+Determinism/lineage: immutable recording and policy hashes, stable simulated order
+IDs, complete per-event account snapshots, decision reasons, and saved
+`tests/baselines/bot-recording-v1.json`. The synthetic fixture buys 30 shares at
+0.50, posts 0.09 entry fees and reserves/posts 0.03 settlement fees; YES settlement
+returns net P&L 14.88, NO settlement returns -15.12. Marked drawdown is 3.12 in the
+YES baseline. Unsettled runs report no final realized P&L. Drawdown samples only
+usable executable-side marks; unavailable intervals are not inferred.
+
+Verification: full `scripts/check.py` PASS: 841 tests, 95.70% branch-aware aggregate
+coverage (95% floor), strict mypy on 84 files, Ruff, secret scan, offline adapter
+contract suite, mapping/config diagnostics and saved foundation/finance/bot
+baselines. Includes holdings/exposure and depleted-depth gates, malformed or
+conflicting recordings, sequence gaps, disconnect/recovery snapshots, partial and
+missed fills after injected depth loss, repeated-event deduplication, contradictory
+settlement, isolated Decimal context, interrupted snapshot batches, and separate
+process prefix/full recovery. Existing order-UNKNOWN and timeout-after-acceptance
+fake-server tests still pass; no real order transport was exercised.
+
+Performance: `python -m scripts.profile_bot_replay` reproduced 1,000 unique events
+(three orders followed by settled no-ops): 0.291 s traced replay, 2,352,078 bytes
+peak Python-traced allocation, 0.874 s snapshot persistence, 1,150,976 bytes SQLite
+storage. Host-specific observations, not SLOs or a busy-market soak. Inputs are
+bounded to 10,000 events / 5 MB JSONL; snapshots retain cumulative order history
+and can grow faster with trading activity. No network calls or rate-limit load.
+
+Offline source/wheel build PASS through installed uv-build; importing the new
+simulation modules and loading the recording directly from the built wheel PASS.
+Fresh-environment wheel smoke was not rerun (uv frontend unavailable in shell).
+Dependencies unchanged; previous audit not rerun. Remote CI not verified.
+
+Personal review order: `simulation/runner.py` (cash, fee reserve, portfolio rebuild,
+depth consumption, settlement); `simulation/recorded.py` (strict schema and event
+identity); `simulation/bot.py` (cost model); `tests/replay/test_bot_recording.py` and
+the new baseline. Questions: are the fee/reserve accounting and explicit settlement
+semantics acceptable? Are the deliberately limited simulation assumptions clear?
+
+Limitations: synthetic canonical recording, not captured live venue traffic;
+caller-supplied mapping/scenario proof and typed policy rather than application
+TOML integration; no credentials, venue transport, or live order creation. Replay
+starts flat and recovery recomputes from the immutable beginning; it does not
+resume a live worker from an account-only checkpoint. Taker fills use one recorded
+top-of-book; partial/missed paths are fault-injected. Maker decisions safely wait
+because recording-backed resting flow is not integrated. This milestone is the
+offline taker integration, not MACRO-EXEC-01 or live/shadow readiness.
+
+Staging scope: simulation code, fixtures/baseline, tests, profile script, and status
+records. Independent attribution work remains unstaged and accounted for in the
+working-tree test total. Continue MICRO-LEARN-01 while review is pending; model
+promotion, live orders, credentials, cloud resources and deployment remain blocked.
+
+## 2026-10-01 — MICRO-REVIEW-05: recorded replay behavior review
+
+Status: PASS WITH LIMITATIONS; MACRO-SIM-01 personal review remains pending.
+Reviewed all staged simulation code, recordings, baselines, profiling, and status
+records against the project specification. Fixed three behavioral defects:
+configuration identity omitted the kill switch; repeated evaluations of unchanged
+quotes counted as distinct persistence evidence; and outage/stale-account skips
+could retain a qualifying timing streak. Timing observation IDs now identify
+recorded market state. Missing/stale evidence and disconnect/sequence failures
+break persistence while preserving the last-intent debounce clock. Fee parameters
+and initial replay cash are bounded before exact arithmetic.
+
+Regression tests cover configuration identity, repeated-quote persistence,
+outage recovery, stale evidence while flat, debounce preservation, unbounded
+fees, and NO-side complement pricing with both settlement outcomes. The corrected
+baseline has two 10-share YES purchases: 0.06 entry fees, 0.02 settlement fees,
+net winning P&L 9.92, losing P&L -10.08, and maximum marked drawdown 2.08.
+Baseline configuration/result hashes changed accordingly; the recording is
+unchanged. These results supersede the pre-review three-purchase figures above.
+
+Isolated validation excludes independent untracked attribution/measurement work:
+`scripts/check.py` PASS, 846 tests, 95.94% branch-aware coverage, strict mypy on
+83 files, Ruff format/lint, secret scan, config/mapping diagnostics, and saved
+replay baselines. Offline source/wheel build and fresh-environment wheel smoke
+PASS. Dependencies unchanged; previous dependency audit not rerun. Remote CI
+has not been verified for this commit.
+
+Repeated 1,000-event local profile: two orders plus settled no-ops, 0.282 s replay,
+2,215,260 peak Python-traced bytes, 0.905 s persistence, 946,176 SQLite bytes.
+These are host-specific measurements, not busy-market capacity or live SLOs.
+
+Personal review: inspect `simulation/runner.py` timing evidence and fee reserves,
+then `simulation/bot.py` cost assumptions, then the replay regressions/baseline.
+Please assess whether explicit synthetic fees and settlement assumptions are
+suitable for the next research phase. All previously recorded live-execution,
+model-promotion, credential, and cloud gates remain closed. Safe independent
+attribution research may continue while this review is pending.
