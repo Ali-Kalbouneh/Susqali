@@ -39,7 +39,14 @@ chronyc waitsync 10 0.05
 dnf install -y python3-pip tar gzip
 python3 -m pip install --disable-pip-version-check uv==0.12.20
 uv python install 3.13.15
-aws s3 cp "s3://$archive_bucket/capture/releases/799cc2e/release.tar.gz" /var/tmp/susqali-release.tar.gz --only-show-errors
+aws s3 cp "s3://$archive_bucket/capture/releases/799cc2e/release.tar.gz.hex" /var/tmp/susqali-release.tar.gz.hex --only-show-errors
+# The MCP transport accepts text payloads; decode the explicitly encoded artifact.
+python3 - <<'PY'
+from pathlib import Path
+encoded = Path('/var/tmp/susqali-release.tar.gz.hex').read_text()
+assert len(encoded) <= 1_000_000
+Path('/var/tmp/susqali-release.tar.gz').write_bytes(bytes.fromhex(encoded))
+PY
 printf '%s  /var/tmp/susqali-release.tar.gz\n' "$release_sha" | sha256sum -c -
 # Immutable destinations avoid replacing a previous release in place.
 mkdir "$release"
