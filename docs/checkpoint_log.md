@@ -1596,3 +1596,29 @@ on 159 files, Ruff, secret/config/mapping checks and deterministic replay. Focus
 cases cover retained sockets, burst coalescing, stale/wrong-identity/malformed
 REST responses, HTTP failure, network failure and source privacy/recovery.
 Offline deployable sdist/wheel build and fresh installed-wheel smoke PASS.
+
+## 2026-10-01 — AWS Polymarket recovery acceptance and source-hint follow-up
+
+Both cda6ed2 CI jobs passed; committed wheel installed on the existing shadow
+worker by SSM 9637b544-633b-40f8-b986-fd8bcc00309a. The worker remained active
+with zero supervision restarts. A 55-second public continuous probe
+(SSM d59a0ed0-9727-4d7e-a472-1562f96f97b3) handled 826 depth hints, 31 REST
+snapshots and 32 normalized observations across two connections, with one failure.
+Snapshot ages ranged from 0.055687 to 1.59173 seconds. The improvement is real,
+but sustained feed acceptance remains open and the failure cause is unconfirmed.
+
+Follow-up retains strict privacy-bounded price-change and best-bid/ask hints in
+the source chain, with their original event and receipt clocks. A reporting
+snapshot older than the latest hint cannot produce a quote: keep the book invalid
+and retry at the existing one-GET-per-second rate within a five-second window,
+then reconnect if recovery remains incomplete. This handles reporting lag without
+claiming freshness or applying uncertain delta arithmetic. Remaining control
+frames are still not completely covered. Focused synthetic tests distinguish
+transient lag recovery from permanent lag timeout and reject private/invalid
+hint fields. Follow-up AWS acceptance remains pending.
+
+Full source-hint / bounded-lag follow-up verification: scripts/check.py PASS,
+1,382 tests, 95.60% coverage, strict mypy on 159 files, Ruff, secret/config/mapping
+checks and deterministic replay. Offline sdist/wheel build PASS. Installed-wheel
+check and new remote CI are reported separately.
+Fresh installed-wheel replay, repeated-process run and live rejection PASS.

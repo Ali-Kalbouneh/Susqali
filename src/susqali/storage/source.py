@@ -18,6 +18,8 @@ from susqali.adapters.kalshi.orderbook import (
     _price,
     _timestamp,
 )
+from susqali.adapters.polymarket.book import _decimal as poly_decimal
+from susqali.adapters.polymarket.book import _time as poly_time
 from susqali.adapters.polymarket.book import parse_book
 from susqali.adapters.streaming import message_object
 from susqali.adapters.susq.readonly import (
@@ -89,6 +91,64 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
             levels = body.get(side)
             if not isinstance(levels, list) or any(
                 not isinstance(level, dict) or set(level) != {"price", "size"} for level in levels
+            ):
+                raise JournalError("source_schema_invalid")
+    elif kind == "polymarket_hint":
+        event_type = body.get("event_type")
+        common = {"event_type", "market", "timestamp"}
+        if event_type == "price_change":
+            if set(body) != common | {"price_changes"}:
+                raise JournalError("source_schema_invalid")
+            changes = body["price_changes"]
+            if not isinstance(changes, list) or not 1 <= len(changes) <= 10000:
+                raise JournalError("source_schema_invalid")
+        elif event_type == "best_bid_ask":
+            if (
+                not common | {"asset_id"}
+                <= set(body)
+                <= common | {"asset_id", "best_bid", "best_ask", "spread"}
+            ):
+                raise JournalError("source_schema_invalid")
+            changes = [{key: value for key, value in body.items() if key not in common}]
+        else:
+            raise JournalError("source_schema_invalid")
+        poly_time(body["timestamp"])
+        market = body["market"]
+        if not isinstance(market, str) or len(market) != 66 or not market.startswith("0x"):
+            raise JournalError("source_schema_invalid")
+        try:
+            int(market[2:], 16)
+        except ValueError:
+            raise JournalError("source_schema_invalid") from None
+        for change in changes:
+            if not isinstance(change, dict) or not {"asset_id"} <= set(change) <= {
+                "asset_id",
+                "price",
+                "size",
+                "side",
+                "hash",
+                "best_bid",
+                "best_ask",
+                "spread",
+            }:
+                raise JournalError("source_schema_invalid")
+            token = change["asset_id"]
+            if (
+                not isinstance(token, str)
+                or not token.isascii()
+                or not token.isdigit()
+                or len(token) > 100
+            ):
+                raise JournalError("source_schema_invalid")
+            for key in ("price", "best_bid", "best_ask", "spread"):
+                if key in change:
+                    poly_decimal(change[key], probability=True)
+            if "size" in change:
+                poly_decimal(change["size"])
+            if "side" in change and change["side"] not in {"BUY", "SELL"}:
+                raise JournalError("source_schema_invalid")
+            if "hash" in change and (
+                not isinstance(change["hash"], str) or len(change["hash"]) > 256
             ):
                 raise JournalError("source_schema_invalid")
     elif kind == "susq_batch":

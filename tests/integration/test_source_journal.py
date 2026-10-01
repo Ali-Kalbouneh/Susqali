@@ -50,6 +50,59 @@ def test_public_rest_book_source_roundtrip_excludes_websocket_and_auth_fields(
             sanitized_body("polymarket_rest", json.dumps({**json.loads(raw), field: value}))
 
 
+@pytest.mark.parametrize("kind", ["price_change", "best_bid_ask"])
+def test_depth_hint_source_retains_exact_public_fields_and_rejects_private_fields(
+    tmp_path: Path, kind: str
+) -> None:
+    body: dict[str, object] = {
+        "event_type": kind,
+        "market": "0x" + "a" * 64,
+        "timestamp": "1790712000000",
+    }
+    change = {"asset_id": "123", "best_bid": "0.42", "best_ask": "0.46"}
+    if kind == "price_change":
+        body["price_changes"] = [
+            {**change, "price": "0.42", "size": "12.5", "side": "BUY", "hash": "public"}
+        ]
+    else:
+        body.update(change)
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    journal.append("polymarket_hint", json.dumps(body), event().at, event().market, 1)
+    assert json.loads(str(journal.records()[0]["body"])) == body
+    assert SourceJournal(journal.path).verify() == journal.verify()
+    body["Authorization"] = "synthetic-private"
+    with pytest.raises(JournalError):
+        sanitized_body("polymarket_hint", json.dumps(body))
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"timestamp": "invalid"},
+        {"market": "private"},
+        {"market": "0x" + "z" * 64},
+        {"event_type": "order"},
+        {"price_changes": []},
+        {"price_changes": [{"asset_id": "123", "owner": "private"}]},
+        {"price_changes": [{"asset_id": "private"}]},
+        {"price_changes": [{"asset_id": "123", "size": "-1"}]},
+        {"price_changes": [{"asset_id": "123", "price": "2"}]},
+        {"price_changes": [{"asset_id": "123", "side": "private"}]},
+        {"price_changes": [{"asset_id": "123", "hash": 1}]},
+    ],
+)
+def test_invalid_depth_hint_source_is_never_accepted(mutation: dict[str, object]) -> None:
+    body = {
+        "event_type": "price_change",
+        "market": "0x" + "a" * 64,
+        "timestamp": "1790712000000",
+        "price_changes": [{"asset_id": "123"}],
+        **mutation,
+    }
+    with pytest.raises((ValueError, JournalError)):
+        sanitized_body("polymarket_hint", json.dumps(body))
+
+
 def test_three_venue_source_bodies_replay_with_original_clocks(
     repo_root: Path, tmp_path: Path
 ) -> None:

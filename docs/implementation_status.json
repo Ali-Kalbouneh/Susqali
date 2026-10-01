@@ -88,14 +88,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1368,
-    "coverage_percent": "95.57",
+    "tests_passed": 1382,
+    "coverage_percent": "95.60",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 159,
-    "dependency_audit": "Both fb72722 CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 fb72722 push 36910969872 and pull request 36910975422 PASS",
+    "dependency_audit": "Both cda6ed2 CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "cda6ed2 CI passed; source-hint and bounded-lag follow-up CI pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -396,8 +396,8 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
-    "operations_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "application_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
+    "operations_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
     "inbound_ports": [],
@@ -417,7 +417,7 @@
     "feeds_healthy": false,
     "shadow_ready": false,
     "order_submission_available": false,
-    "tests": 1358,
+    "tests": 1368,
     "source_wire_retention_verified": false
   },
   "source_recording_evidence": {
@@ -564,7 +564,7 @@
     ]
   },
   "polymarket_recovery_evidence": {
-    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "status": "DEPLOYED_SHORT_RUN_VERIFIED_WITH_ONE_RECONNECT",
     "continuous_socket_retained_during_depth_refresh": true,
     "public_rest_snapshot_only": true,
     "rest_requests_per_market_per_second_maximum": 1,
@@ -580,6 +580,20 @@
       "Price-change and other control-frame recording remains incomplete",
       "No sustained busy-market or full-market acceptance"
     ],
-    "sanitized_rest_recording_local_tested": true
+    "sanitized_rest_recording_local_tested": true,
+    "application_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
+    "ssm_command_id": "d59a0ed0-9727-4d7e-a472-1562f96f97b3",
+    "duration_seconds": 55,
+    "depth_hints": 826,
+    "rest_snapshots": 31,
+    "connections": 2,
+    "failures": 1,
+    "observations": 32,
+    "snapshot_age_seconds_maximum": "1.59173",
+    "hint_source_recording_followup": "LOCAL_TESTED",
+    "bounded_lag_retry_followup": "LOCAL_TESTED",
+    "sustained_acceptance": false,
+    "followup_local_tests": 1382,
+    "followup_coverage_percent": "95.60"
   }
 }

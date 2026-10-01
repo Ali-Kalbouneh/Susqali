@@ -656,3 +656,12 @@ Official documentation checked: https://docs.polymarket.com/api-reference/market
 and https://docs.polymarket.com/api-reference/rate-limits; the market WebSocket
 schema was checked against https://raw.githubusercontent.com/Polymarket/agent-skills/main/websocket.md.
 This does not approve mappings, model calibration or order submission.
+
+## 2026-10-01 — D054: record recovery hints and bound reporting lag
+
+Retain only validated public price-change and best-bid/ask schema fields in the
+source chain. Do not archive arbitrary controls or private envelopes. Authoritative
+REST older than pending hints is evidence of incomplete recovery, not a fresh
+quote: keep the book invalid, coalesce hints, retry at one read per second and
+reconnect after a five-second unresolved recovery window. Do not infer that the
+one observed cda6ed2 reconnect was caused by reporting lag; its cause is unconfirmed.

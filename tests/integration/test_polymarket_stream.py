@@ -396,8 +396,14 @@ def test_continuous_recovery_keeps_socket_and_preserves_source_clocks(
     assert len(result.quotes) == 3 and result.quotes[1].event_timestamp == datetime(
         2026, 9, 29, 20, 0, 1, tzinfo=UTC
     )
-    assert sources == ["polymarket_book", "polymarket_rest", "polymarket_book", "polymarket_book"]
-    assert invalidations[0] == 1
+    assert sources == [
+        "polymarket_book",
+        "polymarket_hint",
+        "polymarket_rest",
+        "polymarket_book",
+        "polymarket_book",
+    ]
+    assert invalidations[0] == 2
 
 
 @pytest.mark.parametrize(
@@ -406,7 +412,6 @@ def test_continuous_recovery_keeps_socket_and_preserves_source_clocks(
         PublicResponse(503, b""),
         PublicReadError("network_unavailable"),
         PublicResponse(200, b"{}"),
-        rest_response("1790712000000"),
         rest_response("1790712001000", market="0x" + "b" * 64),
         rest_response("1790712001000", asset_id="456"),
     ],
@@ -472,3 +477,40 @@ def test_recovery_rate_bound_coalesces_hints_without_reconnecting(
     assert result.connections == 1 and result.failures == 0 and result.resyncs == 4
     assert len(transport.calls) == 2 and transport.calls[1] - transport.calls[0] >= 1
     assert result.snapshots == 3
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+def test_reporting_lag_stays_invalid_until_authoritative_refresh_or_timeout(
+    monkeypatch: pytest.MonkeyPatch, recovers: bool
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    responses: list[PublicResponse | Exception] = (
+        [rest_response("1790712000000"), rest_response("1790712001000")]
+        if recovers
+        else [rest_response("1790712000000")] * 6
+    )
+    transport = RecoveryTransport(timer, responses)
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=8,
+            connector=FakeConnector(
+                [
+                    FakeSocket([json.dumps(book()), hint("1790712001000")], timer),
+                    FakeSocket([json.dumps(book("1790712002000"))], timer),
+                ]
+            ),
+            book_transport=transport,
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.failures == (0 if recovers else 1)
+    assert result.connections == (1 if recovers else 2)
+    assert len(result.quotes) == 2
+    assert result.quotes[1].event_timestamp > result.quotes[0].event_timestamp
