@@ -1667,3 +1667,29 @@ strict mypy on 159 files, Ruff, secret/config/mapping checks and deterministic
 replay. Offline sdist/wheel and fresh installed-wheel smoke PASS. This fixes
 current read schemas and retains ledger provenance; it does not yet reconcile
 a traded account, infer requested quantity, resolve UNKNOWN or enable orders.
+
+## 2026-10-01 — independent closed-purchase account proof
+
+Derive cash and position cost from the complete opening deposit and verified
+BUY fills; cross-check exact economic trade fingerprints, closed tournament
+orders, repeated account reads and reported position cost. YES-denominated fill
+prices drive NO cost via the complement. Ambiguous NO economic-price matches
+fail closed. Do not infer original requested quantity from reduced order size.
+
+The explicit --verify-purchases --economic --state path stores only normalized
+private snapshots and verifies recovery. It refuses to erase pending local order
+state. All purchase results keep account_reconciled and order authority false.
+Sells, opposite-side netting, settlements, fees, collateral and open orders are
+unsupported; immutable economic-event history and complete lifecycle recovery
+remain unfinished. Actual live nonflat-account acceptance is not claimed.
+
+A corruption witness exposed a connection leak when SQLite PRAGMA setup fails;
+the connection now closes before propagating the redacted failure. Original
+corrupt bytes remain unchanged. Synthetic tests cover exact NO costs, reordered
+history, fractional precision, mismatches, unsupported activity, pending orders,
+invalid scope before reads and durable recovery.
+
+Verification: scripts/check.py PASS, 1,447 tests, 95.60% branch-aware coverage,
+strict mypy on 162 files, Ruff, secret/config/mapping checks and deterministic
+replay. Offline build and fresh installed-wheel smoke PASS. PR #16 CI and AWS
+acceptance pending. No new MACRO pass or order-stage approval is inferred.
