@@ -804,3 +804,17 @@ after terminal order recovery. Separate bounded cash admission from production
 scenario risk, validated mappings, strategy promotion and live-stage permission.
 Legacy diagnostic registration remains caller-asserted and cannot inherit verified
 reservation evidence. No network order transport or live authority is added.
+
+## 2026-10-01 — D063: align oneshot rate limiting with its timer cadence
+
+Treat successful scheduled starts as consuming the systemd start-rate budget.
+Use a 60-second/five-start window for one-minute maintenance rather than a
+600-second/five-start window that periodically suppresses healthy archive/health
+work. Keep the inactivity timer and oneshot timeout as separate protections.
+Verify the configuration on the existing worker and retain fail-closed freshness
+reporting; a successful archive/heartbeat is not feed or shadow acceptance.
+Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.unit.xml
+
+Privacy tests must compare the representation contract rather than searching for
+short numeric identifiers that can occur in an unrelated object address. This
+changes the faulty assertion without loosening private DTO representations.

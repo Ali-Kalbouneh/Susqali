@@ -47,7 +47,8 @@
     "MICRO-EXEC-07",
     "MICRO-EXEC-08",
     "MICRO-EXEC-09",
-    "MICRO-EXEC-10"
+    "MICRO-EXEC-10",
+    "MICRO-AWS-04"
   ],
   "completed_macro_checkpoints": [
     {
@@ -93,14 +94,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1700,
+    "tests_passed": 1701,
     "coverage_percent": "95.49",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 180,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 0d07645 CI 36930528206 / 36930534995 PASS; merged as 5718510; cash admission follow-up pending",
+    "remote_ci": "PR #17 ea70c48: push CI 36931667285 failed on an address-dependent privacy assertion; PR CI 36931700619 PASS. Deterministic assertion/supervision follow-up pending.",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -157,7 +158,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T21:53:40.625246+00:00",
+  "updated_at": "2026-10-01T21:57:31.572000+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -773,9 +774,22 @@
     "heartbeat_healthy": true,
     "feed_health_all_false": true,
     "maintenance_start_limit_hits_observed": true,
-    "maintenance_rate_window_fix_pending": true,
+    "maintenance_rate_window_fix_pending": false,
     "runtime_revision": "253148f",
     "ssm_diagnostic_command": "9c7b2bc7-ffa6-4091-a2cf-084ecf233ce8",
-    "shadow_ready": false
+    "shadow_ready": false,
+    "maintenance_rate_interval_seconds": 60,
+    "maintenance_rate_burst": 5,
+    "maintenance_config_verified": true,
+    "ssm_rate_fix_command": "20a0bebf-c345-4943-83d4-b814ec5364e2",
+    "ssm_freshness_command": "a042aa2c-e460-4b95-80fc-b9f085d4a43a",
+    "latest_freshness": {
+      "kalshi_source_age_seconds": "51.80272",
+      "kalshi_receipt_age_seconds": "51.650815",
+      "polymarket_source_age_seconds": "2.30372",
+      "polymarket_receipt_age_seconds": "1.143231",
+      "susq_quote_present": false
+    },
+    "scheduled_rate_window_acceptance_pending": true
   }
 }

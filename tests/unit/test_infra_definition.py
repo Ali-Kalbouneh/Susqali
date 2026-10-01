@@ -1,4 +1,5 @@
 import json
+from configparser import ConfigParser
 from pathlib import Path
 
 
@@ -78,3 +79,21 @@ def test_shadow_health_alerts_fail_closed_and_publishing_is_scoped(repo_root: Pa
     assert resources["DiskAlarm"]["Properties"]["Threshold"] == 1_000_000_000
     for name in ("Heartbeat", "Archive", "Feeds"):
         assert resources[name + "Alarm"]["Properties"]["Threshold"] == 1
+
+
+def test_maintenance_start_limit_allows_every_scheduled_healthy_run(repo_root: Path) -> None:
+    service, timer = (
+        ConfigParser(interpolation=None, strict=False),
+        ConfigParser(interpolation=None, strict=False),
+    )
+    service.read(repo_root / "infra/susqali-maintenance.service")
+    timer.read(repo_root / "infra/susqali-maintenance.timer")
+    interval = service.getint("Unit", "StartLimitIntervalSec")
+    burst = service.getint("Unit", "StartLimitBurst")
+    period = int(timer.get("Timer", "OnUnitInactiveSec"))
+    assert interval > 0 and period > 0 and burst > 0
+    # systemd counts successful timer-triggered starts as well as failures.
+    # Allow the nominal schedule throughout a complete rate-limit window.
+    assert interval // period + 1 <= burst
+    assert service.get("Service", "Type") == "oneshot"
+    assert not service.has_option("Service", "Restart")

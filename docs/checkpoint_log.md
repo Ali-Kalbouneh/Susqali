@@ -1876,3 +1876,32 @@ five starts per 600 seconds conflicts with the one-minute timer. Feed freshness
 was false for all three venues; shadow readiness remains false. Next: correct
 supervision rate window and inspect actual source freshness while continuing
 production recovery/risk wiring.
+
+## 2026-10-01 — MICRO-AWS-04: correct scheduled maintenance rate limiting
+
+Read-only SSM diagnosis found start-limit-hit on the existing maintenance oneshot.
+StartLimitIntervalSec=600/StartLimitBurst=5 blocks its healthy one-minute timer
+starts. Official systemd unit documentation confirms rate limiting includes all
+starts, not only failures/restarts. Change the bounded window to 60 seconds while
+retaining five-start protection; the timer still imposes a minute after inactivity
+and the oneshot does not overlap itself. A regression check validates that the
+configured rate budget permits the nominal timer cadence.
+
+Apply the correction to the existing worker through a narrow persistent unit
+drop-in, verify systemd syntax, reload and clear the stale failure counter. SSM
+20a0bebf-c345-4943-83d4-b814ec5364e2 succeeded and reports 1min/five starts. No AWS
+resources, stack updates, network ports or orders were created. A latest run
+verified remote archive/heartbeat; successive timer-window acceptance is pending.
+
+Fix a CI-only flaky privacy assertion: a two-digit identifier search can match
+the hexadecimal address in object repr. Require the actual default object repr
+contract instead. Cash-admission push CI failed on that pre-existing assertion;
+its PR CI passed. Full follow-up gate PASS: 1,701 tests, 95.49% coverage, strict
+mypy on 180 files, Ruff, secret/config/mapping checks and frozen replay.
+
+Source freshness diagnosis shows Polymarket fresh (~2.3s), Kalshi stale (~51.8s)
+and no retained Susquehanna quote in the active segment. Capture runs without
+restarts; that does not imply healthy feeds or shadow readiness. Continue source
+gap/control diagnosis and production startup/dispatch gating.
+
+Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.unit.xml
