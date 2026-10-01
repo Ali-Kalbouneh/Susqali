@@ -520,3 +520,34 @@ healthy depth during recovery. Limit resnapshot churn and stop on metadata/tick/
 settlement changes. Optional feature broadcasts are disabled after observing an
 unrelated condition; identity checks are retained. No execution or deployment
 authority is added by a three-venue subscription or checkpoint push.
+
+## 2026-10-01 — D043: durable canonical capture does not grant live authority
+
+Retain exact source and receipt clocks, canonical quotes, disconnects and periodic
+real-clock evaluations in a hash-chained FULL-synchronous SQLite journal. Commit
+before delivering capture success, verify backup and replay equality, and stop all
+feeds on a storage failure. A later evaluation can observe clock-skewed data only
+when actual time catches up; never rewrite source time. Original wire capture is
+still separate unfinished work. SHA-256 detects corruption, not authenticated
+source provenance. All captured decision requests have mapping authority disabled
+and use research-policy hypothetical balances.
+
+## 2026-10-01 — D044: bounded reads and account evidence fail closed
+
+Verify tournament scope, complete order/fill pagination and stable projections;
+retain only privacy-minimized typed data in memory. Exact reported order quantity
+is not reconstructed original quantity; fill sign follows the outcome. Enrollment
+and tournament activity are distinct checks. Bracketed reads cannot establish an
+atomic account checkpoint or full economic ledger proof. Never set account
+reconciled from these diagnostics. Limit one process to 80 reads per rolling
+minute, honor 429 cooldown and bound capture to four markets. Separate processes
+need a shared limiter before concurrent operation.
+
+## 2026-10-01 — D045: infrastructure is reviewable code, deployment stays blocked
+
+Prepare Region-bound CloudFormation and an unprivileged shadow systemd unit,
+private retained encrypted state/archive, scoped secret access and encrypted
+alarm publishing. Validate locally without creating resources. Linux supervision,
+remote restore, clock synchronization, log shipping and visible alerts require a
+separately authorized deployment. AWS login renewal permits existing live reads;
+it does not authorize resources or orders.

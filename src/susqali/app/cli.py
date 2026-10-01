@@ -9,18 +9,30 @@ from pathlib import Path
 from typing import NoReturn
 
 from susqali.adapters.kalshi.auth import KalshiAuthenticationError
+from susqali.adapters.kalshi.discovery import KalshiDiscoveryError
 from susqali.adapters.polymarket.discovery import PolymarketDiscoveryError
 from susqali.adapters.public_http import PublicHttpTransport, PublicReadError
-from susqali.adapters.streaming import StreamError
+from susqali.adapters.streaming import StreamError, utc_now
+from susqali.adapters.susq.http import TournamentReadTransport
+from susqali.adapters.susq.readonly import SusqContractError
+from susqali.app.account_probe import probe_account
+from susqali.app.capture import capture_live
+from susqali.app.captured_shadow import replay_captured
 from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
+from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
+from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.config import ConfigurationError, load_config
+from susqali.operations.health import check_health
 from susqali.operations.research_config import load_research_config
-from susqali.operations.secrets import SecretReadError
+from susqali.operations.secrets import SecretReadError, load_aws_api_credential
 from susqali.research.artifacts import ResearchArtifactError, ResearchArtifactStore
 from susqali.research.mappings import MappingArtifactError, audit_mappings
+from susqali.simulation.bot import BotSimulationError
 from susqali.simulation.replay import ReplayError, load_replay, replay
+from susqali.storage.archive import archive_journal, restore_archive
+from susqali.storage.live import JournalError, LiveJournal
 
 
 class _SafeArgumentParser(argparse.ArgumentParser):
@@ -36,6 +48,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--risk", type=Path, default=Path("config/risk.toml"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check-config", help="Validate public config and display its hash")
+    health = commands.add_parser(
+        "check-health", help="Fail-closed local worker heartbeat/disk check"
+    )
+    health.add_argument("directory", type=Path)
+    account = commands.add_parser(
+        "probe-account", help="Read-only scoped cash/orders/fills consistency check"
+    )
+    account.add_argument("--secret-name", default="proj/Susqali")
+    account.add_argument("--profile", default="Susqali")
+    account.add_argument("--region", default="us-east-2")
+    account.add_argument("--instance-role", action="store_true")
+    rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
+    rules.add_argument("--market-id", action="append", dest="market_ids")
+    rules.add_argument("--secret-name", default="proj/Susqali")
+    rules.add_argument("--profile", default="Susqali")
+    rules.add_argument("--region", default="us-east-2")
     research = commands.add_parser(
         "check-research-config", help="Validate public offline research inputs"
     )
@@ -64,6 +92,32 @@ def main(argv: list[str] | None = None) -> int:
         "probe-polymarket-stream", help="Bounded public AL-02 market-data WebSocket pilot"
     )
     poly_stream.add_argument("--duration", type=int, default=30)
+    capture = commands.add_parser("capture-live", help="Durable bounded read-only market capture")
+    capture.add_argument("--duration", type=int, default=300)
+    capture.add_argument("--market-id", action="append", dest="market_ids")
+    capture.add_argument("--directory", type=Path, default=Path("data/runtime/capture"))
+    capture.add_argument("--secret-name", default="proj/Susqali")
+    capture.add_argument("--profile", default="Susqali")
+    capture.add_argument("--instance-role", action="store_true")
+    capture.add_argument("--region", default="us-east-2")
+    capture.add_argument("--policy", type=Path, default=Path("config/research.toml"))
+    journal = commands.add_parser("verify-journal", help="Verify a captured canonical hash chain")
+    journal.add_argument("path", type=Path)
+    archive = commands.add_parser(
+        "archive-journal", help="Verified local compressed journal bundle"
+    )
+    archive.add_argument("path", type=Path)
+    archive.add_argument("destination", type=Path)
+    restore = commands.add_parser(
+        "restore-journal", help="Verify and restore a local journal bundle"
+    )
+    restore.add_argument("path", type=Path)
+    restore.add_argument("destination", type=Path)
+    shadow = commands.add_parser(
+        "replay-capture", help="Blocked shadow replay of canonical journal"
+    )
+    shadow.add_argument("path", type=Path)
+    shadow.add_argument("--policy", type=Path, default=Path("config/research.toml"))
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config, args.risk, environ=os.environ)
@@ -72,7 +126,74 @@ def main(argv: list[str] | None = None) -> int:
             "config": config.public_summary(),
             "config_hash": config.config_hash,
         }
-        if args.command == "probe-polymarket-stream":
+        if args.command == "archive-journal":
+            if not args.path.is_file():
+                raise JournalError("journal_missing")
+            result.update(
+                event="journal_archived",
+                archive_sha256=archive_journal(args.path, args.destination),
+            )
+        elif args.command == "restore-journal":
+            count, digest = restore_archive(args.path, args.destination)
+            result.update(event="journal_restored", events=count, chain_sha256=digest)
+        elif args.command == "check-health":
+            result.update(check_health(args.directory, at=utc_now()))
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result["healthy"] else 2
+        elif args.command in ("probe-account", "probe-rules"):
+            credential = load_aws_api_credential(
+                secret_name=args.secret_name,
+                profile=None if getattr(args, "instance_role", False) else args.profile,
+                region=args.region,
+                field_name="Susquehanna_API_KEY_ID",
+            )
+            reader = TournamentReadTransport(credential)
+            if args.command == "probe-account":
+                result.update(probe_account(reader))
+            else:
+                selected = load_capture_markets(
+                    tuple(args.market_ids) if args.market_ids else ("318",)
+                )
+                result.update(
+                    event="fresh_rule_checks_completed",
+                    mapping_approved=False,
+                    observations=[
+                        probe_rules(item, PublicHttpTransport(kalshi_compatibility=True), reader)
+                        for item in selected
+                    ],
+                )
+        elif args.command == "capture-live":
+            result.update(
+                asyncio.run(
+                    capture_live(
+                        directory=args.directory,
+                        duration_seconds=args.duration,
+                        secret_name=args.secret_name,
+                        profile=None if args.instance_role else args.profile,
+                        region=args.region,
+                        policy_path=args.policy,
+                        market_ids=tuple(args.market_ids) if args.market_ids else ("318",),
+                    )
+                )
+            )
+        elif args.command in ("verify-journal", "replay-capture"):
+            if not args.path.is_file():
+                raise JournalError("journal_missing")
+            count, digest = LiveJournal(args.path).verify()
+            result.update(event="journal_verified", events=count, chain_sha256=digest)
+            if args.command == "replay-capture":
+                shadow_result = replay_captured(
+                    LiveJournal(args.path).events(), load_research_config(args.policy)
+                )
+                result.update(
+                    event="blocked_shadow_replayed",
+                    decisions=len(shadow_result.decisions),
+                    result_sha256=shadow_result.digest(),
+                    mapping_approved=False,
+                    hypothetical_account=True,
+                    shadow_ready=False,
+                )
+        elif args.command == "probe-polymarket-stream":
             stream = asyncio.run(probe_polymarket_stream(duration_seconds=args.duration))
             result.update(
                 event="public_stream_probe_completed",
@@ -133,6 +254,11 @@ def main(argv: list[str] | None = None) -> int:
         StreamError,
         KalshiAuthenticationError,
         PolymarketDiscoveryError,
+        JournalError,
+        BotSimulationError,
+        SusqContractError,
+        KalshiDiscoveryError,
+        ExceptionGroup,
     ):
         print(json.dumps({"event": "validation_failed", "reason": "invalid_or_unreadable_input"}))
         return 2

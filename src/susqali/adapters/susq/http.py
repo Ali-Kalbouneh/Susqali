@@ -7,8 +7,10 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from enum import StrEnum
+from urllib.parse import urlencode
 
 from susqali.adapters.public_http import PublicReadError, PublicResponse, _NoRedirect
+from susqali.adapters.susq.budget import read_budget
 from susqali.operations.secrets import ApiCredential
 
 
@@ -16,9 +18,19 @@ class TournamentEndpoint(StrEnum):
     MARKETS = "markets"
     MARKET_DETAIL = "market_detail"
     POSITIONS = "positions"
+    INFO = "info"
+    ORDERS = "orders"
+    FILLS = "fills"
 
 
-def tournament_url(endpoint: TournamentEndpoint, slug: str, market_id: str | None = None) -> str:
+def tournament_url(
+    endpoint: TournamentEndpoint,
+    slug: str,
+    market_id: str | None = None,
+    *,
+    tournament_id: str | None = None,
+    cursor: str | None = None,
+) -> str:
     if (
         not isinstance(endpoint, TournamentEndpoint)
         or not isinstance(slug, str)
@@ -26,12 +38,43 @@ def tournament_url(endpoint: TournamentEndpoint, slug: str, market_id: str | Non
     ):
         raise PublicReadError("invalid_tournament_request")
     base = f"https://sig.thesuper.market/api/v1/tournaments/{slug}"
+    if endpoint in (TournamentEndpoint.ORDERS, TournamentEndpoint.FILLS):
+        if market_id is not None or (
+            cursor is not None
+            and (
+                not isinstance(cursor, str)
+                or not 1 <= len(cursor) <= 2048
+                or any(ord(c) < 32 or ord(c) > 126 for c in cursor)
+            )
+        ):
+            raise PublicReadError("invalid_history_request")
+        query = {"limit": "200"}
+        if endpoint is TournamentEndpoint.ORDERS:
+            if (
+                not isinstance(tournament_id, str)
+                or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", tournament_id)
+                is None
+            ):
+                raise PublicReadError("tournament_scope_required")
+            query.update(tournamentId=tournament_id, status="all")
+            base = "https://sig.thesuper.market/api/v1/orders"
+        else:
+            if tournament_id is not None:
+                raise PublicReadError("unexpected_tournament_scope")
+            base += "/portfolio/fills"
+        if cursor is not None:
+            query["cursor"] = cursor
+        return base + "?" + urlencode(query)
+    if tournament_id is not None or cursor is not None:
+        raise PublicReadError("unexpected_history_parameters")
     if endpoint is TournamentEndpoint.MARKET_DETAIL:
         if not isinstance(market_id, str) or re.fullmatch(r"[0-9]{1,20}", market_id) is None:
             raise PublicReadError("invalid_tournament_market")
         return f"{base}/markets/{market_id}"
     if market_id is not None:
         raise PublicReadError("unexpected_tournament_market")
+    if endpoint is TournamentEndpoint.INFO:
+        return base
     return base + (
         "/markets?limit=100" if endpoint is TournamentEndpoint.MARKETS else "/portfolio/positions"
     )
@@ -42,11 +85,22 @@ class TournamentReadTransport:
     credential: ApiCredential = field(repr=False)
 
     def get(
-        self, endpoint: TournamentEndpoint, slug: str, market_id: str | None = None
+        self,
+        endpoint: TournamentEndpoint,
+        slug: str,
+        market_id: str | None = None,
+        *,
+        tournament_id: str | None = None,
+        cursor: str | None = None,
     ) -> PublicResponse:
-        url = tournament_url(endpoint, slug, market_id)
+        url = tournament_url(endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor)
         if not isinstance(self.credential, ApiCredential):
             raise PublicReadError("invalid_tournament_credential")
+        budget = read_budget(self.credential)
+        try:
+            budget.wait()
+        except RuntimeError:
+            raise PublicReadError("read_budget_unavailable") from None
         opener = urllib.request.build_opener(_NoRedirect())
         request = urllib.request.Request(
             url,
@@ -65,6 +119,8 @@ class TournamentReadTransport:
         except urllib.error.HTTPError as exc:
             status = exc.code
             exc.close()
+            if status == 429:
+                budget.cooldown()
             return PublicResponse(status, b"")
         except (OSError, urllib.error.URLError):
             raise PublicReadError("network_unavailable") from None

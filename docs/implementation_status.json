@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "MICRO-DATA-07 public Polymarket snapshot stream integration; durable multi-market recorder and sustained shadow remain next",
+  "active_workstream": "Durable bounded live capture/replay and recovery verified; feed gap elimination, atomic account reconciliation and raw source recording remain next",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -35,7 +35,11 @@
     "MICRO-DATA-05",
     "MICRO-SHADOW-01",
     "MICRO-DATA-06",
-    "MICRO-DATA-07"
+    "MICRO-DATA-07",
+    "MICRO-DATA-08",
+    "MICRO-SHADOW-02",
+    "MICRO-EXEC-04",
+    "MICRO-AWS-01"
   ],
   "completed_macro_checkpoints": [
     {
@@ -67,12 +71,18 @@
       "id": "MACRO-LEARN-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
       "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS_BY_DELEGATION"
+    },
+    {
+      "id": "MACRO-DATA-02",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "PENDING_USER_REVIEW"
     }
   ],
   "pending_user_reviews": [
     "MACRO-ALPHA-01",
     "MACRO-FINANCE-01",
-    "MACRO-SIM-01"
+    "MACRO-SIM-01",
+    "MACRO-DATA-02"
   ],
   "blocked_safety_gates": [
     "live_orders",
@@ -81,19 +91,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1133,
-    "coverage_percent": "95.82",
+    "tests_passed": 1198,
+    "coverage_percent": "96.16",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-DATA-07 PASS_WITH_LIMITATIONS",
+    "checkpoint": "MACRO-DATA-02 PASS_WITH_LIMITATIONS / PENDING_USER_REVIEW",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 123,
+    "type_checked_files": 144,
     "dependency_audit": "Strict hash-verified audit passed in MICRO-DATA-06; lockfile unchanged",
-    "remote_ci": "Merged PR #12 both CI runs passed; current public-stream checkpoint pending push",
+    "remote_ci": "Merged PR #13; durable capture checkpoint awaiting push/CI",
     "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "ca2b48f",
-    "working_tree": "codex/polymarket-public-stream: public stream driver, fresh token identity gate and three-venue pilot; preparing checkpoint"
+    "base_commit": "4532ce5",
+    "working_tree": "codex/shadow-runtime-recovery; durable capture, replay, account diagnostics and review-only infrastructure"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -102,7 +112,6 @@
   },
   "current_model_version": "reference-midpoint-logodds-uncertainty-edge-v1 (uncalibrated research estimator)",
   "known_issues": [
-    "Venue metadata and rules have not been refreshed",
     "Remote CI status is tracked on the review pull request",
     "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
     "Initial reference blend is uncalibrated and its typed parameters are not yet wired to the application TOML configuration",
@@ -112,7 +121,6 @@
     "Portfolio scenario completeness and semantic group assignments remain caller assertions; configured group coverage is enforced",
     "Recorded simulation rebuilds timing and market state by full replay; account-only snapshots do not resume a live worker",
     "Mapping state, reconciled account assertions, scenario proof, and maker estimates remain caller-supplied; requested quantity is bounded by fractional Kelly and risk caps; outputs are not live trading authority",
-    "Durable account snapshots and exact restart comparisons are local SQLite primitives; no venue transport or authenticated response parser populates them",
     "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; fake order responses model behavior rather than the complete response schema",
     "Recorded simulation starts flat, uses synthetic canonical evidence and explicit synthetic fees; maker intents wait without integrated resting-flow evidence",
     "Simulation snapshots retain cumulative order history; local no-op-heavy resource profile is not a production soak or busy-market SLO",
@@ -126,21 +134,29 @@
     "New AWS experience restricts Regional resources to the assigned project Region; confirm us-east-2 in AWS Settings before deployment; user selected HIGH AWS guidance",
     "User-authorized Secrets Manager retrieval and scoped Susquehanna book/positions reads succeeded; engine-versioned books normalize fresh, legacy/database books remain degraded",
     "Three actual Susquehanna samples passed blocked shadow/replay smoke under a synthetic policy with mapping disabled; not sustained three-venue readiness or real account reconciliation",
-    "GET-only transports are initial bounded primitives, not a complete heartbeat/rate-limit/circuit-breaker service; tournament catalog pagination, durable raw/normalized live recorder and worker restart recovery remain unfinished",
     "Kalshi live snapshot omitted source timestamp and remains degraded; no synthetic source freshness is asserted",
     "Polymarket public REST metadata/book and market WebSocket now verified; conservative relevant-price-change resubscription is bounded and not sustained incremental depth synchronization",
     "One 35-second three-venue pilot received six Kalshi live deltas, seven Susquehanna REST snapshots and eight Polymarket recovery snapshots; no real account reconciliation or whole-system shadow readiness",
     "Optional Polymarket feature broadcasts produced a condition mismatch in a later pilot and were disabled; unknown condition/token events remain fail-closed",
-    "Durable live recording, restartable multi-market worker and fresh mapping rule approval remain unfinished"
+    "Canonical live journals, verified backups, bounded local archives and crash recovery are implemented; original sanitized wire/source recording and adapter replay from that evidence are still missing",
+    "One worker supports at most four selected contracts; no sustained 237-contract feed coverage or multiplexed shared subscription service",
+    "Shared Susquehanna budget is process-local (80 reads per rolling minute); operate one worker per credential; concurrent processes require a shared limiter",
+    "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
+    "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
+    "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
+    "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; atomic cash/position checkpoint and economic ledger/lifecycle proof are still absent",
+    "CloudFormation and systemd artifacts passed local checks only; no resources deployed, no Linux unattended restart, remote archive restore, clock or alert delivery acceptance",
+    "Local completed-segment heartbeat is not a per-feed health or readiness signal; original raw recordings and application CloudWatch alarms remain unfinished"
   ],
   "next_independent_tasks": [
-    "Add durable sanitized raw/normalized live recording and deterministic replay of captured inputs",
-    "Resolve verified Polymarket incremental depth semantics to reduce snapshot-only recovery churn",
-    "Refresh mapping metadata/settlement rules and expand market coverage",
-    "Integrate real account reconciliation, then sustained whole-system shadow/replay testing",
-    "Prepare AWS infrastructure definitions without deployment; retain pending reviews and safety gates"
+    "Record sanitized original venue source events and replay adapter parsing from captured inputs",
+    "Resolve officially verified Polymarket incremental depth semantics and eliminate unreconciled gaps",
+    "Refresh scoped settlement rules and validate mapping equivalence before approval",
+    "Obtain atomic account/economic-ledger proof and integrate exact real-account reconciliation",
+    "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
+    "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
   ],
-  "updated_at": "2026-10-01T05:36:27.835743+00:00",
+  "updated_at": "2026-10-01T16:30:53.876810+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -205,5 +221,172 @@
       "last_fault": null,
       "connections_closed": true
     }
+  },
+  "durable_capture_evidence": {
+    "single_15m": {
+      "all_backup_replays_identical": true,
+      "configured_seconds": 900,
+      "connection_failures": 0,
+      "decision_reasons": {
+        "mapping_unapproved": 405
+      },
+      "decisions": 405,
+      "events": 1062,
+      "fresh_at_receipt_5s": {
+        "kalshi": 1,
+        "polymarket": 170,
+        "susq": 172
+      },
+      "gap_events": 252,
+      "observations": {
+        "kalshi": 56,
+        "polymarket": 177,
+        "susq": 172
+      },
+      "orders_submitted": 0,
+      "polymarket_resyncs": 164,
+      "result_sha256": "5bbe2caf9dfd374194b4f7971affd46f7f5ef794bc994e36c439882c17e933b8",
+      "segments": 15,
+      "shadow_ready": false,
+      "source_age_ms": {
+        "kalshi": {
+          "maximum": 4,
+          "p50": -12,
+          "p95": 0
+        },
+        "polymarket": {
+          "maximum": 24998,
+          "p50": 1066,
+          "p95": 3849
+        },
+        "susq": {
+          "maximum": 130,
+          "p50": 16,
+          "p95": 77
+        }
+      }
+    },
+    "two_market_3m": {
+      "all_backup_replays_identical": true,
+      "configured_seconds": 180,
+      "connection_failures": 0,
+      "decision_reasons": {
+        "mapping_unapproved": 179
+      },
+      "decisions": 179,
+      "events": 470,
+      "fresh_at_receipt_5s": {
+        "kalshi": 2,
+        "polymarket": 81,
+        "susq": 71
+      },
+      "gap_events": 112,
+      "observations": {
+        "kalshi": 27,
+        "polymarket": 81,
+        "susq": 71
+      },
+      "orders_submitted": 0,
+      "polymarket_resyncs": 78,
+      "result_sha256": "726f14be7520f202f0d2b033e6177477bcd4d53c56bbc0d7eb00a90d6bd02284",
+      "segments": 3,
+      "shadow_ready": false,
+      "source_age_ms": {
+        "kalshi": {
+          "maximum": 65,
+          "p50": -16,
+          "p95": 4
+        },
+        "polymarket": {
+          "maximum": 3276,
+          "p50": 610,
+          "p95": 2600
+        },
+        "susq": {
+          "maximum": 86,
+          "p50": 15,
+          "p95": 31
+        }
+      }
+    },
+    "final_periodic_60s": {
+      "events": 110,
+      "decisions": 75,
+      "replay_identical": true,
+      "result_sha256": "bc7f11de624212ec63662ea03b97599b9600a195690f269e4f7018224b95620b",
+      "streams": [
+        {
+          "connection_closed": true,
+          "connections": 1,
+          "degraded_observations": 0,
+          "failures": 0,
+          "healthy_observations": 1,
+          "last_fault": null,
+          "mapping_approved": false,
+          "normalized_observations": 1,
+          "order_submission_available": false,
+          "resyncs": 0,
+          "snapshots": 1,
+          "subscriptions": 1,
+          "updates": 0,
+          "venue": "kalshi"
+        },
+        {
+          "connection_closed": true,
+          "connections": 2,
+          "degraded_observations": 0,
+          "failures": 2,
+          "healthy_observations": 2,
+          "last_fault": "susq_connection_unavailable",
+          "mapping_approved": false,
+          "normalized_observations": 2,
+          "order_submission_available": false,
+          "resyncs": 0,
+          "snapshots": 2,
+          "subscriptions": 2,
+          "updates": 0,
+          "venue": "susq"
+        },
+        {
+          "connection_closed": true,
+          "connections": 13,
+          "degraded_observations": 0,
+          "failures": 0,
+          "healthy_observations": 13,
+          "last_fault": "polymarket_depth_resnapshot_required",
+          "mapping_approved": false,
+          "normalized_observations": 13,
+          "order_submission_available": false,
+          "resyncs": 13,
+          "snapshots": 13,
+          "subscriptions": 13,
+          "updates": 0,
+          "venue": "polymarket"
+        }
+      ],
+      "shadow_ready": false
+    }
+  },
+  "live_account_evidence": {
+    "account_reconciled": false,
+    "checks": {
+      "active_member": true,
+      "cash_matches_seed": true,
+      "cash_unchanged": true,
+      "enrolled_member": true,
+      "fills_unchanged": false,
+      "orders_unchanged": false,
+      "positions_unchanged": true,
+      "shared_history_checkpoint": false,
+      "tournament_active": true,
+      "within_read_budget": true
+    },
+    "fills": 0,
+    "orders": 0,
+    "positions": 0,
+    "flat_seed_account_verified": false,
+    "history_complete": true,
+    "stable_bracketed_reads": false,
+    "reason": "atomic_account_checkpoint_and_economic_ledger_proof_required"
   }
 }

@@ -1273,3 +1273,50 @@ mapping refresh, account reconciliation and sustained shadow.
 
 Final rebuilt-wheel smoke PASS: isolated install, repeated-process foundation-v1
 replay baseline, config checks and live rejection. Secret scan/diff whitespace PASS.
+
+## 2026-10-01 — durable capture/recovery and review-only AWS definitions
+
+MICRO-DATA-08, MICRO-SHADOW-02, MICRO-EXEC-04 and MICRO-AWS-01:
+**PASS WITH LIMITATIONS**. MACRO-DATA-02 integration boundary:
+**PASS WITH LIMITATIONS / PENDING USER REVIEW**; guide
+`docs/reviews/MACRO-DATA-02.md`. No deployment or orders.
+
+Changed: isolated multi-market canonical journal capture, periodic real-clock
+blocked evaluations, durable export/backup and exact replay comparison, bounded
+compressed local archive/restore, private heartbeat and disk reserve; scoped
+account/history and rule diagnostics; shared process-local tournament read budget;
+review-only Region-bound CloudFormation and systemd supervision/runbook.
+
+Full gate: 1,198 tests, 96.16% branch-aware coverage (95% floor), strict mypy on
+144 files, Ruff, secret scan, all saved replay baselines and mapping audit PASS.
+Final offline build, fresh installed-wheel smoke and pinned local cfn-lint PASS.
+Failure evidence includes abrupt subprocess termination mid-transaction,
+contention/corruption/tampering, archive traversal/oversize/duplicate/checksum,
+low disk, source clock preservation, multi-market isolation and storage-fault
+cancellation of every feed. Dependencies/lockfile unchanged from strict audit.
+
+Live 15-minute single-market evidence: 1,062 events, 405 mapping-blocked decisions,
+15 matching backup replays, zero connection failures, 164 Polymarket resnapshots.
+Three-minute two-market: 470 events, 179 blocked decisions, three equal backup
+replays, zero failures, 78 resnapshots. Both place zero orders. Current official
+API/rules rechecked, including 100 reads/min standard budget and 60-second 429
+cooldown. Two AL-02 identities match fresh metadata, but rules remain unapproved.
+
+AWS session renewal required direct browser sign-in and succeeded. Final periodic
+60-second capture: 110 events, 75 decisions, identical restored replay, two
+Susquehanna connection failures and 13 Polymarket resnapshots. Account retry
+initially failed network-unavailable. These are unresolved faults, not readiness.
+
+Limitations: no sanitized original source-wire journal; no atomic real account
+checkpoint/economic ledger proof; process-local limiter and four-contract cap;
+full registry rule validation, configuration/model loader and sustained learning
+remain incomplete. Canonical restart obtains fresh snapshots. Local heartbeat
+is not a feed SLO. Linux unattended supervision, remote archive recovery and
+clock/alerts need deployment approval and real acceptance tests. MACRO-SHADOW-01,
+MICRO-AWS-02/03 and MACRO-AWS-01 are not complete. Prior personal reviews and all
+safety gates remain pending. Next: source evidence, gap reduction, account proof,
+rule equivalence and safe wider whole-system shadow testing.
+
+Final account retry succeeded: enrolled member and active tournament, zero
+orders/fills/positions; history checkpoint changed between reads. Account
+reconciliation remains false. No private balances or identifiers recorded.

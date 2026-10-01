@@ -12,16 +12,33 @@ from susqali.adapters.public_http import (
     PublicReadError,
     PublicTransport,
 )
-from susqali.adapters.streaming import StreamResult, message_object, validate_duration
+from susqali.adapters.streaming import (
+    InvalidationObserver,
+    QuoteObserver,
+    StreamResult,
+    ignore_invalidation,
+    ignore_quote,
+    message_object,
+    validate_duration,
+)
 from susqali.domain.values import MarketKey, Office, Party
+
+_DEFAULT_MARKET = MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.DEMOCRATIC)
 
 
 async def probe_polymarket_stream(
-    *, duration_seconds: int, transport: PublicTransport | None = None
+    *,
+    duration_seconds: int,
+    transport: PublicTransport | None = None,
+    on_quote: QuoteObserver = ignore_quote,
+    on_invalidate: InvalidationObserver = ignore_invalidation,
+    market_id: str = "1280801",
+    expected_title: str = "Will the Democratic Party win the AL-02 House seat?",
+    market: MarketKey = _DEFAULT_MARKET,
 ) -> StreamResult:
     validate_duration(duration_seconds)
     client = transport if transport is not None else PublicHttpTransport()
-    response = await asyncio.to_thread(client.get, PublicEndpoint.POLYMARKET_MARKET, "1280801")
+    response = await asyncio.to_thread(client.get, PublicEndpoint.POLYMARKET_MARKET, market_id)
     if response.status != 200:
         raise PublicReadError("polymarket_metadata_unavailable")
     raw_metadata = message_object(response.body)
@@ -41,15 +58,14 @@ async def probe_polymarket_stream(
     ):
         raise PublicReadError("polymarket_metadata_unusable")
     metadata = parse_market(response.body)
-    if (
-        metadata.market_id.value != "1280801"
-        or metadata.question != "Will the Democratic Party win the AL-02 House seat?"
-    ):
+    if metadata.market_id.value != market_id or metadata.question != expected_title:
         raise PublicReadError("polymarket_metadata_identity_mismatch")
     return await run_polymarket_stream(
+        on_quote=on_quote,
+        on_invalidate=on_invalidate,
         token_id=metadata.yes_token_id,
         condition_id=metadata.condition_id,
         sibling_token_id=metadata.no_token_id,
-        market=MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.DEMOCRATIC),
+        market=market,
         duration_seconds=duration_seconds,
     )
