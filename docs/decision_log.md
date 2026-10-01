@@ -678,3 +678,19 @@ remainders prevent that inference. Require persisted submission evidence and
 complete exact lifecycle totals before resolving UNKNOWN. This is read-boundary
 work, with no new live authority. Source: https://sig.thesuper.market/api/v1/docs
 (current OpenAPI SHA256 8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c).
+
+## 2026-10-01 — D056: independent purchase proof without lifecycle authority
+
+Implement the supported completed one-side BUY accounting path first. Require
+complete stable scoped history, one exact opening deposit, corroborating economic
+trade fingerprints and fill-derived cash/position cost. Official fill prices are
+YES-denominated; NO effective cost is the complement. Economic transaction price
+denomination is not explicit, so corroborate against the documented fill value
+or complement and reject ambiguous matches rather than assuming its meaning.
+Source: https://sig.thesuper.market/api/v1/docs (current OpenAPI digest in D055).
+
+Keep purchase proof diagnostic and private: persist normalized snapshots only,
+never erase unresolved local orders, and never mark full account reconciliation
+or grant execution authority. Sells, netting, settlements, fees, collateral,
+immutable event-history validation and full order lifecycle require subsequent
+work. Nonflat validation so far is synthetic, not a live trade experiment.
