@@ -97,13 +97,13 @@
     "checkpoint": "MACRO-DATA-02 PASS_WITH_LIMITATIONS / PENDING_USER_REVIEW",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 144,
-    "dependency_audit": "Strict hash-verified audit passed in MICRO-DATA-06; lockfile unchanged",
-    "remote_ci": "Merged PR #13; durable capture checkpoint awaiting push/CI",
+    "dependency_audit": "Both remote CI runs passed strict hash-verified dependency audit for code commit 38c112e; lockfile unchanged",
+    "remote_ci": "PR #14: push run 36892889514 and pull-request run 36892947076 PASS for code commit 38c112e, including strict hash-verified dependency audit; record-only follow-up CI tracked on PR",
     "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
   },
   "current_code_revision": {
     "base_commit": "4532ce5",
-    "working_tree": "codex/shadow-runtime-recovery; durable capture, replay, account diagnostics and review-only infrastructure"
+    "working_tree": "codex/shadow-runtime-recovery; tested code commit 38c112e; draft PR https://github.com/Ali-Kalbouneh/Susqali/pull/14"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -156,7 +156,7 @@
     "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
     "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
   ],
-  "updated_at": "2026-10-01T16:30:53.876810+00:00",
+  "updated_at": "2026-10-01T16:35:29.509351+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -365,6 +365,12 @@
         }
       ],
       "shadow_ready": false
+    },
+    "live_archive_restore": {
+      "events": 110,
+      "chain_sha256": "290da2a14e1651f2228f711c07cec8cd1d94dd4f2ab2ce83f4858db300d99eb4",
+      "blocked_replay_sha256": "46d1c4409247c520891b8c6d6c11b34aacdbba65ec98026534ba524c5a2a7323",
+      "replay_identical": true
     }
   },
   "live_account_evidence": {

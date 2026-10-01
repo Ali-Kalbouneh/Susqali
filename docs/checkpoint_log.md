@@ -1320,3 +1320,9 @@ rule equivalence and safe wider whole-system shadow testing.
 Final account retry succeeded: enrolled member and active tournament, zero
 orders/fills/positions; history checkpoint changed between reads. Account
 reconciliation remains false. No private balances or identifiers recorded.
+
+Code commit 38c112e pushed as draft PR #14. Both remote push/PR CI runs PASS,
+including fresh installed-wheel smoke and strict hash-verified dependency audit.
+Actual 110-event live journal compressed, restored into a fresh directory, chain
+verified and blocked replay digest matched the original. Personal review prompt
+issued for MACRO-DATA-02; safe independent verification continued while pending.
