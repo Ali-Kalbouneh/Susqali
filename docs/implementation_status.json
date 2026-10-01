@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 4,
-  "active_workstream": "Offline application integration; MACRO-LEARN-01 recorded research review pending",
+  "active_workstream": "Offline application integration; MACRO-LEARN-01 reviewed by user delegation",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -60,14 +60,13 @@
     {
       "id": "MACRO-LEARN-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS_BY_DELEGATION"
     }
   ],
   "pending_user_reviews": [
     "MACRO-ALPHA-01",
     "MACRO-FINANCE-01",
-    "MACRO-SIM-01",
-    "MACRO-LEARN-01"
+    "MACRO-SIM-01"
   ],
   "blocked_safety_gates": [
     "live_orders",
@@ -79,7 +78,7 @@
     "tests_passed": 943,
     "coverage_percent": "96.05",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-REVIEW-06_PASS_WITH_LIMITATIONS; MACRO-LEARN-01_REVIEW_PENDING; isolated staged scope",
+    "checkpoint": "MICRO-REVIEW-06_PASS_WITH_LIMITATIONS; MACRO-LEARN-01_DELEGATED_REVIEW_ACCEPTED_WITH_LIMITATIONS; isolated staged scope",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 96,
     "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-06",
@@ -123,5 +122,5 @@
     "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
     "Refresh each mapping's live metadata and settlement rules before any mapping approval"
   ],
-  "updated_at": "2026-10-01T03:59:48.452538Z"
+  "updated_at": "2026-10-01T04:02:27.870348Z"
 }

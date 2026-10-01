@@ -439,3 +439,13 @@ identity includes dataset and minimum-sample policy because changing that policy
 changes confidence and warning semantics. Terminal rejection suppression still
 uses stable hypothesis identity across versions. These corrections do not grant
 promotion or execution authority.
+
+
+## 2026-10-01 — D036: user-delegated MACRO-LEARN-01 review
+
+The user explicitly instructed Codex to perform the pending review on their
+behalf. This later instruction supersedes the personal-review requirement for
+MACRO-LEARN-01 only. Record the reviewer as Codex by user delegation and accept
+the offline capability with documented limitations. Do not interpret delegation
+as personal code inspection, approval of other pending checkpoints, model
+promotion, live orders, canary trading, credentials or infrastructure authorization.

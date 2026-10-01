@@ -1001,3 +1001,28 @@ heuristic proposal confidence policy. Sparse synthetic evidence, caller-asserted
 training provenance, missing horizons/equity marks, and no automatic promotion
 remain explicit limitations. Safe offline application integration may continue;
 live orders, model promotion, credentials and cloud/deployment gates stay closed.
+
+
+## 2026-10-01 — MACRO-LEARN-01 delegated checkpoint review
+
+At the user's explicit request, Codex performed the pending review of commit
+0d38080 on the user's behalf. Status: REVIEWED_ACCEPTED_WITH_LIMITATIONS_BY_DELEGATION.
+No additional blocking defect was found in the offline research scope.
+
+Reviewed measurement availability and fee accounting, proposal confidence and
+version identity, frozen challenger boundaries, missing-data reporting, and
+promotion controls. Availability-time joins are conservative and cannot backdate
+quotes. Proposal confidence is a capped ranking heuristic, not a probability of
+profit or statistical confidence; observation counts are not independent market
+samples. Synthetic results and incomplete markouts cannot establish profitability.
+Challengers share cost reservations and risk policy; no replay/miner path promotes
+a model or grants execution authority.
+
+Verification: 119 focused integration, measurement, temporal, challenger, and
+hypothesis-governance tests PASS in the isolated committed-code copy. The prior
+943-test full suite, build and wheel smoke remain the full validation baseline.
+No code changed during this delegated review. Concurrent application changes
+were excluded. MACRO-LEARN-01's review is complete by explicit delegation, not
+represented as a personal inspection by the user. Other pending checkpoints
+and all live-order, canary/promotion, credential, cloud and deployment gates are
+unchanged. Continue safe offline application integration.
