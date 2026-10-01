@@ -1557,3 +1557,42 @@ Regression tests distinguish engine movement from new orders/fills and reject
 checkpoint regression. Expected/observed mismatch, missing opening deposit,
 fee activity, changed/future deposits, corrupt persistence and symlink paths fail
 closed; a fresh store recovers the exact normalized opening state.
+
+## 2026-10-01 — deployed fb72722 acceptance follow-up
+
+Both CI jobs passed (36910969872 / 36910975422), including dependency audit;
+the fresh installed-wheel smoke passed. Explicit initial-account reconciliation
+passed on AWS twice in independent processes, recovering private normalized
+state at revisions 1 and 2. Complete opening-deposit history, stable cash, empty
+orders/fills/positions, zero collateral and nonregressing projection checkpoints
+passed within the shared read budget. Database mode is 0600. Scope remains
+flat_seed_only: traded-account reconciliation and live-order authority are absent.
+Evidence: SSM 2d4d10d9-4b51-41c4-9a12-b9bed882460d and
+24448632-1fd7-4a03-91cc-7efd78096e57.
+
+Actual S3 download of segment 5b20380668584b78850bf7999b887c32 passed archive
+checksum, restore, saved-policy validation and exact original blocked replay
+digest validation. Archive SHA256: 1ca12b17fe699b771fb136fc016504caae059900ba173e54c0d934f443b17485.
+Hypothetical-account context remained explicit. These close the initial-account
+and policy-archive runtime acceptance tasks; feed health, traded-account ledger,
+semantic mappings, calibrated strategy, sustained shadow and canary remain open.
+
+## 2026-10-01 — continuous Polymarket depth recovery follow-up
+
+Status: LOCAL PASS; AWS runtime acceptance pending. Keep the public market
+WebSocket open during authoritative REST book refresh after target price-change
+or best-bid/ask hints. Invalidate first, require exact token/condition identity
+and a snapshot timestamp at least the latest pending hint and previous book.
+Coalesce burst hints while allowing at most one public GET per second per market.
+REST uses one attempt and a bounded timeout; failures reconnect fail closed.
+Preserve actual venue/receipt clocks and sanitized REST evidence. Frames buffered
+before the authoritative snapshot remain recorded but cannot roll state back.
+Metadata changes still require a fresh subscription and metadata validation.
+No arithmetic update semantics or source freshness is invented. Control-source
+coverage and sustained network acceptance remain incomplete.
+
+Verification: scripts/check.py PASS: 1,368 tests, 95.57% coverage, strict mypy
+on 159 files, Ruff, secret/config/mapping checks and deterministic replay. Focused
+cases cover retained sockets, burst coalescing, stale/wrong-identity/malformed
+REST responses, HTTP failure, network failure and source privacy/recovery.
+Offline deployable sdist/wheel build and fresh installed-wheel smoke PASS.

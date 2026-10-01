@@ -41,7 +41,8 @@
     "MICRO-EXEC-04",
     "MICRO-AWS-01",
     "MICRO-AWS-02",
-    "MICRO-SHADOW-03"
+    "MICRO-SHADOW-03",
+    "MICRO-EXEC-05"
   ],
   "completed_macro_checkpoints": [
     {
@@ -87,15 +88,15 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1358,
-    "coverage_percent": "95.60",
+    "tests_passed": 1368,
+    "coverage_percent": "95.57",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 159,
-    "dependency_audit": "Both 1c16517 CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 1c16517 push 36910111769 and pull request 36910119437 PASS; seed reconciliation follow-up CI pending",
-    "build": "Offline sdist/wheel build PASS; follow-up installed-wheel smoke recorded in checkpoint log"
+    "dependency_audit": "Both fb72722 CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 fb72722 push 36910969872 and pull request 36910975422 PASS",
+    "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
     "base_commit": "799cc2e",
@@ -110,7 +111,7 @@
   "known_issues": [
     "Remote CI status is tracked on the review pull request",
     "MACRO-DATA-01 used synthetic offline recordings and proved replay fold recovery, not network reconnect; no integrated production strategy, fills, durable portfolio state, or recovery",
-    "Reference blend remains uncalibrated; schema-2 typed valuation parameters are now wired to capture replay and policy-linked archives are locally tested, with runtime acceptance pending",
+    "Reference blend remains uncalibrated; schema-2 typed valuation parameters are now wired to capture replay and policy-linked archives passed actual S3 download and exact policy/replay restoration",
     "Edge mapping approval is a caller-supplied pure calculation gate, not tied to registry approval",
     "Internal millionth prices and whole shares require venue-boundary validation",
     "Secret scan uses limited patterns, not comprehensive secret detection",
@@ -125,7 +126,7 @@
     "Markout joins may scale quadratically; per-fill horizon marks remain separate from detector attribution summaries",
     "Hypothesis miner covers reference-value execution review, not every strategy family; observed capacity is per dataset and confidence is heuristic",
     "Recorded research is an explicitly invoked offline loop, not a sustained live-data learning service",
-    "Research cash/cost/measurement TOML is integrated; general frozen-model CLI loader and production valuation/risk parameter configuration remain unfinished",
+    "Research cash/cost/measurement TOML is integrated; typed valuation configuration is wired into capture replay; general frozen-model loading and production risk integration remain unfinished",
     "New AWS experience restricts Regional resources to the assigned project Region; confirm us-east-2 in AWS Settings before deployment; user selected HIGH AWS guidance",
     "User-authorized Secrets Manager retrieval and scoped Susquehanna book/positions reads succeeded; engine-versioned books normalize fresh, legacy/database books remain degraded",
     "Three actual Susquehanna samples passed blocked shadow/replay smoke under a synthetic policy with mapping disabled; not sustained three-venue readiness or real account reconciliation",
@@ -144,14 +145,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Deploy tested sanitized source recording, verify actual remote retention/replay, and cover remaining source control/gap frames",
-    "Resolve officially verified Polymarket incremental depth semantics and eliminate unreconciled gaps",
-    "Refresh scoped settlement rules and validate mapping equivalence before approval",
-    "Obtain atomic account/economic-ledger proof and integrate exact real-account reconciliation",
-    "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
-    "Retain and restore sanitized original source evidence; finish AWS operating acceptance and personal infrastructure review; live orders and external execution remain blocked"
+    "Fix Polymarket depth recovery without repeated WebSocket resubscriptions; preserve actual source clocks and fail closed on invalid snapshots",
+    "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
+    "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
+    "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
+    "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
+    "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T17:29:39.724752+00:00",
+  "updated_at": "2026-10-01T19:47:05.388798+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -395,8 +396,8 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "1f45f716add6175b8a9133834561ebdf3e59ca73",
-    "operations_revision": "f034567",
+    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "operations_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
     "inbound_ports": [],
@@ -416,7 +417,7 @@
     "feeds_healthy": false,
     "shadow_ready": false,
     "order_submission_available": false,
-    "tests": 1290,
+    "tests": 1358,
     "source_wire_retention_verified": false
   },
   "source_recording_evidence": {
@@ -519,7 +520,7 @@
     "polymarket_rules_sha256": "3c4ef9b0f8c351ab0325600ce576d3770dab747abb17b2f43edbcb0080721920"
   },
   "capture_policy_archive_evidence": {
-    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "status": "DEPLOYED_ACTUAL_S3_DOWNLOAD_POLICY_AND_REPLAY_RESTORE_VERIFIED",
     "research_schema": 2,
     "archive_schema": 3,
     "typed_exact_valuation_parameters": true,
@@ -530,11 +531,16 @@
     "unknown_authority_fields_rejected": true,
     "parameters_untrained": true,
     "source_replay_self_contained": false,
-    "tests": 1345,
-    "coverage_percent": "95.57"
+    "tests": 1358,
+    "coverage_percent": "95.60",
+    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "segment": "5b20380668584b78850bf7999b887c32",
+    "archive_sha256": "1ca12b17fe699b771fb136fc016504caae059900ba173e54c0d934f443b17485",
+    "research_config_hash": "86ee6fb2255f0d227031d49fa9c1fa5b9da3a04340d1c17bf9db6ced911fff17",
+    "ssm_command_id": "24448632-1fd7-4a03-91cc-7efd78096e57"
   },
   "seed_reconciliation_evidence": {
-    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "status": "DEPLOYED_INITIAL_FLAT_ACCOUNT_AND_FRESH_PROCESS_RECOVERY_VERIFIED",
     "scope": "flat_seed_only",
     "engine_checkpoint_progress_distinct_from_account_rows": true,
     "regressing_checkpoint_rejected": true,
@@ -546,6 +552,34 @@
     "default_diagnostic_account_reconciled": false,
     "order_submission_available": false,
     "tests": 1358,
-    "coverage_percent": "95.60"
+    "coverage_percent": "95.60",
+    "application_revision": "fb7272276185bf85b42d591f081ad4cff3196ba4",
+    "account_reconciled": true,
+    "seed_state_revision": 2,
+    "stable_bracketed_reads": true,
+    "within_read_budget": true,
+    "ssm_command_ids": [
+      "2d4d10d9-4b51-41c4-9a12-b9bed882460d",
+      "24448632-1fd7-4a03-91cc-7efd78096e57"
+    ]
+  },
+  "polymarket_recovery_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "continuous_socket_retained_during_depth_refresh": true,
+    "public_rest_snapshot_only": true,
+    "rest_requests_per_market_per_second_maximum": 1,
+    "burst_hints_coalesced": true,
+    "identity_and_hint_timestamp_floor_enforced": true,
+    "source_and_receipt_clocks_preserved": true,
+    "buffered_pre_snapshot_books_retained_without_rollback": true,
+    "incremental_delta_semantics_assumed": false,
+    "tests": 1368,
+    "coverage_percent": "95.57",
+    "limitations": [
+      "AWS runtime acceptance pending",
+      "Price-change and other control-frame recording remains incomplete",
+      "No sustained busy-market or full-market acceptance"
+    ],
+    "sanitized_rest_recording_local_tested": true
   }
 }

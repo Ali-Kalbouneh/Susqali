@@ -74,4 +74,13 @@ async def probe_polymarket_stream(
         market=market,
         duration_seconds=duration_seconds,
         continuous=continuous,
+        book_transport=(
+            (
+                transport
+                if transport is not None
+                else PublicHttpTransport(timeout_seconds=3, attempts=1)
+            )
+            if continuous
+            else None
+        ),
     )

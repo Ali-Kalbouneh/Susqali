@@ -1,4 +1,4 @@
-"""Public one-token CLOB stream; uncertain incremental depth triggers resubscription."""
+"""Public CLOB stream with bounded authoritative snapshot recovery."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from datetime import datetime
 from websockets.exceptions import WebSocketException
 
 from susqali.adapters.normalize import from_polymarket_book
-from susqali.adapters.polymarket.book import PolymarketBook, parse_book
+from susqali.adapters.polymarket.book import PolymarketBook, _time, parse_book
+from susqali.adapters.public_http import PublicEndpoint, PublicTransport
 from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
@@ -70,6 +71,7 @@ async def run_polymarket_stream(
     sibling_token_id: Identifier | None = None,
     duration_seconds: int = 30,
     continuous: bool = False,
+    book_transport: PublicTransport | None = None,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
     on_source: SourceObserver = ignore_source,
@@ -95,6 +97,7 @@ async def run_polymarket_stream(
     connections = subscriptions = snapshots = updates = resyncs = failures = 0
     quotes = QuoteWindow(continuous=continuous)
     fault = None
+    last_rest_read = float("-inf")
     while (
         time.monotonic() < deadline
         and (continuous or failures < 3)
@@ -102,6 +105,9 @@ async def run_polymarket_stream(
         and (continuous or connections < 30)
     ):
         book: PolymarketBook | None = None
+        refresh_required = False
+        refresh_floor: datetime | None = None
+        rest_barrier: datetime | None = None
         try:
             async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
                 async with connector(POLYMARKET_WS_URL, {}) as ws:
@@ -126,6 +132,45 @@ async def run_polymarket_stream(
                             await ws.send("PING")
                             awaiting_pong = True
                             heartbeat = now + 10
+                        if refresh_required and now >= last_rest_read + 1:
+                            assert book_transport is not None
+                            last_rest_read = now
+                            response = await asyncio.wait_for(
+                                asyncio.to_thread(
+                                    book_transport.get,
+                                    PublicEndpoint.POLYMARKET_BOOK,
+                                    token_id.value,
+                                ),
+                                timeout=4,
+                            )
+                            if response.status != 200:
+                                raise StreamError("polymarket_snapshot_unavailable")
+                            incoming = parse_book(response.body, expected_token_id=token_id)
+                            observed = clock()
+                            if incoming.market_id != condition_id:
+                                raise StreamError("polymarket_condition_mismatch")
+                            on_source("polymarket_rest", response.body, observed, connections)
+                            if refresh_floor is None or incoming.timestamp < refresh_floor:
+                                raise StreamError("polymarket_recovery_snapshot_regressed")
+                            if (
+                                book is not None
+                                and incoming.timestamp == book.timestamp
+                                and (incoming.bids != book.bids or incoming.asks != book.asks)
+                            ):
+                                raise StreamError("polymarket_book_version_conflict")
+                            quote = from_polymarket_book(
+                                incoming, market=market, received_timestamp=observed
+                            )
+                            on_quote(quote, "snapshot")
+                            quotes.append(quote)
+                            snapshots += 1
+                            if not counted_subscription:
+                                subscriptions += 1
+                                counted_subscription = True
+                            book = incoming
+                            rest_barrier = incoming.timestamp
+                            refresh_required = False
+                            fault = None
                         if book is None and now >= initial_deadline:
                             raise StreamError("polymarket_initial_snapshot_timeout")
                         try:
@@ -133,7 +178,11 @@ async def run_polymarket_stream(
                                 ws.recv(),
                                 timeout=max(
                                     0.001,
-                                    min(heartbeat, initial_deadline if book is None else deadline)
+                                    min(
+                                        heartbeat,
+                                        initial_deadline if book is None else deadline,
+                                        last_rest_read + 1 if refresh_required else deadline,
+                                    )
                                     - now,
                                 ),
                             )
@@ -154,12 +203,33 @@ async def run_polymarket_stream(
                                 on_source(
                                     "polymarket_book", json.dumps(event), observed, connections
                                 )
+                                # Frames buffered before an authoritative REST snapshot cannot
+                                # roll the book back. Preserve their original source evidence.
+                                if rest_barrier is not None and incoming.timestamp < rest_barrier:
+                                    continue
+                                if refresh_required and (
+                                    refresh_floor is None or incoming.timestamp < refresh_floor
+                                ):
+                                    continue
                                 if book is not None and incoming.timestamp < book.timestamp:
                                     resyncs += 1
                                     raise StreamError("polymarket_book_time_regressed")
-                                if incoming == book:
+                                if incoming == book and not refresh_required:
                                     continue
-                                if book is not None and incoming.timestamp == book.timestamp:
+                                if (
+                                    rest_barrier == incoming.timestamp
+                                    and book is not None
+                                    and incoming.bids == book.bids
+                                    and incoming.asks == book.asks
+                                    and incoming.book_hash == book.book_hash
+                                    and not refresh_required
+                                ):
+                                    continue
+                                if (
+                                    book is not None
+                                    and incoming.timestamp == book.timestamp
+                                    and incoming != book
+                                ):
                                     raise StreamError("polymarket_book_version_conflict")
                                 quote = from_polymarket_book(
                                     incoming, market=market, received_timestamp=observed
@@ -171,6 +241,7 @@ async def run_polymarket_stream(
                                 else:
                                     updates += 1
                                 book = incoming
+                                refresh_required = False
                                 if not counted_subscription:
                                     subscriptions += 1
                                     counted_subscription = True
@@ -190,7 +261,16 @@ async def run_polymarket_stream(
                                 if not affects_token:
                                     continue
                                 resyncs += 1
-                                raise _Resnapshot("polymarket_depth_resnapshot_required")
+                                if not continuous or book_transport is None:
+                                    raise _Resnapshot("polymarket_depth_resnapshot_required")
+                                hinted_at = _time(event.get("timestamp"))
+                                refresh_floor = max(
+                                    hinted_at,
+                                    book.timestamp if book is not None else hinted_at,
+                                    refresh_floor if refresh_floor is not None else hinted_at,
+                                )
+                                on_invalidate()
+                                refresh_required = True
                             elif kind in ("tick_size_change", "market_resolved"):
                                 resyncs += 1
                                 raise _MarketChanged("polymarket_metadata_refresh_required")
@@ -200,7 +280,16 @@ async def run_polymarket_stream(
                                 if event.get("asset_id") != token_id.value:
                                     continue
                                 resyncs += 1
-                                raise _Resnapshot("polymarket_depth_resnapshot_required")
+                                if not continuous or book_transport is None:
+                                    raise _Resnapshot("polymarket_depth_resnapshot_required")
+                                hinted_at = _time(event.get("timestamp"))
+                                refresh_floor = max(
+                                    hinted_at,
+                                    book.timestamp if book is not None else hinted_at,
+                                    refresh_floor if refresh_floor is not None else hinted_at,
+                                )
+                                on_invalidate()
+                                refresh_required = True
                             elif kind == "last_trade_price":
                                 if event.get("asset_id") not in allowed_tokens:
                                     raise StreamError("polymarket_token_mismatch")

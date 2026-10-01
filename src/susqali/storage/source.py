@@ -67,7 +67,7 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
             raise JournalError("source_schema_invalid")
         if body.get("type") != kind.replace("kalshi_", "orderbook_"):
             raise JournalError("source_schema_invalid")
-    elif kind == "polymarket_book":
+    elif kind in {"polymarket_book", "polymarket_rest"}:
         allowed = {
             "event_type",
             "market",
@@ -81,7 +81,9 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
             "neg_risk",
             "last_trade_price",
         }
-        if not body.keys() <= allowed or body.get("event_type") != "book":
+        if not body.keys() <= allowed or (
+            body.get("event_type") != "book" if kind == "polymarket_book" else "event_type" in body
+        ):
             raise JournalError("source_schema_invalid")
         for side in ("bids", "asks"):
             levels = body.get(side)
@@ -245,7 +247,7 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
                 or not isinstance(msg["market_id"], str)
             ):
                 raise JournalError("source_schema_invalid")
-        elif kind == "polymarket_book":
+        elif kind in {"polymarket_book", "polymarket_rest"}:
             token = body.get("asset_id")
             if not isinstance(token, str):
                 raise JournalError("source_schema_invalid")

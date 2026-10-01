@@ -644,3 +644,15 @@ cash, no orders/fills/positions or collateral, timely repeated reads and exact
 persisted recovery. Record reconciliation_scope=flat_seed_only. All traded or
 otherwise active accounts still require full economic ledger reconciliation.
 Default probes remain diagnostic and no order-stage authorization is inferred.
+
+## 2026-10-01 — D053: authoritative depth refresh on the existing public socket
+
+Use bounded public REST snapshots to repair uncertain Polymarket incremental
+depth without repeatedly reconnecting continuous capture. Require identity and
+nonregressing hint/book timestamps, invalidate during recovery, coalesce pending
+hints and retain source snapshots. No assumption about nonzero delta assignment
+semantics is required. Thin-market timestamp staleness remains visible.
+Official documentation checked: https://docs.polymarket.com/api-reference/market-data/get-order-book
+and https://docs.polymarket.com/api-reference/rate-limits; the market WebSocket
+schema was checked against https://raw.githubusercontent.com/Polymarket/agent-skills/main/websocket.md.
+This does not approve mappings, model calibration or order submission.

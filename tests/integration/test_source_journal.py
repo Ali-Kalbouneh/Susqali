@@ -35,6 +35,21 @@ def test_sanitized_susq_replays_identically_without_creator_identity(repo_root: 
         exact_json(0.1)
 
 
+def test_public_rest_book_source_roundtrip_excludes_websocket_and_auth_fields(
+    repo_root: Path, tmp_path: Path
+) -> None:
+    raw = fixture(repo_root, "polymarket", "book_snapshot")
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    journal.append("polymarket_rest", raw, event().at, event().market, 1)
+    assert parse_book(
+        str(journal.records()[0]["body"]), expected_token_id=Identifier("yes-token-123")
+    ) == parse_book(raw, expected_token_id=Identifier("yes-token-123"))
+    assert SourceJournal(journal.path).verify() == journal.verify()
+    for field, value in [("event_type", "book"), ("Authorization", "synthetic-private")]:
+        with pytest.raises(JournalError):
+            sanitized_body("polymarket_rest", json.dumps({**json.loads(raw), field: value}))
+
+
 def test_three_venue_source_bodies_replay_with_original_clocks(
     repo_root: Path, tmp_path: Path
 ) -> None:
