@@ -561,3 +561,15 @@ AWS shadow deployment and supersedes the earlier no-deployment restriction.
 Complete the concrete tested artifact and validation before applying changes.
 It does not explicitly authorize a canary-order stage or normal live limits;
 all live-order creation and external-venue execution remain blocked.
+
+## 2026-10-01 — D047: verified unattended shadow operations
+
+Deploy only tested committed application/operations revisions. Preserve encrypted
+retained EBS and versioned private S3, run unprivileged with instance-role access,
+and notify an internal SQS inbox without sending messages to external recipients.
+Canonical archives must survive actual remote download/restore and exact export
+comparison; reverify remote recovery before local pruning after 24 hours. Protect
+current/unverified journals and original source evidence. CloudWatch reports
+heartbeat, archive, feed freshness and disk separately; missing metrics breach.
+AWS supervision passing does not imply healthy feeds, real reconciliation,
+original source retention or approval to place any live order.

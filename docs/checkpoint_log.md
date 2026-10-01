@@ -1335,3 +1335,36 @@ wire recording requires separate privacy filtering and adapter replay validation
 The user personally reviewed and accepted MACRO-ALPHA-01, MACRO-FINANCE-01 and
 MACRO-SIM-01 on 2026-10-01. Acceptance retains the documented limitations.
 Remaining safe implementation and AWS shadow deployment authorized under D046.
+
+## 2026-10-01 — MICRO-AWS-02: unattended shadow supervision
+
+PASS WITH LIMITATIONS. User-authorized D046 deployment created `susqali-shadow`
+in us-east-2 using the active paid project, existing VPC/subnet and exact existing
+secret ARN. No inbound ports, human credentials or order authority. An immutable
+799cc2e wheel release passed manifest checks and foundation replay on Linux.
+Unprivileged capture and c98dbd6 maintenance run under systemd; typed shadow mode,
+retained encrypted volume, remote checksum/chain/replay-export restore, redacted
+CloudWatch health metrics and five missing-data-breaching alarms are operational.
+
+Full shared gate: 1,209 tests PASS, 96.16% branch-aware coverage; Ruff, strict mypy,
+secret scan, config/mapping/replay gates PASS. Pinned cfn-lint 1.57.1 and Guard
+3.2.1/five pinned official rules PASS. Account-aware change sets had no validation
+errors; monitoring/IAM updates replaced no instance or retained state.
+
+Actual acceptance: forced SIGKILL restarted automatically (NRestarts=1), preserving
+all 29 pre-crash committed events as an identical chain prefix (32 final events).
+EC2 reboot preserved the prefix and XFS volume UUID, automatically restarted the
+worker/timer and passed remote backup/restore again. Clock skew observed below
+55 microseconds. CloudTrail confirmed delivered audit logs; a real heartbeat
+alarm arrived through encrypted SNS into internal SQS. Health logs confirm
+heartbeat/archive success while feeds remain unhealthy and orders unavailable.
+
+Checksum gates rejected a malformed binary transfer and an extra-newline script
+before activation. Initial maintenance failed closed due to an omitted explicit
+mode override and incorrectly formed logging ARN; corrected code/config was fully
+tested, committed and redeployed before acceptance. No secrets exposed.
+
+MICRO-AWS-03 remains incomplete because original sanitized source recording and
+its durable retention are missing. MACRO-AWS-01 and MACRO-SHADOW-01 are not passed.
+Next: source recording/adapter replay, feed recovery, atomic account/economic
+ledger proof, scoped rule equivalence, configuration/model and learning coverage.
