@@ -1,0 +1,218 @@
+"""Public one-token CLOB stream; uncertain incremental depth triggers resubscription."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+
+from websockets.exceptions import WebSocketException
+
+from susqali.adapters.normalize import from_polymarket_book
+from susqali.adapters.polymarket.book import PolymarketBook, parse_book
+from susqali.adapters.streaming import (
+    ConnectFactory,
+    StreamError,
+    StreamResult,
+    connect_readonly,
+    message_object,
+    utc_now,
+    validate_duration,
+)
+from susqali.domain.events import MarketDataQuote
+from susqali.domain.values import Identifier, MarketKey
+
+POLYMARKET_WS_URL = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
+
+
+class _Resnapshot(StreamError):
+    pass
+
+
+class _MarketChanged(StreamError):
+    pass
+
+
+def market_messages(raw: str | bytes) -> tuple[dict[str, object], ...]:
+    """Accept a single raw event or bounded initial book array, without duplicate keys."""
+    if len(raw) > 1_000_000:
+        raise StreamError("invalid_polymarket_frame")
+    # Reuse the common duplicate-key and exact-number decoder for array contents.
+    root = message_object(
+        b'{"events":' + raw + b"}" if isinstance(raw, bytes) else '{"events":' + raw + "}"
+    )
+    events = root["events"]
+    if set(root) != {"events"}:
+        raise StreamError("invalid_polymarket_frame")
+    if isinstance(events, dict):
+        events = [events]
+    if not isinstance(events, list) or not 1 <= len(events) <= 128:
+        raise StreamError("invalid_polymarket_frame")
+    if not all(isinstance(event, dict) for event in events):
+        raise StreamError("invalid_polymarket_frame")
+    return tuple(dict(event) for event in events)
+
+
+async def run_polymarket_stream(
+    *,
+    token_id: Identifier,
+    condition_id: Identifier,
+    market: MarketKey,
+    sibling_token_id: Identifier | None = None,
+    duration_seconds: int = 30,
+    connector: ConnectFactory = connect_readonly,
+    clock: Callable[[], datetime] = utc_now,
+    sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> StreamResult:
+    validate_duration(duration_seconds)
+    if (
+        re.fullmatch(r"[0-9]{1,100}", token_id.value) is None
+        or re.fullmatch(r"0x[a-fA-F0-9]{64}", condition_id.value) is None
+    ):
+        raise StreamError("invalid_polymarket_identity")
+    if sibling_token_id is not None and (
+        sibling_token_id == token_id
+        or re.fullmatch(r"[0-9]{1,100}", sibling_token_id.value) is None
+    ):
+        raise StreamError("invalid_polymarket_identity")
+    allowed_tokens = {token_id.value}
+    if sibling_token_id is not None:
+        allowed_tokens.add(sibling_token_id.value)
+    deadline = time.monotonic() + duration_seconds
+    connections = subscriptions = snapshots = updates = resyncs = failures = 0
+    quotes: list[MarketDataQuote] = []
+    fault = None
+    while time.monotonic() < deadline and failures < 3 and len(quotes) < 10000 and connections < 30:
+        book: PolymarketBook | None = None
+        try:
+            async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
+                async with connector(POLYMARKET_WS_URL, {}) as ws:
+                    connections += 1
+                    await ws.send(
+                        json.dumps(
+                            {
+                                "assets_ids": [token_id.value],
+                                "type": "market",
+                            }
+                        )
+                    )
+                    heartbeat = time.monotonic() + 10
+                    initial_deadline = time.monotonic() + 10
+                    awaiting_pong = False
+                    counted_subscription = False
+                    while time.monotonic() < deadline and len(quotes) < 10000:
+                        now = time.monotonic()
+                        if now >= heartbeat:
+                            if awaiting_pong:
+                                raise StreamError("polymarket_heartbeat_timeout")
+                            await ws.send("PING")
+                            awaiting_pong = True
+                            heartbeat = now + 10
+                        if book is None and now >= initial_deadline:
+                            raise StreamError("polymarket_initial_snapshot_timeout")
+                        try:
+                            raw = await asyncio.wait_for(
+                                ws.recv(),
+                                timeout=max(
+                                    0.001,
+                                    min(heartbeat, initial_deadline if book is None else deadline)
+                                    - now,
+                                ),
+                            )
+                        except TimeoutError:
+                            continue
+                        if raw in ("PONG", b"PONG"):
+                            if not awaiting_pong:
+                                raise StreamError("polymarket_unsolicited_pong")
+                            awaiting_pong = False
+                            continue
+                        for event in market_messages(raw):
+                            if event.get("market") != condition_id.value:
+                                raise StreamError("polymarket_condition_mismatch")
+                            kind = event.get("event_type")
+                            if kind == "book":
+                                incoming = parse_book(json.dumps(event), expected_token_id=token_id)
+                                if book is not None and incoming.timestamp < book.timestamp:
+                                    resyncs += 1
+                                    raise StreamError("polymarket_book_time_regressed")
+                                if incoming == book:
+                                    continue
+                                if book is not None and incoming.timestamp == book.timestamp:
+                                    raise StreamError("polymarket_book_version_conflict")
+                                quote = from_polymarket_book(
+                                    incoming, market=market, received_timestamp=clock()
+                                )
+                                quotes.append(quote)
+                                if book is None:
+                                    snapshots += 1
+                                else:
+                                    updates += 1
+                                book = incoming
+                                if not counted_subscription:
+                                    subscriptions += 1
+                                    counted_subscription = True
+                                fault = None
+                            elif kind == "price_change":
+                                changes = event.get("price_changes")
+                                if not isinstance(changes, list) or not 1 <= len(changes) <= 10000:
+                                    raise StreamError("invalid_polymarket_changes")
+                                affects_token = False
+                                for change in changes:
+                                    if (
+                                        not isinstance(change, dict)
+                                        or change.get("asset_id") not in allowed_tokens
+                                    ):
+                                        raise StreamError("polymarket_token_mismatch")
+                                    affects_token |= change.get("asset_id") == token_id.value
+                                if not affects_token:
+                                    continue
+                                resyncs += 1
+                                raise _Resnapshot("polymarket_depth_resnapshot_required")
+                            elif kind in ("tick_size_change", "market_resolved"):
+                                resyncs += 1
+                                raise _MarketChanged("polymarket_metadata_refresh_required")
+                            elif kind == "best_bid_ask":
+                                if event.get("asset_id") not in allowed_tokens:
+                                    raise StreamError("polymarket_token_mismatch")
+                                if event.get("asset_id") != token_id.value:
+                                    continue
+                                resyncs += 1
+                                raise _Resnapshot("polymarket_depth_resnapshot_required")
+                            elif kind == "last_trade_price":
+                                if event.get("asset_id") not in allowed_tokens:
+                                    raise StreamError("polymarket_token_mismatch")
+                                # A trade isn't a fresh executable book.
+                            else:
+                                raise StreamError("unexpected_polymarket_message")
+        except _MarketChanged as exc:
+            failures += 1
+            fault = str(exc)
+            break
+        except _Resnapshot as exc:
+            fault = str(exc)
+            # Explicit rate bound for conservative snapshot-only recovery.
+            await sleeper(min(1, max(0, deadline - time.monotonic())))
+        except (TimeoutError, OSError, WebSocketException, ValueError, TypeError) as exc:
+            if time.monotonic() >= deadline:
+                break
+            failures += 1
+            fault = (
+                str(exc) if isinstance(exc, StreamError) else "polymarket_connection_unavailable"
+            )
+            await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
+    if connections == 30 and time.monotonic() < deadline:
+        fault = "polymarket_resnapshot_budget_exhausted"
+    return StreamResult(
+        "polymarket",
+        connections,
+        subscriptions,
+        snapshots,
+        updates,
+        resyncs,
+        failures,
+        tuple(quotes),
+        fault,
+    )

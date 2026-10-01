@@ -147,6 +147,10 @@ def parse_book(raw: str | bytes, *, expected_token_id: Identifier) -> Polymarket
         }
     else:
         data = root
+        if "event_type" in data:
+            if data["event_type"] != "book":
+                raise PolymarketBookError("Unexpected raw stream event")
+            data = {key: value for key, value in data.items() if key != "event_type"}
         names = {
             "market": "market",
             "asset_id": "asset_id",

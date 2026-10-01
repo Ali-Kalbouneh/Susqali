@@ -503,3 +503,20 @@ missing source time as degraded rather than assigning fresh source time from
 local receipt. Snapshot/subscribe success does not approve mappings or establish
 sustained shadow readiness. The user authorized a tested checkpoint branch/PR
 push; this does not authorize merging, deployment or live execution.
+
+
+## 2026-10-01 — D042: public Polymarket stream with conservative depth recovery
+
+Use only the documented public CLOB market endpoint, without private credentials
+or trading. Fresh Gamma metadata establishes explicit outcome token orientation;
+metadata checks do not approve cross-venue rules. Identify the public HTTP client
+as Susqali, preserving redirect rejection and route allowlists.
+
+Treat raw event_type frames separately from SDK topic/type/payload envelopes.
+Live price_changes may contain both verified outcome tokens. Ignore known
+sibling-only book-irrelevant events, reject unknown scope, and resubscribe for a
+full YES book on relevant changes. Do not guess size semantics or claim continuous
+healthy depth during recovery. Limit resnapshot churn and stop on metadata/tick/
+settlement changes. Optional feature broadcasts are disabled after observing an
+unrelated condition; identity checks are retained. No execution or deployment
+authority is added by a three-venue subscription or checkpoint push.

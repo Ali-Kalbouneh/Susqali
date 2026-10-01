@@ -161,3 +161,21 @@ channels are not subscribed. Both sockets close at the bounded deadline.
 This remains one-market read-only evidence. Polymarket live streaming, fresh
 metadata/rule checks, durable capture and real reconciliation remain unfinished.
 No mapping approval, order authority, deployment or MACRO-SHADOW-01 claim.
+
+
+## 2026-10-01 public Polymarket stream update
+
+[Official realtime data docs](https://docs.polymarket.com/market-data/realtime-data)
+were checked for raw public market frames, subscription scope and PING/PONG.
+The driver now uses the public CLOB market WebSocket without credentials; it
+accepts raw book events and bounded initial arrays. SDK envelopes remain supported
+by the pure parser. Relevant price changes recover through full resubscription;
+continuous incremental depth semantics remain unverified.
+
+Identifying the Python HTTP client honestly as Susqali resolved Gamma/CLOB REST
+403 responses for the pilot; Kalshi public REST metadata still fails closed.
+Fresh ID/title, binary labels and open/orderbook state gate token subscription.
+The final standard 25-second public pilot received three snapshots, two planned
+resyncs and zero faults. Optional feature broadcasts are disabled after a separate
+condition mismatch; unknown scope continues to fail closed. No mapping approval,
+private account channel, sustained worker or whole-system shadow readiness.
