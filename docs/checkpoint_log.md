@@ -1387,3 +1387,31 @@ Original unrecognized source files remain protected. New source code has not yet
 been deployed; no actual source retention acceptance claimed. Polymarket change
 and source control/gap frames remain incomplete, and continuous coverage, account
 proof, settlement equivalence, configuration/model and learning still need work.
+
+## 2026-10-01 — partial source runtime and remote recovery verified
+
+Installed committed release b6330cc after the shared 1,221-test gate, 95.47%
+coverage and fresh installed-wheel smoke passed. Live Susquehanna deliveries
+include extra model, correlation and source-sequence metadata. The initial strict
+delivery schema failed closed; the correction retains revision/previousRevision
+used by adapter state and discards those extra fields. A regression test covers
+this actual shape without persisting private correlation identifiers.
+
+The unprivileged service completed segment dc9364755cd84e4ca81468e026104db5 with
+100 canonical events and 16 source records: one Kalshi snapshot, two deltas, eight
+Polymarket books, four Susquehanna REST books and one batch. Maintenance uploaded,
+downloaded and restored the archive, verified canonical replay and exact source
+record equality, then wrote its verified receipt. Source chain 576385d4408e6e5f
+12783977a438f113a914ecb7591af94598b43c2d2da0af1a; archive SHA256 ed156c40c2a3eff8
+87d61c39f14077ad3fee870c5fd944eb14f811fa141643af. No secrets/account bodies printed.
+
+This is partial source acceptance. Complete control/gap recording, continuous
+feed recovery, real account/economic ledger proof, rules, model/configuration and
+sustained whole-system shadow remain outstanding. No MACRO or live-order gate
+is passed by this result.
+
+Forced main-process SIGKILL triggered automatic recovery to active/running. All
+27 pre-crash committed source records survived with an identical chain prefix
+(1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333).
+Both GitHub CI runs on b6330cc passed. Source-specific reboot remains untested;
+previous canonical reboot acceptance is recorded separately.

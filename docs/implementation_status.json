@@ -394,8 +394,8 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "799cc2ef21427d29e130ad8c57464f4d3aad62c2",
-    "operations_revision": "c98dbd6",
+    "application_revision": "b6330ccfa65f7e479b079d6fe79cc3e85edd094f",
+    "operations_revision": "f034567",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
     "inbound_ports": [],
@@ -415,11 +415,11 @@
     "feeds_healthy": false,
     "shadow_ready": false,
     "order_submission_available": false,
-    "tests": 1209,
+    "tests": 1221,
     "source_wire_retention_verified": false
   },
   "source_recording_evidence": {
-    "status": "LOCAL_TESTED_NOT_YET_DEPLOYED",
+    "status": "DEPLOYED_PARTIAL_SOURCE_REMOTE_RESTORE_VERIFIED",
     "kinds": [
       "kalshi_snapshot",
       "kalshi_delta",
@@ -435,6 +435,22 @@
     "remote_source_restore_required_before_prune": true,
     "all_control_and_gap_frames_captured": false,
     "tests": 1221,
-    "coverage_percent": "95.47"
+    "coverage_percent": "95.47",
+    "application_revision": "b6330ccfa65f7e479b079d6fe79cc3e85edd094f",
+    "segment": "dc9364755cd84e4ca81468e026104db5",
+    "source_records": 16,
+    "source_chain_sha256": "576385d4408e6e5f12783977a438f113a914ecb7591af94598b43c2d2da0af1a",
+    "source_kind_counts": {
+      "kalshi_snapshot": 1,
+      "kalshi_delta": 2,
+      "polymarket_book": 8,
+      "susq_rest": 4,
+      "susq_batch": 1
+    },
+    "remote_source_restore_identical": true,
+    "remote_archive_sha256": "ed156c40c2a3eff887d61c39f14077ad3fee870c5fd944eb14f811fa141643af",
+    "source_restart_prefix_verified": true,
+    "source_precrash_committed_records": 27,
+    "source_precrash_chain_sha256": "1541a7d43458d70f5e6d84cb531282b7b126afdb8d337d1ef76f1ad835fe5333"
   }
 }

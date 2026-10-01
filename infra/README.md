@@ -42,7 +42,7 @@ selected market and venue. Neither signal approves mappings or reconciliation.
 
 ## Validation and actual evidence
 
-The shared gate passed **1,209 tests**, Ruff, strict mypy, secret scanning,
+The shared gate passed **1,221 tests**, Ruff, strict mypy, secret scanning,
 configuration checks, mapping audit and deterministic replay. Pinned cfn-lint
 1.57.1 and Guard 3.2.1 with five pinned official rules pass. CloudFormation
 account-aware change-set validation passed before each execution; monitoring
@@ -72,12 +72,15 @@ snapshots rather than saved quotes. An interrupted segment must be verified and
 archived separately; maintenance handles completed segment backups.
 
 The worker reconnects through bounded 60-second segments. Canonical journals
-preserve source/receipt clocks, gaps and blocked decisions, but original sanitized
-source-wire recording is still missing. Feed gaps remain visible, all 237 mappings
+preserve source/receipt clocks, gaps and blocked decisions. Private source journals
+now retain sanitized Kalshi snapshots/deltas, Polymarket books and Susquehanna REST
+books/batches. An actual five-kind segment passed S3 download, restore and exact
+source/canonical comparison; control/gap frames and complete wire coverage remain
+incomplete. Feed gaps remain visible, all 237 mappings
 remain unapproved, and real account reconciliation is false. Reboot/retained-volume
 acceptance passed with automatic service/timer startup and identical committed
 prefix retention. MICRO-AWS-03 and MACRO-AWS-01 remain incomplete until
-raw-source retention and the remaining acceptance evidence are established.
+complete source retention and the remaining acceptance evidence are established.
 
 Local validation: `uv tool run --from cfn-lint==1.57.1 cfn-lint infra/shadow.json`
 and `cfn-guard validate --data infra/shadow.json --rules infra/guard`. These local
