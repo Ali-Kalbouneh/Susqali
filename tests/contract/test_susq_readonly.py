@@ -169,3 +169,158 @@ def test_extreme_decimal_exponents_rejected() -> None:
     raw = raw.replace('"unrealizedPnl":0.5', '"unrealizedPnl":1e999')
     with pytest.raises(SusqContractError):
         parse_tournament_positions(raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [b"not-json", b"\xff", b"null", b" " * 5_000_001],
+)
+def test_response_loader_rejects_invalid_encoding_json_and_size(raw: bytes) -> None:
+    with pytest.raises(SusqContractError):
+        parse_tournament_markets(raw)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("username", 5),
+        ("createdAt", None),
+        ("id", "bad id"),
+        ("balance", True),
+        ("balance", -1),
+        ("extra", "unsupported"),
+    ],
+)
+def test_account_parser_rejects_invalid_identity_text_and_balance(
+    field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "account.json").read_text())
+    raw[field] = value
+    with pytest.raises(SusqContractError):
+        parse_account_balance(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda value: value.update(data=None),
+        lambda value: value.update(pagination={}),
+        lambda value: value["pagination"].update(total=-1),
+        lambda value: value["pagination"].update(limit=101),
+        lambda value: value["pagination"].update(hasMore=1),
+        lambda value: value["data"].append(value["data"][0]),
+    ],
+)
+def test_market_page_rejects_invalid_collections_pagination_and_duplicates(
+    mutate: Callable[[dict[str, object]], None],
+) -> None:
+    raw = json.loads((FIXTURES / "tournament_markets.json").read_text())
+    mutate(raw)
+    with pytest.raises(SusqContractError):
+        parse_tournament_markets(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("target", "field", "value"),
+    [
+        ("market", "categories", None),
+        ("market", "exchanges", None),
+        ("market", "creator", {"id": "x", "extra": 1}),
+        ("market", "isComposite", 1),
+        ("exchange", "option", 4),
+        ("exchange", "extra", 1),
+    ],
+)
+def test_nested_market_and_exchange_contracts_reject_malformed_fields(
+    target: str, field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "tournament_markets.json").read_text())
+    if target == "market":
+        raw["data"][0][field] = value
+    else:
+        raw["data"][0]["exchanges"][0][field] = value
+    with pytest.raises(SusqContractError):
+        parse_tournament_markets(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("categories", None),
+        ("exchanges", None),
+        ("creator", {"id": "x", "extra": 1}),
+        ("hasArbitrageOpportunity", 1),
+        ("status", "trading"),
+    ],
+)
+def test_market_detail_rejects_bad_metadata_flags_and_collections(
+    field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "tournament_market_detail.json").read_text())
+    raw[field] = value
+    with pytest.raises(SusqContractError):
+        parse_tournament_market_detail(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("quantity", -1),
+        ("price", 1.1),
+        ("extra", 1),
+    ],
+)
+def test_detail_book_levels_reject_invalid_quantity_price_and_fields(
+    field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "tournament_market_detail.json").read_text())
+    level = raw["exchanges"][0]["bids"][0]
+    if field == "extra":
+        level[field] = value
+    else:
+        level[field] = value
+    with pytest.raises(SusqContractError):
+        parse_tournament_market_detail(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("settled", 1),
+        ("lots", None),
+        ("extra", "unsupported"),
+    ],
+)
+def test_position_contract_rejects_invalid_flags_lots_and_extra_fields(
+    field: str, value: object
+) -> None:
+    raw = json.loads((FIXTURES / "tournament_positions.json").read_text())
+    position = raw["positions"][0]
+    if field == "extra":
+        position[field] = value
+    else:
+        position[field] = value
+    with pytest.raises(SusqContractError):
+        parse_tournament_positions(json.dumps(raw))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("quantity", -1), ("entryPrice", 1.2), ("extra", 1)],
+)
+def test_position_lot_contract_rejects_invalid_numeric_fields(field: str, value: object) -> None:
+    raw = json.loads((FIXTURES / "tournament_positions.json").read_text())
+    raw["positions"][0]["lots"][0][field] = value
+    with pytest.raises(SusqContractError):
+        parse_tournament_positions(json.dumps(raw))
+
+
+def test_detail_exchange_and_positions_summary_schema_are_strict() -> None:
+    detail = json.loads((FIXTURES / "tournament_market_detail.json").read_text())
+    detail["exchanges"][0]["extra"] = True
+    with pytest.raises(SusqContractError, match="exchange fields"):
+        parse_tournament_market_detail(json.dumps(detail))
+    positions = json.loads((FIXTURES / "tournament_positions.json").read_text())
+    positions["summary"]["extra"] = 0
+    with pytest.raises(SusqContractError, match="summary fields"):
+        parse_tournament_positions(json.dumps(positions))

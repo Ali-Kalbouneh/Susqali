@@ -159,3 +159,115 @@ calculation gate only; it does not approve any entry in the mapping registry or
 grant live authority. Complete-set checks report guaranteed payoff only after
 the caller verifies the binary complement relationship. No sizing, strategy
 selection, order intent, or execution path is added.
+
+## 2026-09-30 — D016: raise aggregate coverage floor to 95 percent
+
+Per the user's explicit instruction, raise the branch-aware project coverage
+gate from 90% to 95%. This supersedes the initial 90% floor described in the
+project specification; `pyproject.toml` is the executable gate. Add meaningful
+tests for uncovered behavior rather than weakening or excluding coverage.
+
+## 2026-09-30 — D017: opportunity detectors emit research-only candidates
+
+Use a shared typed candidate containing required legs, per-unit net edge,
+scenario payoffs, capacity, invalidation, assumptions, and evidence IDs. A
+detector cannot emit shadow/canary/live authority. Structural claims require
+caller-verified payoff relationships; a multi-leg payoff is not marked guaranteed
+unless the caller supplies an atomic-or-bounded legging assumption. Relative
+value uses an external midpoint only as a diagnostic, never as an executable
+hedge. Market-making and stale-quote edges remain conditional on uncalibrated
+fair values and fill assumptions. The detectors do not create order intents.
+
+## 2026-09-30 — D018: hypothesis status changes require recorded research gates
+
+Keep hypotheses immutable and versioned; rank research ideas with the explicit
+per-unit edge × fill probability × capacity × confidence score less execution,
+complexity, correlation, and warning penalties. Look-ahead, multiple-testing,
+and low-sample warnings remain visible. Shadow transitions require out-of-sample,
+leakage, and sample evidence; canary/live transitions additionally require a
+reviewed macro checkpoint, verified risk controls, and explicit authorization
+flags. The flags are declarative caller input, not secure proof of user approval;
+no production component consumes this registry, and no detector is promoted.
+Rejected/retired hypotheses retain a reason and cannot be reactivated.
+
+## 2026-09-30 — D019: maker size is proposed, and partial fills are explicit
+
+Market-making candidate capacity is the caller's proposed order size; unrelated
+current top-of-book depth does not prove capacity at the new quote price. The
+research score applies a fixed 0.25 penalty when any leakage/multiple-testing/
+sample warning is present; it is a prioritization heuristic, not a learned
+parameter or evidence of profit. Multi-leg detectors include unmatched-leg loss
+scenarios unless atomic execution or an explicit bounded-legging assumption is
+declared. Those relationship/legging booleans are caller assertions that still
+require future validation against current rules and executable venue behavior.
+
+## 2026-09-30 — D020: initial risk gate rejects instead of silently resizing
+
+For MICRO-RISK-01, measure a binary buy's worst-case loss as its exact price ×
+whole-share quantity. Evaluate the order cap, cumulative exposure for its
+canonical contract, and post-reservation free-balance floor independently; report
+all violated controls and reject without mutating the input snapshot. This gate
+does not size/resize, reserve persistently, combine correlated contracts, or
+authorize submission. Portfolio scenario and kill-switch behavior remain later
+work.
+
+## 2026-09-30 — D021: immutable risk inputs and closed numeric result bounds
+
+Require actual tuples at risk collection boundaries rather than accepting arbitrary
+iterables: validation must neither consume exposure records nor retain mutable
+caller-owned containers. The supported amount range needs 37 coefficient digits
+(19 integer and 18 fractional places); share this bound across inputs and decisions.
+Compute sums and differences with an explicit 50-digit Decimal context, independent
+of caller settings. A sum beyond the maximum permitted contract exposure rejects
+the request and returns unchanged state rather than constructing an oversized result.
+
+## 2026-09-30 — D022: portfolio hard loss uses explicit joint outcomes
+
+Assess gross binary-position cost conservatively by default, but calculate hard
+portfolio downside from caller-supplied joint YES/NO outcome scenarios so valid
+hedges are not double-counted. Scenario-space completeness and group assignments
+are explicit caller declarations and absence of verified scenarios fails closed.
+Group membership is never inferred from ticker text or market identity. The pure
+assessor can include one proposed position without mutating the current snapshot;
+it cannot reserve capital, operate a kill switch, or submit an order.
+
+## 2026-09-30 — D023: decision evidence must persist before research intent
+
+Decision timing requires every prerequisite as explicit evidence, a strategy
+edge floor, distinct qualifying snapshots and a configured persistence duration;
+it also debounces subsequent intent records. Missing prerequisites reset the
+streak. Maker/taker selection compares post-depth executable edge and displayed
+capacity, otherwise preferring a resting maker only with stable fair value and
+sufficient modeled edge. Resting-order logic returns cancellation reasons only.
+These inputs and recommendations are caller-supplied diagnostics; the generated
+intent is explicitly non-submitting and carries no execution authority.
+
+## 2026-09-30 — D024: decision policy emits research proposals only
+
+Represent temporal decision gates and maker/taker preference as pure typed
+functions over immutable evidence. Require healthy inputs, mapping/payoff
+verification, stable valuation, portfolio and depth acceptance, no conflicting
+order, and a complete execution plan before a non-submitting proposal can emerge.
+Persistence counts distinct observations; a missing prerequisite or weak edge
+breaks the streak, and a successful proposal starts the configured debounce.
+Cancellation checks return reasons for an external controller to interpret;
+there is no venue command or order lifecycle here.
+
+## 2026-09-30 — D025: review fixes preserve immutable and deterministic state
+
+Reject mutable or consumable collections at research/risk boundaries. Registry
+registration validates the new research entry while preserving existing validated
+transitions. Fixed Decimal contexts prevent caller precision or trap settings
+from changing financial results; ranking uses exact sign copying. Candidate
+identity version 2 hashes all material output fields and input evidence, permitting
+full-length source identifiers and distinguishing updated reference observations.
+For multi-leg complete sets, all-losing-legs-filled scenarios bound unmatched
+loss without exponential enumeration.
+
+Configured concentration kinds require coverage for every portfolio market;
+assigned groups without caps fail closed. Unconfigured kinds are not implicitly
+claimed as controlled. Timing stores the beginning of a qualifying streak and
+latest observation separately from the bounded count window, preserving continuity
+and ordering through resets. The edge floor is strict as specified in section
+10.5. Negative edges are valid evidence that rejects, not malformed input. Timing
+history remains per stream, with immutable startup policy and no durable state.

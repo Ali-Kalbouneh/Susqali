@@ -4,8 +4,9 @@ from decimal import Decimal
 
 import pytest
 
+from susqali.domain import market_state as market_state_module
 from susqali.domain.events import MarketDataQuote, SourceStatus
-from susqali.domain.market_state import CanonicalMarketState
+from susqali.domain.market_state import CanonicalMarketState, StreamKey, StreamState
 from susqali.domain.values import DomainError, Identifier, MarketKey, Office, Party, Price, Venue
 
 
@@ -115,3 +116,75 @@ def test_market_data_quote_freshness_rejects_unhealthy_and_invalid_bounds() -> N
     assert not unhealthy.is_fresh(event.event_timestamp, 1000)
     with pytest.raises(DomainError):
         event.is_fresh(event.event_timestamp, 0)
+
+
+def test_canonical_state_rejects_duplicate_and_over_limit_streams(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = quote_at(0, "fixture:0")
+    stream = StreamState(
+        StreamKey(first.venue, first.venue_market_id),
+        first.market,
+        first,
+        first.sequence,
+        True,
+    )
+    with pytest.raises(DomainError, match="Duplicate"):
+        CanonicalMarketState((stream, stream))
+    monkeypatch.setattr(market_state_module, "MAX_STREAMS", 1)
+    second = replace(first, venue_market_id=Identifier("fixture:other"))
+    state = CanonicalMarketState().accept_snapshot(first)
+    with pytest.raises(DomainError, match="limit"):
+        state.accept_snapshot(second)
+
+
+def test_snapshot_market_identity_change_invalidates_until_reviewed() -> None:
+    first = quote_at(0, "fixture:0")
+    replacement = replace(
+        first,
+        market=MarketKey(datetime(2026, 11, 3).date(), Office.HOUSE, "AL", "03", Party.DEMOCRATIC),
+    )
+    state = CanonicalMarketState().accept_snapshot(first).accept_snapshot(replacement)
+    assert state.quote(Venue.SUSQ, first.venue_market_id) is None
+    assert state.observation(Venue.SUSQ, first.venue_market_id) is None
+
+
+def test_updates_without_state_or_with_wrong_market_or_status_invalidate() -> None:
+    first = quote_at(2, "fixture:2")
+    key = first.venue_market_id
+    empty = CanonicalMarketState()
+    assert empty.invalidate_stream(Venue.SUSQ, key) is empty
+    assert empty.observation(Venue.SUSQ, key) is None
+    assert empty.accept_update(first).quote(Venue.SUSQ, key) is None
+
+    state = empty.accept_snapshot(first)
+    wrong_market = replace(
+        quote_at(3, "fixture:3"),
+        market=MarketKey(datetime(2026, 11, 3).date(), Office.HOUSE, "AL", "03", Party.DEMOCRATIC),
+    )
+    wrong_market = replace(wrong_market, venue_market_id=key)
+    assert state.accept_update(wrong_market).quote(Venue.SUSQ, key) is None
+    unhealthy = replace(quote_at(3, "fixture:3"), venue_market_id=key, status=SourceStatus.DOWN)
+    assert state.accept_update(unhealthy).quote(Venue.SUSQ, key) is None
+    unsequenced_snapshot = replace(first, sequence=None)
+    unsynced = empty.accept_snapshot(unsequenced_snapshot)
+    assert unsynced.accept_update(quote_at(3, "fixture:3")).quote(Venue.SUSQ, key) is None
+
+
+def test_snapshot_update_type_checks_and_invalid_freshness_time_fail_closed() -> None:
+    state = CanonicalMarketState()
+    event = quote_at(0, "fixture:0")
+    with pytest.raises(DomainError, match="snapshot"):
+        state.accept_snapshot(None)  # type: ignore[arg-type]
+    with pytest.raises(DomainError, match="update"):
+        state.accept_update(None)  # type: ignore[arg-type]
+    synced = state.accept_snapshot(event)
+    assert (
+        synced.fresh_quote(
+            Venue.SUSQ,
+            event.venue_market_id,
+            now=datetime(2026, 9, 28, 12),
+            maximum_age_ms=1000,
+        )
+        is None
+    )
