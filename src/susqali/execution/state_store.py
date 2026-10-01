@@ -1,0 +1,328 @@
+"""Crash-safe local snapshots for account and order reconciliation.
+
+The store contains only normalized competition state; callers must not persist raw
+venue responses, credentials, or profile data here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass, replace
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from susqali.domain.values import Identifier, Quantity, utc
+from susqali.execution.orders import OrderFill, OrderState, OrderStatus
+from susqali.risk.portfolio import ContractSide
+
+
+class StateStoreError(RuntimeError):
+    """Durable state is unavailable, invalid, or conflicts with prior evidence."""
+
+
+@dataclass(frozen=True, slots=True)
+class PositionRecord:
+    exchange_id: Identifier
+    market_id: Identifier
+    side: ContractSide
+    quantity: Decimal
+    cost_basis: Decimal
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.exchange_id, Identifier) or not isinstance(
+            self.market_id, Identifier
+        ):
+            raise StateStoreError("Position identifiers must be validated")
+        if not isinstance(self.side, ContractSide):
+            raise StateStoreError("Position side must be explicit")
+        if any(
+            not isinstance(value, Decimal) or not value.is_finite() or value < 0
+            for value in (self.quantity, self.cost_basis)
+        ):
+            raise StateStoreError("Position quantity and cost basis must be finite and nonnegative")
+
+
+@dataclass(frozen=True, slots=True)
+class AccountSnapshot:
+    captured_at: datetime
+    balance: Decimal
+    positions: tuple[PositionRecord, ...]
+    orders: tuple[OrderState, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.captured_at, datetime):
+            raise StateStoreError("Snapshot timestamp must be a datetime")
+        object.__setattr__(self, "captured_at", utc(self.captured_at))
+        if (
+            not isinstance(self.balance, Decimal)
+            or not self.balance.is_finite()
+            or self.balance < 0
+        ):
+            raise StateStoreError("Balance must be a finite nonnegative Decimal")
+        if type(self.positions) is not tuple or any(
+            not isinstance(item, PositionRecord) for item in self.positions
+        ):
+            raise StateStoreError("Positions must be an immutable typed tuple")
+        if type(self.orders) is not tuple or any(
+            not isinstance(item, OrderState) for item in self.orders
+        ):
+            raise StateStoreError("Orders must be an immutable typed tuple")
+        object.__setattr__(
+            self,
+            "orders",
+            tuple(
+                sorted(
+                    (
+                        replace(
+                            order,
+                            fills=tuple(sorted(order.fills, key=lambda fill: fill.fill_id.value)),
+                        )
+                        for order in self.orders
+                    ),
+                    key=lambda order: order.order_id.value,
+                )
+            ),
+        )
+        object.__setattr__(
+            self,
+            "positions",
+            tuple(
+                sorted(
+                    self.positions,
+                    key=lambda item: (
+                        item.exchange_id.value,
+                        item.market_id.value,
+                        item.side.value,
+                    ),
+                )
+            ),
+        )
+        position_keys = [
+            (item.exchange_id.value, item.market_id.value, item.side.value)
+            for item in self.positions
+        ]
+        if len(position_keys) != len(set(position_keys)):
+            raise StateStoreError("Account snapshot contains duplicate positions")
+        if len({item.order_id for item in self.orders}) != len(self.orders):
+            raise StateStoreError("Account snapshot contains duplicate orders")
+
+
+@dataclass(frozen=True, slots=True)
+class StoredSnapshot:
+    revision: int
+    source_id: str
+    snapshot: AccountSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationResult:
+    matches: bool
+    balance_matches: bool
+    positions_match: bool
+    orders_match: bool
+
+
+def reconcile_snapshots(
+    expected: AccountSnapshot, observed: AccountSnapshot
+) -> ReconciliationResult:
+    """Require exact balance, position, order, and stable-fill agreement."""
+    if not isinstance(expected, AccountSnapshot) or not isinstance(observed, AccountSnapshot):
+        raise StateStoreError("Reconciliation requires validated account snapshots")
+    if observed.captured_at < expected.captured_at:
+        raise StateStoreError("Stale observation cannot reconcile newer account evidence")
+    balance_matches = expected.balance == observed.balance
+    positions_match = expected.positions == observed.positions
+    orders_match = expected.orders == observed.orders
+    return ReconciliationResult(
+        balance_matches and positions_match and orders_match,
+        balance_matches,
+        positions_match,
+        orders_match,
+    )
+
+
+def _payload(snapshot: AccountSnapshot) -> bytes:
+    orders = []
+    for order in sorted(snapshot.orders, key=lambda item: item.order_id.value):
+        orders.append(
+            {
+                "order_id": order.order_id.value,
+                "requested": order.requested_quantity.units,
+                "status": order.status.value,
+                "filled": order.filled_quantity.units,
+                "venue_order_id": order.venue_order_id.value if order.venue_order_id else None,
+                "uncertain_from": order.uncertain_from.value if order.uncertain_from else None,
+                "fills": [
+                    {"id": fill.fill_id.value, "quantity": fill.quantity.units}
+                    for fill in sorted(order.fills, key=lambda item: item.fill_id.value)
+                ],
+            }
+        )
+    value = {
+        "captured_at": snapshot.captured_at.isoformat(),
+        "balance": str(snapshot.balance),
+        "positions": [
+            {
+                "exchange_id": item.exchange_id.value,
+                "market_id": item.market_id.value,
+                "side": item.side.value,
+                "quantity": str(item.quantity),
+                "cost_basis": str(item.cost_basis),
+            }
+            for item in sorted(
+                snapshot.positions,
+                key=lambda item: (item.exchange_id.value, item.market_id.value, item.side.value),
+            )
+        ],
+        "orders": orders,
+    }
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _decimal_string(value: object) -> Decimal:
+    if not isinstance(value, str):
+        raise StateStoreError("Stored amounts must use decimal strings")
+    return Decimal(value)
+
+
+def _reject_float(value: str) -> None:
+    raise StateStoreError("Stored amounts must use decimal strings, not JSON floats")
+
+
+def _decode(payload: bytes) -> AccountSnapshot:
+    try:
+        value = json.loads(payload, parse_float=_reject_float)
+        positions = tuple(
+            PositionRecord(
+                Identifier(item["exchange_id"]),
+                Identifier(item["market_id"]),
+                ContractSide(item["side"]),
+                _decimal_string(item["quantity"]),
+                _decimal_string(item["cost_basis"]),
+            )
+            for item in value["positions"]
+        )
+        orders = tuple(
+            OrderState(
+                order_id=Identifier(item["order_id"]),
+                requested_quantity=Quantity(item["requested"]),
+                status=OrderStatus(item["status"]),
+                filled_quantity=Quantity(item["filled"]),
+                venue_order_id=(
+                    Identifier(item["venue_order_id"]) if item["venue_order_id"] else None
+                ),
+                fills=tuple(
+                    OrderFill(Identifier(fill["id"]), Quantity(fill["quantity"]))
+                    for fill in item["fills"]
+                ),
+                uncertain_from=(
+                    OrderStatus(item["uncertain_from"]) if item["uncertain_from"] else None
+                ),
+            )
+            for item in value["orders"]
+        )
+        return AccountSnapshot(
+            datetime.fromisoformat(value["captured_at"]),
+            _decimal_string(value["balance"]),
+            positions,
+            orders,
+        )
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise StateStoreError("Stored snapshot is malformed") from exc
+
+
+class SQLiteStateStore:
+    """Append-only, checksummed account snapshots with idempotent source IDs."""
+
+    def __init__(self, path: str | Path) -> None:
+        self._path = str(path)
+        if self._path in (":memory:", ""):
+            raise StateStoreError("Durable snapshots require a filesystem database path")
+        try:
+            Path(self._path).parent.mkdir(parents=True, exist_ok=True)
+            with closing(self._connect()) as connection:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS account_snapshots (
+                        revision INTEGER PRIMARY KEY AUTOINCREMENT,
+                        source_id TEXT NOT NULL UNIQUE,
+                        payload BLOB NOT NULL,
+                        sha256 TEXT NOT NULL
+                    )"""
+                )
+        except (sqlite3.Error, OSError) as exc:
+            raise StateStoreError("Unable to initialize durable state store") from exc
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self._path, timeout=10, isolation_level=None)
+        connection.execute("PRAGMA synchronous=FULL")
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection
+
+    def append(self, source_id: str, snapshot: AccountSnapshot) -> StoredSnapshot:
+        if not isinstance(source_id, str) or not source_id or len(source_id) > 128:
+            raise StateStoreError("Snapshot source identity must be nonempty and bounded")
+        if not isinstance(snapshot, AccountSnapshot):
+            raise StateStoreError("Only validated account snapshots may be stored")
+        payload = _payload(snapshot)
+        digest = hashlib.sha256(payload).hexdigest()
+        try:
+            with closing(self._connect()) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                prior = connection.execute(
+                    "SELECT revision, payload, sha256 FROM account_snapshots WHERE source_id=?",
+                    (source_id,),
+                ).fetchone()
+                if prior is not None:
+                    if prior[1] != payload or prior[2] != digest:
+                        raise StateStoreError(
+                            "Snapshot source identity conflicts with prior evidence"
+                        )
+                    connection.execute("COMMIT")
+                    return StoredSnapshot(int(prior[0]), source_id, snapshot)
+                latest = connection.execute(
+                    "SELECT revision, payload, sha256 FROM account_snapshots "
+                    "ORDER BY revision DESC LIMIT 1"
+                ).fetchone()
+                if latest is not None:
+                    latest_payload = bytes(latest[1])
+                    if hashlib.sha256(latest_payload).hexdigest() != latest[2]:
+                        raise StateStoreError("Stored snapshot checksum mismatch; refusing append")
+                    previous = _decode(latest_payload)
+                    if snapshot.captured_at == previous.captured_at and payload != latest_payload:
+                        raise StateStoreError("Conflicting snapshots have the same timestamp")
+                    if snapshot.captured_at < previous.captured_at:
+                        raise StateStoreError(
+                            "Stale snapshot cannot replace newer account evidence"
+                        )
+                cursor = connection.execute(
+                    "INSERT INTO account_snapshots(source_id,payload,sha256) VALUES(?,?,?)",
+                    (source_id, payload, digest),
+                )
+                if cursor.lastrowid is None:
+                    raise StateStoreError("Durable snapshot did not receive a revision")
+                revision = int(cursor.lastrowid)
+                connection.execute("COMMIT")
+                return StoredSnapshot(revision, source_id, snapshot)
+        except (sqlite3.Error, OSError) as exc:
+            raise StateStoreError("Unable to append durable account snapshot") from exc
+
+    def latest(self) -> StoredSnapshot | None:
+        try:
+            with closing(self._connect()) as connection:
+                row = connection.execute(
+                    "SELECT revision, source_id, payload, sha256 "
+                    "FROM account_snapshots ORDER BY revision DESC LIMIT 1"
+                ).fetchone()
+        except (sqlite3.Error, OSError) as exc:
+            raise StateStoreError("Unable to load durable account snapshot") from exc
+        if row is None:
+            return None
+        payload = bytes(row[2])
+        if hashlib.sha256(payload).hexdigest() != row[3]:
+            raise StateStoreError("Stored snapshot checksum mismatch; refusing recovery")
+        return StoredSnapshot(int(row[0]), str(row[1]), _decode(payload))

@@ -356,3 +356,18 @@ invariants; persistence and fresh authoritative lookup belong to MICRO-EXEC-03.
 The API's idempotent replay capability does not relax PROJECT_SPEC 12.8:
 authoritative lookup precedes retry after an uncertain outcome. Fake-server
 scenarios demonstrate that ordering without introducing production transport.
+
+## 2026-10-01 — D032: snapshot identity and simulation scope
+
+Snapshot position identity includes contract side. Collections normalize by
+stable IDs so delivery ordering does not change recovery or reconciliation.
+Observed snapshots cannot predate expected evidence, and two different snapshots
+at the same capture time require investigation rather than silently replacing
+one another. Decimal values remain exact at serialization boundaries; SQLite
+sidecars are private runtime files.
+
+The bot prototype accepts only a flat unencumbered starting account and computes
+gross scenario P&L. It rejects existing holdings rather than dropping them from
+its output. Posting execution fees/allowances and carrying state across recorded
+steps remain required before net strategy P&L or MACRO-SIM-01 completion can be
+claimed. No project requirement or live-execution gate is relaxed.

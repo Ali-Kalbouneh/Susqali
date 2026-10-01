@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 2,
-  "active_workstream": "MICRO-EXEC-03 account reconciliation after restart",
+  "active_workstream": "MACRO-SIM-01 incomplete: recorded multi-step simulation and net cost accounting",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -19,7 +19,10 @@
     "MICRO-SIM-01",
     "MICRO-EXEC-01",
     "MICRO-EXEC-02",
-    "MICRO-REVIEW-03"
+    "MICRO-EXEC-03",
+    "MICRO-REVIEW-03",
+    "MICRO-SIM-02",
+    "MICRO-REVIEW-04"
   ],
   "completed_macro_checkpoints": [
     {
@@ -54,18 +57,18 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 799,
-    "coverage_percent": "97.53",
+    "tests_passed": 822,
+    "coverage_percent": "96.79",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-SIM-01_PASS; MICRO-EXEC-01_PASS; MICRO-EXEC-02_PASS_WITH_LIMITATIONS; MICRO-EXEC-03_IN_PROGRESS; MACRO-FINANCE-01_REVIEW_PENDING; MICRO-REVIEW-03_PASS_WITH_LIMITATIONS",
-    "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2), tests/baselines/finance-v2.json, exact partial-fill accounting integration; lifecycle matrix and fake-server idempotency cases",
-    "type_checked_files": 73,
-    "dependency_audit": "No known vulnerabilities found (strict hash-verified audit rerun after review)",
+    "checkpoint": "MACRO-SIM-01_INCOMPLETE; MICRO-SIM-02_PASS_WITH_LIMITATIONS; MICRO-REVIEW-04_PASS_WITH_LIMITATIONS; MICRO-EXEC-03_PASS_WITH_LIMITATIONS; MICRO-EXEC-01_PASS; MICRO-EXEC-02_PASS_WITH_LIMITATIONS; MACRO-FINANCE-01_REVIEW_PENDING; MICRO-REVIEW-03_PASS_WITH_LIMITATIONS",
+    "replay": "tests/baselines/foundation-v1.json (foundation-observer-v2), tests/baselines/finance-v2.json, tests/baselines/bot-simulation-v1.json; durable restart and exact partial-fill accounting; lifecycle matrix and fake-server idempotency cases",
+    "type_checked_files": 79,
+    "dependency_audit": "Previous strict hash-verified audit passed; dependencies unchanged; not rerun during MICRO-REVIEW-04",
     "remote_ci": "not_run_for_current_work"
   },
   "current_code_revision": {
-    "base_commit": "3d0de9a",
-    "working_tree": "Reviewed MICRO-EXEC-01/02 with fill deduplication, cancellation-race and reconciliation fixes; MICRO-EXEC-03 remains future work"
+    "base_commit": "7b995dc",
+    "working_tree": "Reviewed durable snapshot primitives and flat-account single-step gross simulation; full simulated-bot milestone remains incomplete"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -84,14 +87,16 @@
     "Internal millionth prices and whole shares require venue-boundary validation",
     "Secret scan uses limited patterns, not comprehensive secret detection",
     "Portfolio scenario completeness and semantic group assignments remain caller assertions; configured group coverage is enforced",
-    "Timing history must be maintained per market and strategy with immutable startup policy; no durable deduplication or restart state exists",
+    "Timing history must be maintained per market and strategy with immutable startup policy; account snapshots are durable, but timing history and an integrated restart workflow are not",
     "Mapping state, reconciled account assertions, scenario proof, and maker estimates remain caller-supplied; requested quantity is bounded by fractional Kelly and risk caps; outputs are not live trading authority",
-    "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; lifecycle deduplication is in-memory only; fake order responses model behavior rather than the complete response schema"
+    "Durable account snapshots and exact restart comparisons are local SQLite primitives; no venue transport or authenticated response parser populates them",
+    "Order snapshots require caller-verified freshness, authority and complete stable fill IDs; fake order responses model behavior rather than the complete response schema",
+    "Single-step simulation requires a flat account; balance and gross_scenario_pnl omit fees and execution allowances; not a sustained bot or net strategy P&L"
   ],
   "next_independent_tasks": [
-    "Implement MICRO-EXEC-03 exact reconciliation of positions, balance, orders, and fills across restart without credentials or live trading operations",
+    "Complete recorded multi-step simulation, net execution-cost accounting, and failure/performance evidence before MACRO-SIM-01",
     "Build opportunity replay, out-of-sample, shadow, and fill-attribution evidence before any detector promotion",
     "Refresh each mapping's live metadata and settlement rules before any mapping approval"
   ],
-  "updated_at": "2026-10-01T01:59:27.350919Z"
+  "updated_at": "2026-10-01T02:34:27.323962Z"
 }

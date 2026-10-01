@@ -1,5 +1,57 @@
 # Checkpoint log
 
+## 2026-10-01 — MICRO-SIM-02: single-step simulated bot prototype
+
+Status: PROTOTYPE; MACRO-SIM-01 NOT COMPLETE. Added a research-only path from validated
+three-venue state through financial decision/risk/timing, simulated Susquehanna
+order lifecycle, conservative fill model, Decimal cash/position accounting,
+gross scenario P&L, and durable snapshot recovery. A saved baseline is reproduced in
+a fresh Python process. No network path or live execution authority is present.
+
+Key files: `src/susqali/simulation/bot.py`, `src/susqali/simulation/fills.py`,
+`src/susqali/execution/state_store.py`, and
+`tests/integration/test_bot_simulation.py`.
+
+Verification: `scripts/check.py` PASS (806 tests, 96.71% branch-aware aggregate
+coverage, 95% floor; Ruff, strict mypy on 79 source/test files, secret scan,
+configuration and mapping audits, and deterministic replay). Integration
+baseline: `tests/baselines/bot-simulation-v1.json`. Durable storage reopen,
+checksum corruption, stale-snapshot, and fill-ID mismatch paths are tested.
+Performance/latency profiling was not run; all feeds and execution are synthetic
+offline fixtures, not real venue contract tests.
+
+Review guide: inspect `simulation/bot.py` first (side conversion, fill and P&L),
+then `execution/state_store.py` (durability and fail-closed recovery), then the
+baseline and integration test. Questions: should commission/settlement fees be
+modeled before any strategy P&L is trusted? Is caller-supplied authoritative
+snapshot provenance sufficient for the later adapter boundary?
+
+Known limits: single-step synthetic integration rather than a sustained
+multi-market market-data stream; queue/fill assumptions are models; no venue
+response parser or authenticated account synchronization feeds the SQLite store;
+no real/sandbox order endpoint was called. This does not satisfy canary or live
+readiness. Next independent work: recorded multi-step simulation, net cost accounting,
+and failure/performance evidence required before MACRO-SIM-01 can pass.
+
+## 2026-10-01 — MICRO-EXEC-03: durable account reconciliation primitives
+
+Status: PASS WITH LIMITATIONS LOCALLY. Added checksummed, append-only SQLite
+snapshots for competition balance, positions, orders, and stable fill ledgers.
+Snapshots recover after store reopen; duplicate source IDs are idempotent only
+when payloads match; conflicting IDs, stale snapshots, malformed records, and
+checksum failures fail closed. Exact comparison separately reports balance,
+position, and order/fill agreement. SQLite uses WAL and full synchronous commits.
+
+Verification: `scripts/check.py` PASS (805 tests, 96.98% branch-aware aggregate
+coverage, 95% floor; Ruff, strict mypy on 75 source files, secret scan, config,
+mapping audit, and deterministic foundation replay). Restart, idempotency,
+stale-write, exact-fill mismatch, and corruption cases are tested.
+
+Limitations: offline storage primitives only. Venue freshness/authority, order
+response parsing, complete fill history, and feeding an authoritative account
+snapshot remain caller responsibilities. No credentials, network calls, or live
+orders were used; this does not authorize execution. Next: MACRO-SIM-01.
+
 ## 2026-09-30 — MACRO-ALPHA-01: broader profit-opportunity suite
 
 Status: PASS WITH LIMITATIONS. Personal review pending. Completed the research-only
@@ -700,3 +752,38 @@ authority, freshness, stable venue fill IDs, and complete fill history are calle
 obligations. Persistent deduplication, response parsing, account recovery,
 network transport, and execution authorization remain future work; this does
 not complete MICRO-EXEC-03 or authorize live trading.
+
+## 2026-10-01 — MICRO-REVIEW-04: storage and simulation semantic review
+
+Status: PASS WITH LIMITATIONS for the reviewed primitives. Reviewed the staged
+snapshot store and single-step simulation against PROJECT_SPEC 12, 13, 14, 15,
+and the execution/simulation milestones. MACRO-SIM-01 remains incomplete: the
+single synthetic step does not prove recorded multi-step operation, net P&L,
+or the required performance and full failure/recovery matrix.
+
+Fixed: existing portfolios could disappear from simulation output; the prototype
+now explicitly requires a flat unencumbered starting account. Simulation uses the
+project's isolated Decimal context, and reports `gross_scenario_pnl` explicitly
+because fees/allowances are not posted. YES and NO holdings are distinct position
+keys. Snapshot positions, orders, and fills normalize deterministically; replayed
+fill ordering no longer causes false reconciliation/idempotency conflicts.
+Older reconciliation evidence and equal-time conflicting writes are rejected.
+Position values require Decimal types; persisted fractional JSON numbers are
+rejected instead of being converted from binary float. Ephemeral SQLite paths
+are rejected because per-operation connections cannot preserve them. SQLite WAL,
+shared-memory, and rollback-journal files are ignored as private runtime data.
+
+Validation in an isolated copy of the reviewed files (excluding unrelated
+attribution work): `scripts/check.py` PASS, 822 tests, 96.79% branch-aware aggregate
+coverage, strict mypy on 79 files, Ruff format/lint, secret scan, config/mapping
+audits, and saved replay. Added stale/conflicting evidence, side identity,
+reordered fills, malformed checksummed payload, injected write failure,
+post-restart duplicate fill, nonempty portfolio rejection, rejected decision,
+and ambient Decimal precision regressions. Offline source/wheel build and
+fresh-install `scripts/wheel_smoke.py` PASS. Dependencies are unchanged; the
+previous dependency audit was not rerun. Remote CI is not yet verified.
+
+Remaining boundaries: snapshot comparison does not authenticate the source or
+prove wall-clock freshness; callers must validate both. No venue account parser,
+network transport, backups/restore workflow, or sustained simulated bot is added.
+Next: recorded multi-step accounting and complete MACRO-SIM-01 evidence.
