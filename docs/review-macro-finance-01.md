@@ -95,3 +95,6 @@ remain uncalibrated. No performance/soak claim is made.
 Please review the all-in cost/Kelly assumptions and the caller-asserted account,
 mapping, and outcome proofs before accepting MACRO-FINANCE-01. Safe independent
 work can continue on execution-state tests; live orders remain blocked.
+
+Personal review accepted by the user on 2026-10-01 with the stated limitations.
+No canary/live-order authorization is inferred.

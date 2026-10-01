@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Durable bounded live capture/replay and recovery verified; feed gap elimination, atomic account reconciliation and raw source recording remain next",
+  "active_workstream": "Production shadow completion: source recording, feed recovery, reconciliation, configuration and authorized AWS shadow deployment",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -55,17 +55,17 @@
     {
       "id": "MACRO-ALPHA-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-FINANCE-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-SIM-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "PENDING_USER_REVIEW"
+      "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     },
     {
       "id": "MACRO-LEARN-01",
@@ -78,14 +78,9 @@
       "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
     }
   ],
-  "pending_user_reviews": [
-    "MACRO-ALPHA-01",
-    "MACRO-FINANCE-01",
-    "MACRO-SIM-01"
-  ],
+  "pending_user_reviews": [],
   "blocked_safety_gates": [
     "live_orders",
-    "paid_cloud_resources",
     "public_network_services",
     "external_venue_execution"
   ],
@@ -93,7 +88,7 @@
     "tests_passed": 1198,
     "coverage_percent": "96.16",
     "coverage_floor_percent": "95",
-    "checkpoint": "MACRO-DATA-02 PASS_WITH_LIMITATIONS / PENDING_USER_REVIEW",
+    "checkpoint": "MACRO-DATA-02 REVIEWED_ACCEPTED_WITH_LIMITATIONS",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 144,
     "dependency_audit": "Both remote CI runs passed strict hash-verified dependency audit for code commit 38c112e; lockfile unchanged",
@@ -101,8 +96,8 @@
     "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "4532ce5",
-    "working_tree": "codex/shadow-runtime-recovery; tested code commit 38c112e; draft PR https://github.com/Ali-Kalbouneh/Susqali/pull/14"
+    "base_commit": "799cc2e",
+    "working_tree": "codex/production-shadow-completion"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -155,7 +150,7 @@
     "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
     "Keep AWS deployment, live orders and external execution blocked; complete Linux/remote recovery acceptance only after separate authorization"
   ],
-  "updated_at": "2026-10-01T16:37:03.335238+00:00",
+  "updated_at": "2026-10-01T16:43:15.510830+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,

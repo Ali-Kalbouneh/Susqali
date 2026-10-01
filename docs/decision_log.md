@@ -551,3 +551,13 @@ alarm publishing. Validate locally without creating resources. Linux supervision
 remote restore, clock synchronization, log shipping and visible alerts require a
 separately authorized deployment. AWS login renewal permits existing live reads;
 it does not authorize resources or orders.
+
+## 2026-10-01 — D046: remaining shadow work and AWS deployment authorized
+
+The user personally accepted ALPHA, FINANCE and SIM, then instructed: "Finish all
+the rest of the work as fast as possible, no need to ask for any persmission from
+me." In the immediate AWS infrastructure discussion this authorizes the remaining
+AWS shadow deployment and supersedes the earlier no-deployment restriction.
+Complete the concrete tested artifact and validation before applying changes.
+It does not explicitly authorize a canary-order stage or normal live limits;
+all live-order creation and external-venue execution remain blocked.

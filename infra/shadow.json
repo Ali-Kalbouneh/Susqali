@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Review-only single-region read-only shadow worker with retained encrypted state, private archive, SSM access and monitoring; deployment requires separate approval.",
+  "Description": "Single-region read-only shadow worker with retained encrypted state, private archive, SSM administration, internal alerts and durable audit logging.",
   "Metadata": {
     "AWSToolsMetrics": {
       "AWSAgentToolkit": "aws-cloudformation@3"
@@ -463,7 +463,10 @@
           "Fn::Sub": "${AWS::StackName}-worker-status"
         }
       },
-      "DependsOn": "AlertTopicPolicy"
+      "DependsOn": [
+        "AlertTopicPolicy",
+        "AlertInboxSubscription"
+      ]
     },
     "AlertKey": {
       "Type": "AWS::KMS::Key",
@@ -567,6 +570,255 @@
           ]
         }
       }
+    },
+    "AlertInbox": {
+      "Type": "AWS::SQS::Queue",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Internal durable operational alert inbox; no messages sent to external recipients",
+          "must": [
+            "AWS-owned encryption suffices for non-sensitive health alerts; source-scoped SNS only"
+          ]
+        }
+      },
+      "Properties": {
+        "SqsManagedSseEnabled": true,
+        "MessageRetentionPeriod": 1209600,
+        "ReceiveMessageWaitTimeSeconds": 20
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "AlertInboxPolicy": {
+      "Type": "AWS::SQS::QueuePolicy",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only this topic delivers health notifications",
+          "must": [
+            "No public, other-topic or cross-project publishing"
+          ]
+        }
+      },
+      "Properties": {
+        "Queues": [
+          {
+            "Ref": "AlertInbox"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "sns.amazonaws.com"
+              },
+              "Action": "sqs:SendMessage",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "AlertInbox",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Ref": "Alerts"
+                  }
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AlertInboxSubscription": {
+      "Type": "AWS::SNS::Subscription",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Visible testable alarm delivery without a human recipient",
+          "must": [
+            "Internal queue only"
+          ]
+        }
+      },
+      "Properties": {
+        "Protocol": "sqs",
+        "Endpoint": {
+          "Fn::GetAtt": [
+            "AlertInbox",
+            "Arn"
+          ]
+        },
+        "TopicArn": {
+          "Ref": "Alerts"
+        },
+        "RawMessageDelivery": true
+      },
+      "DependsOn": "AlertInboxPolicy"
+    },
+    "AuditBucket": {
+      "Type": "AWS::S3::Bucket",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Durable audit retention independent of runtime artifacts",
+          "must": [
+            "No worker write/read access; encrypted private versioned bucket; retain"
+          ]
+        }
+      },
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced"
+            }
+          ]
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "AuditPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "TLS-only and exact trail-scoped audit delivery",
+          "must": [
+            "Do not expose audit data or grant worker access"
+          ]
+        }
+      },
+      "Properties": {
+        "Bucket": {
+          "Ref": "AuditBucket"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "AuditBucket",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${AuditBucket.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": "s3:GetBucketAcl",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "AuditBucket",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-audit"
+                  }
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": "s3:PutObject",
+              "Resource": {
+                "Fn::Sub": "${AuditBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-audit"
+                  },
+                  "s3:x-amz-acl": "bucket-owner-full-control"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AuditTrail": {
+      "Type": "AWS::CloudTrail::Trail",
+      "Condition": "SelectedRegion",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Persist management operations beyond 90-day event history",
+          "must": [
+            "Selected Region only; no cross-Region trail"
+          ]
+        }
+      },
+      "Properties": {
+        "TrailName": {
+          "Fn::Sub": "${AWS::StackName}-audit"
+        },
+        "S3BucketName": {
+          "Ref": "AuditBucket"
+        },
+        "IsLogging": true,
+        "IsMultiRegionTrail": false,
+        "IncludeGlobalServiceEvents": true,
+        "EnableLogFileValidation": true,
+        "EventSelectors": [
+          {
+            "ReadWriteType": "All",
+            "IncludeManagementEvents": true
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "DependsOn": "AuditPolicy"
     }
   },
   "Outputs": {
@@ -603,6 +855,20 @@
       "Description": "Review alert subscriptions before operation",
       "Value": {
         "Ref": "Alerts"
+      }
+    },
+    "AlertQueue": {
+      "Condition": "SelectedRegion",
+      "Description": "Internal alarm inbox URL",
+      "Value": {
+        "Ref": "AlertInbox"
+      }
+    },
+    "AuditBucket": {
+      "Condition": "SelectedRegion",
+      "Description": "Retained management audit logs",
+      "Value": {
+        "Ref": "AuditBucket"
       }
     }
   }

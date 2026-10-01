@@ -1331,3 +1331,7 @@ MACRO-DATA-02 personally reviewed and accepted with limitations by the user
 on 2026-10-01. Deployment/order gates remain closed; prior ALPHA/FINANCE/SIM
 reviews remain pending. Source-event boundary inspection confirmed original
 wire recording requires separate privacy filtering and adapter replay validation.
+
+The user personally reviewed and accepted MACRO-ALPHA-01, MACRO-FINANCE-01 and
+MACRO-SIM-01 on 2026-10-01. Acceptance retains the documented limitations.
+Remaining safe implementation and AWS shadow deployment authorized under D046.

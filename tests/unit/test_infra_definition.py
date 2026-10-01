@@ -29,6 +29,24 @@ def test_review_template_keeps_region_network_secret_and_data_boundaries(repo_ro
     assert not {"secretsmanager:PutSecretValue", "s3:DeleteObject", "iam:PassRole"} & actions
 
 
+def test_internal_alert_delivery_and_audit_are_scoped(repo_root: Path) -> None:
+    resources = json.loads((repo_root / "infra/shadow.json").read_bytes())["Resources"]
+    queue = resources["AlertInbox"]["Properties"]
+    assert queue["SqsManagedSseEnabled"] is True
+    subscription = resources["AlertInboxSubscription"]["Properties"]
+    assert subscription["Protocol"] == "sqs"
+    policy = resources["AlertInboxPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
+    assert policy["Condition"]["ArnEquals"]["aws:SourceArn"] == {"Ref": "Alerts"}
+    assert policy["Condition"]["StringEquals"]["aws:SourceAccount"] == {"Ref": "AWS::AccountId"}
+    trail = resources["AuditTrail"]["Properties"]
+    assert trail["IsLogging"] is True and trail["IsMultiRegionTrail"] is False
+    assert trail["EnableLogFileValidation"] is True
+    statements = resources["AuditPolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    for statement in statements[1:]:
+        assert "aws:SourceArn" in statement["Condition"]["StringEquals"]
+    assert resources["AuditBucket"]["DeletionPolicy"] == "Retain"
+
+
 def test_supervisor_is_unprivileged_shadow_without_human_credentials(repo_root: Path) -> None:
     unit = (repo_root / "infra/susqali-capture.service").read_text()
     for directive in (

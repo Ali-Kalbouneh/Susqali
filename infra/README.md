@@ -77,3 +77,18 @@ The template and unit are preparatory artifacts. MICRO-AWS-02/03 and
 MACRO-AWS-01 are not complete until Linux restart, retained-volume recovery,
 archive restore, clock synchronization and visible alert tests pass under a
 separately authorized deployment.
+
+## Authorized deployment revision — 2026-10-01
+
+The user's D046 instruction authorizes completing AWS shadow deployment. It
+supersedes the earlier no-deployment restriction; live orders remain disabled.
+The completed template adds an encrypted internal SQS alert inbox and a retained,
+private CloudTrail audit bucket/trail restricted to the selected Region. This
+requires no external notification recipient. The initial preflight has only
+90-day event-history auditability; the deployed trail supplies durable retention.
+
+Pinned cfn-lint 1.57.1 and Guard 3.2.1 local checks pass. Five official Guard
+rules are vendored at an immutable revision under `infra/guard/`. Local checks
+are distinct from CloudFormation account-aware validation and actual runtime
+acceptance. The original sections above describe preparatory status; deployment
+and operating evidence is recorded below and in the project checkpoint log.
