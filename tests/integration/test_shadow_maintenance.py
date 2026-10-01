@@ -199,3 +199,19 @@ def test_cloudwatch_log_rejection_is_a_failure(tmp_path: Path) -> None:
 
     with pytest.raises(JournalError, match="maintenance_log_rejected"):
         maintain(tmp_path, BUCKET, "logs", at=event().at, runner=rejected)
+
+
+def test_cli_honors_shadow_mode_and_reports_verified_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("BOT_MODE", "shadow")
+    monkeypatch.setattr(
+        "scripts.maintain_shadow.maintain",
+        lambda *args, **kwargs: {
+            "archive_verified": 1,
+            "heartbeat_healthy": 1,
+            "order_submission_available": False,
+        },
+    )
+    assert main_args(tmp_path) == 0
+    assert json.loads(capsys.readouterr().out)["order_submission_available"] is False

@@ -284,7 +284,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if (
-            load_config(Path("config/defaults.toml"), Path("config/risk.toml")).mode.value
+            load_config(
+                Path("config/defaults.toml"), Path("config/risk.toml"), environ=os.environ
+            ).mode.value
             != "shadow"
         ):
             raise JournalError("maintenance_requires_shadow")
