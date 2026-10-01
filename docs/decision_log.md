@@ -665,3 +665,126 @@ REST older than pending hints is evidence of incomplete recovery, not a fresh
 quote: keep the book invalid, coalesce hints, retry at one read per second and
 reconnect after a five-second unresolved recovery window. Do not infer that the
 one observed cda6ed2 reconnect was caused by reporting lag; its cause is unconfirmed.
+
+## 2026-10-01 — D055: retain economic links and validate order scope
+
+Current official OpenAPI Order includes tournamentId. Read it explicitly and
+reject orders outside the requested tournament; never interpret global scope
+as the enrolled tournament. Preserve financial contract/component links and
+settlement metadata for independent ledger reconstruction, without profile or
+display fields. Do not equate current reported quantity with the original
+submission: engine reductions, executable remainders and legacy discarded
+remainders prevent that inference. Require persisted submission evidence and
+complete exact lifecycle totals before resolving UNKNOWN. This is read-boundary
+work, with no new live authority. Source: https://sig.thesuper.market/api/v1/docs
+(current OpenAPI SHA256 8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c).
+
+## 2026-10-01 — D056: independent purchase proof without lifecycle authority
+
+Implement the supported completed one-side BUY accounting path first. Require
+complete stable scoped history, one exact opening deposit, corroborating economic
+trade fingerprints and fill-derived cash/position cost. Official fill prices are
+YES-denominated; NO effective cost is the complement. Economic transaction price
+denomination is not explicit, so corroborate against the documented fill value
+or complement and reject ambiguous matches rather than assuming its meaning.
+Source: https://sig.thesuper.market/api/v1/docs (current OpenAPI digest in D055).
+
+Keep purchase proof diagnostic and private: persist normalized snapshots only,
+never erase unresolved local orders, and never mark full account reconciliation
+or grant execution authority. Sells, netting, settlements, fees, collateral,
+immutable event-history validation and full order lifecycle require subsequent
+work. Nonflat validation so far is synthetic, not a live trade experiment.
+
+## 2026-10-01 — D057: scoped exact lifecycle reads remain diagnostic
+
+Use documented GET /orders/{id} and GET /orders/{id}/fills to corroborate complete
+whole-order signed totals, rather than recovering original submission size from
+reported remainder. Scope is response-validated because the order ID determines
+context. Reject missing/transient/private errors, incomplete or changing pages,
+unknown prices and inconsistent exact average arithmetic. Rounded averages that
+cannot exactly corroborate the fill sum remain conservatively unsupported.
+
+A read witness alone has no execution authority and does not classify closed
+orders as cancelled. Durable original intent and complete lifecycle/account
+linkage are still required to resolve UNKNOWN. Official source freshly retrieved:
+https://sig.thesuper.market/api/v1/docs (canonical SHA256
+1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).
+
+## 2026-10-01 — D058: write-ahead original commands and conservative known-ID recovery
+
+Durably register full scoped commands and immutable idempotency payloads before
+recording SUBMITTED. Replay an append-only private transactional journal rather
+than treating a recovered reported remainder as original size. Persist normalized
+financial order witnesses so recovery decisions can be reproduced. Both new
+registration and submission of previously prepared orders stop while any outcome
+is unresolved. A recovered SUBMITTED/CANCEL_REQUESTED entry becomes UNKNOWN.
+
+Only a previously recorded venue ID can bind read-only recovery to the original
+command. Do not search by matching price/quantity when acknowledgement identity
+is missing. Resolve supported BUY-limit whole-share open/fully-filled lifecycle
+from fresh scoped complete history; never infer cancellation or expiry from a
+closed partial or expired open flag. Portfolio account/reservations, missing-ID
+responses and terminal witnesses remain subsequent work. No order authority,
+live send/cancel transport or automatic retries are added. Current official API
+semantics and documentation digest are recorded in D057.
+
+Use verified FULL-sync WAL hash-chain records with replayed transition validation
+and a 10,000-event cap for this bounded implementation. Checksums are corruption
+detection, not an authenticated external anchor; suffix loss and production
+scaling need separate operating controls. Caller risk provenance remains an
+assertion and cannot grant live authority.
+
+## 2026-10-01 — D059: exact receipt correlation, admitted size and terminal evidence
+
+Recover lost acknowledgement identity from a success response associated with
+the exact original idempotent request digest. The API documents identical-payload
+replay before mutable preflight checks; response drift or different payload is a
+conflict. Receipt identity remains UNKNOWN until authoritative scoped GETs match.
+This implements receipt ingestion and fake testing, not a live POST retry.
+
+Admission quantity is distinct from original requested quantity. Extend lifecycle
+fill bounds with explicit accepted size; never infer it from reported remainder.
+Retain legacy snapshot/replay encoding when admission is absent rather than
+rewriting frozen baselines for an empty optional field. Include real admission
+evidence in new snapshots and decision hashes.
+
+Only confirmed matching cancellation plus fresh closed complete fills, explicit
+SelfTradePrevented terminal response, or repeated scoped expired-filter membership
+plus current order/fill evidence can explain partial terminal outcomes. Discard
+private cancellation messages. GET absence, open flags and clocks alone do not
+provide terminal proof. Original financial account/reservation authority remains
+separate and unfinished. Official source: https://sig.thesuper.market/api/v1/docs
+(canonical digest 1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).
+
+## 2026-10-01 — D060: conservative linked purchase cash holds
+
+Use original durable commands and admitted quantity evidence when joining scoped
+account order/fill history. The independent opening-minus-purchases balance must
+match reported tournament cash and positions exactly. Reserve verified open
+remainder, but retain the full original limit notional for unsent, unresolved and
+unverified rejected orders. Do not release terminal holds from order state alone;
+require complete matching account evidence and explicit terminal proof. Reject
+unknown venue activity, journal changes during reads, disappearing prior local
+state and cash over-reservation.
+
+The pure linked budget and persisted read-only diagnostic are not verified risk
+admission or execution authority. Atomic admission and immutable economic-event
+history remain separate work; mutable histories must not silently establish full
+account reconciliation. Keep the prior closed-purchase API default fail closed.
+Official schema source remains https://sig.thesuper.market/api/v1/docs, unchanged
+canonical digest recorded in D059. No POST/DELETE order calls were made.
+
+## 2026-10-01 — D061: financial history and account state commit atomically
+
+A cash proof from mutable complete reads cannot establish historical immutability.
+Retain normalized economic event identities and financial fields privately, and
+require every future history to extend the prior set without revising or removing
+any record. Commit the history with its account snapshot in one SQLite transaction
+and revalidate every retained financial witness during startup recovery. Once
+economic persistence starts, subsequent account writes cannot omit it. Preserve
+source idempotency for the original pair even after newer observations.
+
+Use canonical decimal strings to avoid binary floats and ambient rounding. This
+bounded local corruption check is not an authenticated audit anchor. Atomic risk
+admission and full economic activity support are still required before account
+state can become production execution authority.

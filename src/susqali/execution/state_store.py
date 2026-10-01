@@ -16,7 +16,14 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from susqali.adapters.susq.economic import EconomicEntry
 from susqali.domain.values import Identifier, Quantity, utc
+from susqali.execution.economic_history import (
+    EconomicHistoryError,
+    history_payload,
+    history_rows,
+    require_extension,
+)
 from susqali.execution.orders import OrderFill, OrderState, OrderStatus
 from susqali.risk.portfolio import ContractSide
 
@@ -153,6 +160,7 @@ def _payload(snapshot: AccountSnapshot) -> bytes:
             {
                 "order_id": order.order_id.value,
                 "requested": order.requested_quantity.units,
+                **({"accepted": order.accepted_quantity.units} if order.accepted_quantity else {}),
                 "status": order.status.value,
                 "filled": order.filled_quantity.units,
                 "venue_order_id": order.venue_order_id.value if order.venue_order_id else None,
@@ -223,6 +231,9 @@ def _decode(payload: bytes) -> AccountSnapshot:
                 uncertain_from=(
                     OrderStatus(item["uncertain_from"]) if item["uncertain_from"] else None
                 ),
+                accepted_quantity=(
+                    Quantity(item["accepted"]) if item.get("accepted") is not None else None
+                ),
             )
             for item in value["orders"]
         )
@@ -262,16 +273,54 @@ class SQLiteStateStore:
                         sha256 TEXT NOT NULL
                     )"""
                 )
+                connection.execute(
+                    "CREATE TABLE IF NOT EXISTS account_economic_witnesses "
+                    "(revision INTEGER PRIMARY KEY REFERENCES account_snapshots(revision), "
+                    "payload BLOB NOT NULL, sha256 TEXT NOT NULL)"
+                )
+                connection.execute(
+                    "CREATE TABLE IF NOT EXISTS account_economic_boundary "
+                    "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
+                    "first_revision INTEGER NOT NULL)"
+                )
         except (sqlite3.Error, OSError) as exc:
             raise StateStoreError("Unable to initialize durable state store") from exc
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=10, isolation_level=None)
-        connection.execute("PRAGMA synchronous=FULL")
-        connection.execute("PRAGMA foreign_keys=ON")
+        try:
+            connection.execute("PRAGMA synchronous=FULL")
+            connection.execute("PRAGMA foreign_keys=ON")
+        except sqlite3.Error:
+            connection.close()
+            raise
         return connection
 
     def append(self, source_id: str, snapshot: AccountSnapshot) -> StoredSnapshot:
+        return self._append(source_id, snapshot, economic_payload=None)
+
+    def append_with_economic_history(
+        self,
+        source_id: str,
+        snapshot: AccountSnapshot,
+        entries: tuple[EconomicEntry, ...],
+        *,
+        tournament_id: str,
+    ) -> StoredSnapshot:
+        """Commit normalized account and immutable financial history together."""
+        try:
+            payload = history_payload(entries, tournament_id)
+            return self._append(source_id, snapshot, economic_payload=payload)
+        except (EconomicHistoryError, ValueError, TypeError, KeyError):
+            raise StateStoreError("Economic history verification failed") from None
+
+    def _append(
+        self,
+        source_id: str,
+        snapshot: AccountSnapshot,
+        *,
+        economic_payload: bytes | None,
+    ) -> StoredSnapshot:
         if not isinstance(source_id, str) or not source_id or len(source_id) > 128:
             raise StateStoreError("Snapshot source identity must be nonempty and bounded")
         if not isinstance(snapshot, AccountSnapshot):
@@ -281,6 +330,7 @@ class SQLiteStateStore:
         try:
             with closing(self._connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                prior_economic = self._economic_history(connection)
                 prior = connection.execute(
                     "SELECT revision, payload, sha256 FROM account_snapshots WHERE source_id=?",
                     (source_id,),
@@ -290,8 +340,20 @@ class SQLiteStateStore:
                         raise StateStoreError(
                             "Snapshot source identity conflicts with prior evidence"
                         )
+                    witness = connection.execute(
+                        "SELECT payload FROM account_economic_witnesses WHERE revision=?",
+                        (prior[0],),
+                    ).fetchone()
+                    if (bytes(witness[0]) if witness else None) != economic_payload:
+                        raise StateStoreError(
+                            "Economic source identity conflicts with prior evidence"
+                        )
                     connection.execute("COMMIT")
                     return StoredSnapshot(int(prior[0]), source_id, snapshot)
+                if prior_economic is not None:
+                    if economic_payload is None:
+                        raise StateStoreError("Economic history cannot be omitted")
+                    require_extension(prior_economic, economic_payload)
                 latest = connection.execute(
                     "SELECT revision, payload, sha256 FROM account_snapshots "
                     "ORDER BY revision DESC LIMIT 1"
@@ -314,6 +376,14 @@ class SQLiteStateStore:
                 if cursor.lastrowid is None:
                     raise StateStoreError("Durable snapshot did not receive a revision")
                 revision = int(cursor.lastrowid)
+                if economic_payload is not None:
+                    connection.execute(
+                        "INSERT OR IGNORE INTO account_economic_boundary VALUES (1,?)", (revision,)
+                    )
+                    connection.execute(
+                        "INSERT INTO account_economic_witnesses VALUES (?,?,?)",
+                        (revision, economic_payload, hashlib.sha256(economic_payload).hexdigest()),
+                    )
                 connection.execute("COMMIT")
                 return StoredSnapshot(revision, source_id, snapshot)
         except (sqlite3.Error, OSError) as exc:
@@ -322,10 +392,13 @@ class SQLiteStateStore:
     def latest(self) -> StoredSnapshot | None:
         try:
             with closing(self._connect()) as connection:
+                connection.execute("BEGIN")
+                self._economic_history(connection)
                 row = connection.execute(
                     "SELECT revision, source_id, payload, sha256 "
                     "FROM account_snapshots ORDER BY revision DESC LIMIT 1"
                 ).fetchone()
+                connection.execute("COMMIT")
         except (sqlite3.Error, OSError) as exc:
             raise StateStoreError("Unable to load durable account snapshot") from exc
         if row is None:
@@ -334,3 +407,42 @@ class SQLiteStateStore:
         if hashlib.sha256(payload).hexdigest() != row[3]:
             raise StateStoreError("Stored snapshot checksum mismatch; refusing recovery")
         return StoredSnapshot(int(row[0]), str(row[1]), _decode(payload))
+
+    def _economic_history(self, connection: sqlite3.Connection) -> bytes | None:
+        previous: bytes | None = None
+        economic_revision = 0
+        try:
+            boundary = connection.execute(
+                "SELECT first_revision FROM account_economic_boundary WHERE singleton=1"
+            ).fetchone()
+            for count, (revision, raw, sha) in enumerate(
+                connection.execute(
+                    "SELECT revision,payload,sha256 FROM account_economic_witnesses "
+                    "ORDER BY revision LIMIT 10001"
+                ),
+                start=1,
+            ):
+                raw = bytes(raw)
+                if (
+                    count > 10000
+                    or boundary is None
+                    or (count == 1 and revision != boundary[0])
+                    or (previous is not None and revision != economic_revision + 1)
+                    or hashlib.sha256(raw).hexdigest() != sha
+                ):
+                    raise StateStoreError("Economic history integrity failure")
+                history_rows(raw)
+                if previous is not None:
+                    require_extension(previous, raw)
+                previous, economic_revision = raw, revision
+            if boundary is not None and previous is None:
+                raise StateStoreError("Economic history is missing")
+            if (
+                previous is not None
+                and economic_revision
+                != connection.execute("SELECT MAX(revision) FROM account_snapshots").fetchone()[0]
+            ):
+                raise StateStoreError("Economic history revision mismatch")
+            return previous
+        except (EconomicHistoryError, ValueError, TypeError, KeyError):
+            raise StateStoreError("Economic history verification failed") from None

@@ -71,7 +71,14 @@ class BotReplayResult:
     unavailable_equity_marks: int = 0
 
     def digest(self) -> str:
-        payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), default=_json)
+        artifact = asdict(self)
+        # Preserve the versioned replay format for pre-admission recordings.
+        # Real admission evidence remains included and changes the digest.
+        for _, snapshot in artifact["snapshots"]:
+            for order in snapshot["orders"]:
+                if order["accepted_quantity"] is None:
+                    del order["accepted_quantity"]
+        payload = json.dumps(artifact, sort_keys=True, separators=(",", ":"), default=_json)
         return hashlib.sha256(payload.encode()).hexdigest()
 
 

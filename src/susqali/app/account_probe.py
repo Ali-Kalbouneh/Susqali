@@ -23,7 +23,16 @@ from susqali.adapters.susq.readonly import (
     TournamentPositions,
     parse_tournament_positions,
 )
-from susqali.execution.state_store import AccountSnapshot, SQLiteStateStore, reconcile_snapshots
+from susqali.execution.account_budget import AccountBudgetError, purchase_account_budget
+from susqali.execution.intent_store import SQLiteIntentStore
+from susqali.execution.purchase_ledger import PurchaseLedgerError, reconstruct_purchases
+from susqali.execution.state_store import (
+    AccountSnapshot,
+    PositionRecord,
+    SQLiteStateStore,
+    reconcile_snapshots,
+)
+from susqali.risk.portfolio import ContractSide
 
 
 class AccountReader(Protocol):
@@ -63,6 +72,7 @@ def _history(
                 )
             ),
             kind,
+            expected_tournament_id=tournament_id,
         )
         if not page.coverage_complete or page.projection_sequence is None:
             raise SusqContractError("history_projection_unverified")
@@ -164,6 +174,12 @@ def _opening_balance_only(entries: tuple[EconomicEntry, ...], initial: Decimal) 
         and entry.price is None
         and entry.order_type is None
         and entry.outstanding_advance in (None, Decimal(0))
+        and entry.exchange_id is None
+        and entry.market_id is None
+        and entry.component_id is None
+        and entry.settlement_option is None
+        and entry.cost_basis is None
+        and entry.settlement_type is None
     )
 
 
@@ -174,9 +190,16 @@ def probe_account(
     economic: bool = False,
     parallel: bool = False,
     seed_store: SQLiteStateStore | None = None,
+    purchase_store: SQLiteStateStore | None = None,
+    intent_store: SQLiteIntentStore | None = None,
 ) -> dict[str, object]:
-    if seed_store is not None and not economic:
+    if (seed_store is not None or purchase_store is not None) and not economic:
         raise SusqContractError("seed_reconciliation_requires_economic_history")
+    if seed_store is not None and purchase_store is not None:
+        raise SusqContractError("account_proof_scope_conflict")
+    if intent_store is not None and purchase_store is None:
+        raise SusqContractError("linked_account_proof_requires_purchase_state")
+    journal_before = intent_store.all() if intent_store is not None else ()
     started = time.monotonic()
     before = parse_cash(_body(reader.get(TournamentEndpoint.INFO, slug)), slug)
     first = _read_round(reader, slug, before.tournament_id, economic=economic, parallel=parallel)
@@ -218,7 +241,9 @@ def probe_account(
             for first, second in ((orders, repeated_orders), (fills, repeated_fills))
         ),
     }
-    stable = all(checks.values())
+    # A traded account can be stable without still holding its opening cash.
+    # Seed equality belongs only to the narrow initial-account proof.
+    stable = all(value for name, value in checks.items() if name != "cash_matches_seed")
     if economic:
         stable = (
             stable
@@ -276,6 +301,104 @@ def probe_account(
                 reconciliation["reason"] = "seed_state_mismatch"
         else:
             reconciliation["reason"] = "seed_proof_incomplete_or_nonflat"
+    if purchase_store is not None:
+        reconciliation.update(
+            purchase_ledger_verified=False,
+            purchase_ledger_persisted=False,
+            reconciliation_scope="closed_one_side_purchases_only",
+            reason="purchase_ledger_proof_incomplete",
+        )
+        if intent_store is not None:
+            reconciliation.update(
+                reconciliation_scope="linked_one_side_purchase_budget",
+                linked_purchase_budget_verified=False,
+                unresolved_orders=True,
+            )
+        if stable and not collateral:
+            try:
+                observed_at = datetime.now(UTC)
+                ledger = reconstruct_purchases(
+                    entries,
+                    tuple(row for row in orders.rows if isinstance(row, ReadOrder)),
+                    tuple(row for row in fills.rows if isinstance(row, ReadFill)),
+                    tournament_id=before.tournament_id,
+                    observed_at=observed_at,
+                    allow_open_orders=intent_store is not None,
+                )
+                actual_positions = tuple(
+                    PositionRecord(
+                        p.exchange_id,
+                        p.market_id,
+                        ContractSide.YES if p.quantity > 0 else ContractSide.NO,
+                        p.quantity.copy_abs(),
+                        p.cost_basis,
+                    )
+                    for p in positions.positions
+                    if p.quantity != 0
+                )
+                if any(
+                    p.settled or (p.quantity == 0 and (p.cost_basis != 0 or p.lots))
+                    for p in positions.positions
+                ):
+                    raise PurchaseLedgerError("purchase_ledger_position_state_unsupported")
+                if positions.total_cost_basis != ledger.total_cost_basis:
+                    raise PurchaseLedgerError("purchase_ledger_position_summary_mismatch")
+                observed = AccountSnapshot(observed_at, after.cash, actual_positions, ())
+                if not reconcile_snapshots(ledger.snapshot(observed_at), observed).matches:
+                    raise PurchaseLedgerError("purchase_ledger_account_mismatch")
+                prior = purchase_store.latest()
+                if intent_store is not None:
+                    if journal_before != intent_store.all():
+                        raise AccountBudgetError("account_budget_journal_changed_during_reads")
+                    opening = tuple(e for e in entries if e.kind == "deposit")
+                    if len(opening) != 1 or opening[0].amount != before.initial_balance:
+                        raise AccountBudgetError("account_budget_opening_balance_mismatch")
+                    assert (
+                        orders.projection_sequence is not None
+                        and fills.projection_sequence is not None
+                    )
+                    budget = purchase_account_budget(
+                        entries,
+                        tuple(row for row in orders.rows if isinstance(row, ReadOrder)),
+                        tuple(row for row in fills.rows if isinstance(row, ReadFill)),
+                        journal_before,
+                        tournament_id=before.tournament_id,
+                        observed_at=observed_at,
+                        reported_balance=after.cash,
+                        reported_positions=actual_positions,
+                        projection_sequence=min(
+                            orders.projection_sequence, fills.projection_sequence
+                        ),
+                        previous_snapshot=prior.snapshot if prior is not None else None,
+                    )
+                    observed = budget.snapshot
+                elif prior is not None and prior.snapshot.orders:
+                    raise PurchaseLedgerError("purchase_ledger_local_order_state_unverified")
+                saved = purchase_store.append_with_economic_history(
+                    "purchase-read-" + uuid4().hex,
+                    observed,
+                    entries,
+                    tournament_id=before.tournament_id,
+                )
+                if purchase_store.latest() != saved:
+                    raise SusqContractError("purchase_state_recovery_conflict")
+                if intent_store is not None:
+                    if journal_before != intent_store.all():
+                        raise AccountBudgetError("account_budget_journal_changed_before_completion")
+                    reconciliation.update(
+                        linked_purchase_budget_verified=True,
+                        unresolved_orders=budget.unresolved_orders,
+                    )
+                reconciliation.update(
+                    purchase_ledger_verified=True,
+                    purchase_ledger_persisted=True,
+                    purchase_state_revision=saved.revision,
+                    reason="purchase_ledger_verified_full_lifecycle_proof_required",
+                )
+            except (PurchaseLedgerError, AccountBudgetError) as exc:
+                reconciliation["reason"] = str(exc)
+        # Purchase arithmetic alone never asserts complete order/account recovery.
+        reconciliation["account_reconciled"] = False
     return {
         "event": "tournament_account_checked",
         "stable_bracketed_reads": stable,

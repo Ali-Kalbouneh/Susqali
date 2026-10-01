@@ -22,6 +22,7 @@ from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
 from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
+from susqali.execution.intent_store import IntentStoreError, SQLiteIntentStore
 from susqali.execution.state_store import SQLiteStateStore, StateStoreError
 from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.config import ConfigurationError, load_config
@@ -64,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--economic", action="store_true")
     account.add_argument("--parallel", action="store_true")
     account.add_argument("--reconcile-initial", action="store_true")
+    account.add_argument("--verify-purchases", action="store_true")
+    account.add_argument("--intents", type=Path, help="Join purchases to a private intent journal")
     account.add_argument("--state", type=Path)
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
@@ -163,8 +166,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["healthy"] else 2
         elif args.command in ("probe-account", "probe-rules"):
             if args.command == "probe-account" and (
-                (args.reconcile_initial and (not args.economic or args.state is None))
-                or (not args.reconcile_initial and args.state is not None)
+                (
+                    (args.reconcile_initial or args.verify_purchases)
+                    and (not args.economic or args.state is None)
+                )
+                or (
+                    not (args.reconcile_initial or args.verify_purchases) and args.state is not None
+                )
+                or (args.reconcile_initial and args.verify_purchases)
+                or (args.intents is not None and not args.verify_purchases)
             ):
                 raise SusqContractError("invalid_seed_reconciliation_request")
             credential = load_aws_api_credential(
@@ -181,6 +191,12 @@ def main(argv: list[str] | None = None) -> int:
                         economic=args.economic,
                         parallel=args.parallel,
                         seed_store=SQLiteStateStore(args.state) if args.reconcile_initial else None,
+                        purchase_store=SQLiteStateStore(args.state)
+                        if args.verify_purchases
+                        else None,
+                        intent_store=SQLiteIntentStore(args.intents)
+                        if args.intents is not None
+                        else None,
                     )
                 )
             else:
@@ -295,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
         PolymarketDiscoveryError,
         JournalError,
         StateStoreError,
+        IntentStoreError,
         BotSimulationError,
         SusqContractError,
         KalshiDiscoveryError,

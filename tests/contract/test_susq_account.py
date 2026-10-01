@@ -54,6 +54,7 @@ def order() -> dict[str, Any]:
         open=True,
         createdAt=NOW,
         expirationDate=None,
+        tournamentId=UUID,
     )
 
 
@@ -131,6 +132,25 @@ def test_orders_fail_closed(field: str, value: object) -> None:
     raw[field] = value
     with pytest.raises(SusqContractError):
         parse_history(encoded(page([raw])), "orders")
+
+
+@pytest.mark.parametrize("scope", [None, "00000000-0000-0000-0000-000000000000", "invalid", True])
+def test_account_order_scope_must_match_requested_tournament(scope: object) -> None:
+    raw = order()
+    raw["tournamentId"] = scope
+    with pytest.raises(SusqContractError):
+        parse_history(encoded(page([raw])), "orders", expected_tournament_id=UUID)
+
+
+def test_order_scope_and_reported_remainder_are_not_submission_quantity() -> None:
+    raw = order()
+    raw["quantity"] = 1.5
+    row = parse_history(encoded(page([raw])), "orders", expected_tournament_id=UUID).rows[0]
+    assert row.reported_quantity == Decimal("1.5") and row.tournament_id == UUID  # type: ignore[union-attr]
+    assert not hasattr(row, "requested_quantity")
+    del raw["tournamentId"]
+    with pytest.raises(SusqContractError):
+        parse_history(encoded(page([raw])), "orders", expected_tournament_id=UUID)
 
 
 @pytest.mark.parametrize(

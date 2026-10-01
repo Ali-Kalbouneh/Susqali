@@ -1647,3 +1647,198 @@ SSM 112bf7dd-779a-4938-9bcc-e2bce437c24b confirmed postboot integrated
 capture includes Kalshi snapshots/deltas, Susquehanna REST/batches and Polymarket
 books/hints/REST. Full control-frame coverage and sustained all-venue feed
 health remain incomplete. No live-order authority or MACRO pass is inferred.
+
+## 2026-10-01 — account-history links and tournament scope follow-up
+
+PR #15 merged as d039b86 after final f728089 CI passed (36919586580 /
+36919592965). Begin codex/traded-account-reconciliation from merged main.
+
+Preserve validated economic exchange/market/component identifiers, settlement
+option/type and exact cost basis; discard profile, description and display
+metadata. Opening seed initialization rejects any contract/collateral-linked
+deposit. Current official OpenAPI Order requires tournamentId: parse it, retain
+it privately and enforce requested scope across each order-history page.
+Global, foreign, malformed or missing order scope fails closed. Reported quantity
+is executable remainder while open and a reduced reported size when closed; it
+is not original submitted quantity and cannot alone resolve UNKNOWN status.
+
+Verification: scripts/check.py PASS: 1,402 tests, 95.61% branch-aware coverage,
+strict mypy on 159 files, Ruff, secret/config/mapping checks and deterministic
+replay. Offline sdist/wheel and fresh installed-wheel smoke PASS. This fixes
+current read schemas and retains ledger provenance; it does not yet reconcile
+a traded account, infer requested quantity, resolve UNKNOWN or enable orders.
+
+## 2026-10-01 — independent closed-purchase account proof
+
+Derive cash and position cost from the complete opening deposit and verified
+BUY fills; cross-check exact economic trade fingerprints, closed tournament
+orders, repeated account reads and reported position cost. YES-denominated fill
+prices drive NO cost via the complement. Ambiguous NO economic-price matches
+fail closed. Do not infer original requested quantity from reduced order size.
+
+The explicit --verify-purchases --economic --state path stores only normalized
+private snapshots and verifies recovery. It refuses to erase pending local order
+state. All purchase results keep account_reconciled and order authority false.
+Sells, opposite-side netting, settlements, fees, collateral and open orders are
+unsupported; immutable economic-event history and complete lifecycle recovery
+remain unfinished. Actual live nonflat-account acceptance is not claimed.
+
+A corruption witness exposed a connection leak when SQLite PRAGMA setup fails;
+the connection now closes before propagating the redacted failure. Original
+corrupt bytes remain unchanged. Synthetic tests cover exact NO costs, reordered
+history, fractional precision, mismatches, unsupported activity, pending orders,
+invalid scope before reads and durable recovery.
+
+Verification: scripts/check.py PASS, 1,447 tests, 95.60% branch-aware coverage,
+strict mypy on 162 files, Ruff, secret/config/mapping checks and deterministic
+replay. Offline build and fresh installed-wheel smoke PASS. PR #16 CI and AWS
+acceptance pending. No new MACRO pass or order-stage approval is inferred.
+
+## 2026-10-01 — complete read-only order lifecycle totals
+
+Purchase proof 2888f37 CI passed both jobs (36923540489 / 36923546543).
+Refreshed the current official API documentation directly before extending the
+GET-only transport with validated order detail and order-fill paths. Every
+response must match the expected tournament, order and exchange. Collect complete
+bounded pages with consistent projection/totals, bracket unchanged order details
+and reread the first fill page with nonregressing projection. Compare summed
+outcome-signed fills and exact weighted price with whole-order lifecycle totals.
+Null fill prices or an average that cannot be corroborated exactly fail closed.
+
+The result remains a private diagnostic witness. No original requested quantity
+is inferred from a remainder; no terminal cancellation reason is inferred from
+closed or missing orders. Original command journaling, cancellation/expiry
+witnesses, account linkage and integrated UNKNOWN recovery remain unfinished.
+Actual owned-order runtime validation is pending; synthetic tests are explicit.
+
+Verification: scripts/check.py PASS, 1,489 tests, 95.64% branch-aware coverage,
+strict mypy on 164 files, Ruff, secret/config/mapping checks and replay. Offline
+build and fresh installed-wheel smoke PASS. Follow-up CI pending; no order calls.
+
+## 2026-10-01 — MICRO-EXEC-06: durable original intent and known-ID recovery
+
+Preserve the complete original PlaceOrderCommand, idempotency key, caller risk
+provenance and account/config/mapping/model revisions in a private 0600 SQLite
+WAL journal before any submission transition. Append complete normalized order
+witnesses and lifecycle events transactionally with FULL synchronous writes,
+source idempotency, optimistic revision checks and a verified hash chain. Replay
+revalidates schemas, commands, financial evidence and every state transition.
+Registration is caller-asserted provenance, not execution authorization.
+
+Submitted/cancel-pending restart states become UNKNOWN. Any unresolved outcome
+blocks new registrations and submission of previously prepared orders. Expired
+commands cannot submit. Read-only recovery requires a previously recorded venue
+identity, fresh scoped stable reads, whole-share fills, exact original BUY-limit
+matching, fill-price bounds and monotonic fill identities. Known open orders can
+recover acknowledged/partial; a closed order with the full original quantity can
+recover filled. Persisted complete fill prices/totals replay across process reopen.
+
+Lost acknowledgement without ID, closed partials, expired-open orders, SELLs,
+market orders and fractional recovery stay unresolved. No live transport or
+portfolio reservation integration exists yet. Local hashes detect corruption,
+not authenticated suffix deletion. The journal fully replays at most 10,000
+events and is not a production throughput claim. Runtime owned-order acceptance
+is pending; actual live order/cancel endpoints were never called.
+
+Regression fixes: block previously prepared submissions while another order is
+UNKNOWN; preserve original state after failed submit commit; close failed SQLite
+setup; reject unknown stored fields, scope/cursor mutations and invalid transitions
+even with valid local checksums. An actual subprocess exit immediately after
+committing SUBMITTED recovered UNKNOWN, without guessed identity or replacement.
+
+Changed files: execution/intent_store.py, execution/recovery.py, adapter order_reads.py
+and integration/test_durable_order_recovery.py. scripts/check.py PASS: 1,538 tests,
+95.53% branch-aware coverage, strict mypy on 167 files, Ruff, secret/config/mapping
+checks and deterministic replay. New journal/recovery coverage 92.70%. Offline
+sdist/wheel and fresh installed-wheel smoke PASS. CI pending. MICRO complete
+for this stated scope; MACRO-EXEC/CANARY and full account authority incomplete.
+
+## 2026-10-01 — MICRO-EXEC-07: placement and terminal recovery evidence
+
+Verified unchanged official OpenAPI digest before implementation. A successful
+engine receipt binds to the exact original request digest; the same idempotency
+key may restore a missing venue ID, but receipt identity alone leaves UNKNOWN
+until scoped fresh complete REST order/fill evidence corroborates it. Store
+normalized receipt financial fields and reject replay drift. No POST/DELETE
+network transport or automatic retry was added; receipt tests are synthetic.
+
+Preserve original requested and explicit admitted quantities separately. Accepted
+size comes only from a validated receipt, never from reported remainder. Fill
+transitions and reconciliation obey the admitted bound while retaining the full
+original command. Old snapshot wire formats/replay hashes remain unchanged when
+no admission evidence exists; new admission evidence is persisted and hashed.
+
+A matching successful cancellation receipt discards its private message and waits
+for a fresh closed complete fill witness. A still-open read retains UNKNOWN;
+full-fill races resolve filled. Explicit SelfTradePrevented receipts can explain
+closed partials. Expiry requires repeated complete scoped status=expired history
+membership, consistent paging/checkpoints, matching order details and a fresh
+complete fill reread. Timestamps or absence alone never classify expiry.
+
+Relevant contract/integration/property/restart tests pass, including resized full
+fill, invalid receipts, source-digest mismatch, terminal conflicts, paging cycles,
+page/time budgets, stale projection, interruptions after expiry evidence and
+private-message removal. scripts/check.py PASS: 1,596 tests, 95.48% coverage,
+strict mypy on 173 files, Ruff, secret/config/mapping checks and saved replay
+baselines. Recovery-boundary coverage 94.24%. Offline sdist/wheel and fresh
+installed-wheel smoke PASS. CI and actual owned-order acceptance pending.
+
+Account ledger/reservations and production dispatch/startup remain incomplete.
+SELL/market/fractional lifecycle support remains conservative. No MACRO-EXEC or
+canary pass and no order authority are inferred. Next: durable account linkage.
+
+## 2026-10-01 — MICRO-EXEC-08: linked purchase account cash holds
+
+Join complete bounded one-side BUY histories to a verified immutable view of all
+durable intents. Every observed order requires a unique original command and
+matching scope, limit, side, lifecycle and fill identities/quantities. Derive cash
+and position cost independently from the opening deposit and matched economic
+trade rows. Explicitly opt into open orders only for this linked proof; the older
+closed-purchase default is preserved. Open reported quantity is a remainder.
+
+Verified acknowledged/partial orders reserve admitted unfilled quantity at the
+original limit. Unsent, unresolved and unverified rejected commands conservatively
+retain full original notional. Terminal holds release only after matching complete
+account fills and explicit lifecycle evidence. Over-reservation fails closed.
+Bracketing detects journal changes, and persisted snapshots retain all local orders
+and reject erasure or regression of prior identities, admission and fills.
+
+Read-only CLI: probe-account --verify-purchases --economic --state PRIVATE_PATH
+--intents PRIVATE_PATH. Output contains verification flags, never cash, commands
+or account identifiers. No submission authority, atomic risk admission, immutable
+economic-event history or full traded-account reconciliation is claimed. BUY
+netting, SELL, settlement and collateral remain unsupported in this narrow proof.
+
+Verification: scripts/check.py PASS: 1,641 tests, 95.43% branch-aware coverage,
+strict mypy on 176 files, Ruff, secret/config/mapping checks and frozen replay.
+New budget module coverage 97%. Offline sdist/wheel and installed-wheel smoke
+PASS. Prior receipt/expiry 3d1f408 passed both CI jobs; this follow-up CI pending.
+Next: immutable economic history and atomic single-writer risk admission.
+
+## 2026-10-01 — MICRO-EXEC-09: atomic immutable economic-history persistence
+
+Persist only normalized financial rows, canonical Decimal strings, timestamps and
+scoped event identities alongside account snapshots in one FULL-sync WAL SQLite
+transaction. Every later complete history must retain all prior event identities
+and financial fields exactly. Missing/revised events, scope changes, invalid
+financial schemas and corruption block append and startup recovery. A durable
+first-revision boundary detects deletion of the entire economic witness table
+while account state remains; witness revisions remain contiguous through latest
+account revision. Account writes cannot subsequently omit economic evidence.
+
+Idempotent sources retain their original account/history pair, including retries
+after newer observations. Failed financial insertion rolls back the account row
+and boundary together. Monetary normalization is independent of caller Decimal
+precision. No display/profile text, raw responses or credentials are persisted.
+The read-only purchase probe now uses this atomic persistence path.
+
+Verification: scripts/check.py PASS: 1,681 tests, 95.56% branch-aware coverage,
+strict mypy on 178 files, Ruff, secret/config/mapping checks and deterministic
+replay. Economic codec coverage 98%; state store 92.93%. Offline sdist/wheel and
+fresh installed-wheel smoke PASS. d1ee0e4 passed both CI jobs. Follow-up CI pending.
+
+Incomplete: atomic risk admission, full financial ledger (netting/SELL/settlement/
+collateral), runtime startup/dispatch and live-owned-order acceptance. Local
+checksums and revision boundaries are corruption detection, not an authenticated
+external anchor. No account authority, live orders or infrastructure deployment
+was enabled. Next: atomic admission against linked account evidence.

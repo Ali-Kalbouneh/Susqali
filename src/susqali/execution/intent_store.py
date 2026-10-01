@@ -1,0 +1,826 @@
+"""Private write-ahead order commands and replayed lifecycle, without send authority."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from decimal import Context, Decimal, localcontext
+from pathlib import Path
+from typing import Any
+
+from susqali.adapters.susq.expiry import ExpiryWitness
+from susqali.adapters.susq.order_reads import (
+    OrderFillRecord,
+    OrderReadWitness,
+    parse_order_detail,
+    parse_order_fills,
+)
+from susqali.adapters.susq.readonly import _load
+from susqali.adapters.susq.receipts import (
+    CancellationReceipt,
+    PlacementReceipt,
+    parse_cancellation_receipt,
+    parse_placement_receipt,
+)
+from susqali.domain.values import Identifier, Price, Quantity, utc
+from susqali.execution.orders import (
+    OrderEvent,
+    OrderEventKind,
+    OrderFill,
+    OrderState,
+    OrderStatus,
+    VenueOrderSnapshot,
+    reconcile_order,
+    transition_order,
+)
+from susqali.execution.susq_orders import (
+    IdempotencyKey,
+    OrderAction,
+    PlaceOrderCommand,
+    build_place_order_request,
+)
+from susqali.risk.portfolio import ContractSide
+from susqali.storage.source import exact_json
+
+
+class IntentStoreError(RuntimeError):
+    """Fixed classifications; never include commands, IDs or private wire bodies."""
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class IntentProvenance:
+    decision_id: Identifier
+    configuration_hash: str
+    mapping_hash: str
+    model_hash: str
+    account_revision: int
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.decision_id, Identifier)
+            or any(
+                not isinstance(v, str) or re.fullmatch("[a-f0-9]{64}", v) is None
+                for v in (self.configuration_hash, self.mapping_hash, self.model_hash)
+            )
+            or type(self.account_revision) is not int
+            or self.account_revision < 1
+        ):
+            raise IntentStoreError("intent_provenance_invalid")
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class DurableIntent:
+    revision: int
+    command: PlaceOrderCommand
+    provenance: IntentProvenance
+    prepared_at: datetime
+    updated_at: datetime
+    state: OrderState
+    placement_receipt: PlacementReceipt | None = None
+    cancellation_receipt: CancellationReceipt | None = None
+    expiry_witness: ExpiryWitness | None = None
+
+
+def _command(command: PlaceOrderCommand) -> dict[str, Any]:
+    return {
+        "key": command.idempotency_key.value,
+        "exchange": command.exchange_id.value,
+        "side": command.side.value,
+        "action": command.action.value,
+        "quantity": command.quantity.units,
+        "price_ticks": command.limit_price.ticks if command.limit_price else None,
+        "expiration": command.expiration_at.isoformat() if command.expiration_at else None,
+        "tournament": command.tournament_id.value if command.tournament_id else None,
+    }
+
+
+def _read_command(value: dict[str, Any]) -> PlaceOrderCommand:
+    command = PlaceOrderCommand(
+        IdempotencyKey(value["key"]),
+        Identifier(value["exchange"]),
+        ContractSide(value["side"]),
+        OrderAction(value["action"]),
+        Quantity(value["quantity"]),
+        Price(value["price_ticks"]) if value["price_ticks"] is not None else None,
+        utc(datetime.fromisoformat(value["expiration"])) if value["expiration"] else None,
+        Identifier(value["tournament"]) if value["tournament"] else None,
+    )
+    if _command(command) != value:
+        raise IntentStoreError("intent_command_invalid")
+    return command
+
+
+def _provenance(value: IntentProvenance) -> dict[str, Any]:
+    return {
+        "decision_id": value.decision_id.value,
+        "configuration_hash": value.configuration_hash,
+        "mapping_hash": value.mapping_hash,
+        "model_hash": value.model_hash,
+        "account_revision": value.account_revision,
+    }
+
+
+def _event(value: OrderEvent) -> dict[str, Any]:
+    return {
+        "kind": value.kind.value,
+        "quantity": value.fill_quantity.units if value.fill_quantity else None,
+        "venue_id": value.venue_order_id.value if value.venue_order_id else None,
+        "fill_id": value.fill_id.value if value.fill_id else None,
+    }
+
+
+def _read_event(value: dict[str, Any]) -> OrderEvent:
+    event = OrderEvent(
+        OrderEventKind(value["kind"]),
+        Quantity(value["quantity"]) if value["quantity"] is not None else None,
+        Identifier(value["venue_id"]) if value["venue_id"] is not None else None,
+        Identifier(value["fill_id"]) if value["fill_id"] is not None else None,
+    )
+    if value != _event(event):
+        raise IntentStoreError("intent_event_invalid")
+    if event.venue_order_id is not None and (
+        re.fullmatch(r"[1-9][0-9]{0,18}", event.venue_order_id.value) is None
+        or int(event.venue_order_id.value) >= 2**63
+    ):
+        raise IntentStoreError("intent_venue_id_invalid")
+    return event
+
+
+def _witness(value: OrderReadWitness) -> dict[str, Any]:
+    order = value.order
+    return {
+        "checked_at": utc(value.checked_at).isoformat(),
+        "order": {
+            "id": order.order_id,
+            "exchangeId": order.exchange_id.value,
+            "side": order.side,
+            "action": order.action,
+            "quantity": order.reported_quantity,
+            "priceLimit": order.price,
+            "open": order.open,
+            "createdAt": order.created_at.isoformat(),
+            "expirationDate": order.expires_at.isoformat() if order.expires_at else None,
+            "tournamentId": order.tournament_id,
+        },
+        "fills": {
+            "orderId": order.order_id,
+            "exchangeId": order.exchange_id.value,
+            "tournamentId": order.tournament_id,
+            "data": [
+                {
+                    "id": f.fill_id,
+                    "price": f.price,
+                    "quantity": f.signed_quantity,
+                    "side": f.side,
+                    "filledAt": f.filled_at.isoformat(),
+                }
+                for f in value.fills
+            ],
+            "pagination": {"limit": 200, "hasMore": False, "nextCursor": None},
+            "coverage": {"complete": True, "projectedThroughSequence": value.projection_sequence},
+            "totalQuantityFilled": value.signed_total,
+            "avgFillPrice": value.average_price,
+        },
+    }
+
+
+def _read_witness(
+    value: dict[str, Any], command: PlaceOrderCommand, venue_id: Identifier
+) -> OrderReadWitness:
+    if set(value) != {"checked_at", "order", "fills"} or command.tournament_id is None:
+        raise IntentStoreError("intent_witness_invalid")
+    order_id = int(venue_id.value)
+    order = parse_order_detail(
+        exact_json(value["order"]).encode(),
+        order_id=order_id,
+        tournament_id=command.tournament_id.value,
+    )
+    rows = value["fills"]["data"]
+    if not isinstance(rows, list) or len(rows) > 10000:
+        raise IntentStoreError("intent_witness_invalid")
+    fills: list[OrderFillRecord] = []
+    for start in range(0, max(1, len(rows)), 200):
+        part = dict(value["fills"], data=rows[start : start + 200])
+        page = parse_order_fills(
+            exact_json(part).encode(),
+            order_id=order_id,
+            tournament_id=command.tournament_id.value,
+        )
+        fills.extend(page.fills)
+    if len({f.fill_id for f in fills}) != len(fills):
+        raise IntentStoreError("intent_duplicate_fill_id")
+    result = OrderReadWitness(
+        order,
+        tuple(fills),
+        page.signed_total,
+        page.average_price,
+        page.projection_sequence,
+        utc(datetime.fromisoformat(value["checked_at"])),
+    )
+    if _witness(result) != value:
+        raise IntentStoreError("intent_witness_invalid")
+    return result
+
+
+def recovery_snapshot(
+    intent: DurableIntent, witness: OrderReadWitness, *, at: datetime
+) -> VenueOrderSnapshot | None:
+    """Known-ID BUY-limit recovery only. Closed partials and lost identities stay unresolved."""
+    at = utc(at)
+    command, state, order = intent.command, intent.state, witness.order
+    if state.status not in (OrderStatus.UNKNOWN, OrderStatus.RECONCILIATION_REQUIRED):
+        raise IntentStoreError("intent_recovery_not_unresolved")
+    if state.venue_order_id is None:
+        return None
+    witness = _read_witness(_witness(witness), command, state.venue_order_id)
+    order = witness.order
+    if (at - utc(witness.checked_at)).total_seconds() < 0 or at - utc(
+        witness.checked_at
+    ) > timedelta(seconds=5):
+        raise IntentStoreError("intent_witness_stale")
+    if (
+        command.action is not OrderAction.BUY
+        or command.limit_price is None
+        or command.tournament_id is None
+        or order.tournament_id != command.tournament_id.value
+        or str(order.order_id) != state.venue_order_id.value
+        or order.exchange_id != command.exchange_id
+        or order.side != command.side.value
+        or order.action != command.action.value
+        or order.price != command.limit_price.decimal()
+        or order.expires_at != command.expiration_at
+        or order.created_at < intent.prepared_at
+        or order.created_at > witness.checked_at
+    ):
+        raise IntentStoreError("intent_order_mismatch_or_unsupported")
+    with localcontext(Context(prec=80)):
+        total = sum((f.signed_quantity for f in witness.fills), Decimal(0))
+        if total != witness.signed_total:
+            raise IntentStoreError("intent_fill_total_mismatch")
+        fills = []
+        weighted = Decimal(0)
+        for fill in witness.fills:
+            quantity = fill.signed_quantity.copy_abs()
+            if (
+                fill.side != command.side.value
+                or (fill.signed_quantity > 0) != (fill.side == "yes")
+                or quantity == 0
+                or quantity != quantity.to_integral_value()
+                or fill.price is None
+                or not 0 <= fill.price <= 1
+                or fill.filled_at < order.created_at
+                or fill.filled_at > witness.checked_at
+            ):
+                raise IntentStoreError("intent_fill_unsupported")
+            effective = fill.price if fill.side == "yes" else 1 - fill.price
+            if effective > command.limit_price.decimal():
+                raise IntentStoreError("intent_fill_limit_conflict")
+            fills.append(OrderFill(Identifier(str(fill.fill_id)), Quantity(int(quantity))))
+            weighted += fill.signed_quantity * fill.price
+        if (total == 0 and witness.average_price is not None) or (
+            total != 0
+            and (witness.average_price is None or weighted != total * witness.average_price)
+        ):
+            raise IntentStoreError("intent_fill_average_mismatch")
+        amount = total.copy_abs()
+        executable = state.executable_quantity.units
+        if amount != amount.to_integral_value() or amount > executable:
+            raise IntentStoreError("intent_fill_quantity_conflict")
+        if (order.open and order.reported_quantity + amount > executable) or (
+            not order.open and not amount <= order.reported_quantity <= executable
+        ):
+            raise IntentStoreError("intent_reported_quantity_conflict")
+        if intent.expiry_witness is not None:
+            expiry = intent.expiry_witness
+            if (
+                expiry.order != order
+                or expiry.checked_at > witness.checked_at
+                or order.expires_at is None
+                or order.expires_at > expiry.checked_at
+                or intent.cancellation_receipt is not None
+                or (
+                    intent.placement_receipt is not None
+                    and intent.placement_receipt.terminal_reason is not None
+                )
+            ):
+                raise IntentStoreError("intent_expiry_witness_conflict")
+            if amount < executable:
+                return VenueOrderSnapshot(
+                    state.order_id,
+                    True,
+                    OrderStatus.EXPIRED,
+                    Quantity(int(amount)),
+                    state.venue_order_id,
+                    tuple(fills),
+                )
+        if order.open:
+            if intent.cancellation_receipt is not None or (
+                intent.placement_receipt is not None
+                and intent.placement_receipt.terminal_reason is not None
+            ):
+                return None
+            if amount == executable:
+                raise IntentStoreError("intent_open_full_fill_conflict")
+            if order.expires_at is not None and order.expires_at <= witness.checked_at:
+                return None
+            status = OrderStatus.PARTIALLY_FILLED if amount else OrderStatus.ACKNOWLEDGED
+        elif amount == executable:
+            status = OrderStatus.FILLED
+        elif intent.cancellation_receipt is not None:
+            if intent.cancellation_receipt.received_at > witness.checked_at:
+                raise IntentStoreError("intent_cancellation_witness_stale")
+            status = OrderStatus.CANCELLED
+        elif (
+            intent.placement_receipt is not None
+            and intent.placement_receipt.terminal_reason == "SelfTradePrevented"
+        ):
+            if intent.placement_receipt.received_at > witness.checked_at:
+                raise IntentStoreError("intent_placement_terminal_witness_stale")
+            status = OrderStatus.CANCELLED
+        else:
+            return None
+    return VenueOrderSnapshot(
+        state.order_id, True, status, Quantity(int(amount)), state.venue_order_id, tuple(fills)
+    )
+
+
+class SQLiteIntentStore:
+    """Single-writer WAL journal. Replay verifies every link and lifecycle transition.
+
+    Checksums detect accidental corruption; they are not an authenticated external
+    anchor and cannot detect a removed committed suffix. Registration asserts caller
+    risk provenance, not verified approval or permission to send a request.
+    """
+
+    def __init__(self, path: Path | str) -> None:
+        self.path = Path(path)
+        if str(path) in ("", ":memory:") or self.path.is_symlink():
+            raise IntentStoreError("intent_path_invalid")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if not self.path.exists():
+                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            self.path.chmod(0o600)
+            with closing(self._connect()) as connection:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute(
+                    "CREATE TABLE IF NOT EXISTS order_intent_events "
+                    "(revision INTEGER PRIMARY KEY, previous_sha TEXT NOT NULL, "
+                    "sha TEXT NOT NULL, payload BLOB NOT NULL)"
+                )
+        except (OSError, sqlite3.Error):
+            raise IntentStoreError("intent_store_unavailable") from None
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+        try:
+            connection.execute("PRAGMA synchronous=FULL")
+        except sqlite3.Error:
+            connection.close()
+            raise
+        return connection
+
+    def _replay(
+        self, connection: sqlite3.Connection
+    ) -> tuple[dict[str, DurableIntent], dict[str, tuple[bytes, DurableIntent]], str, int]:
+        states: dict[str, DurableIntent] = {}
+        sources: dict[str, tuple[bytes, DurableIntent]] = {}
+        keys: set[str] = set()
+        previous = "0" * 64
+        revision = 0
+        for seq, link, digest, raw in connection.execute(
+            "SELECT revision,previous_sha,sha,payload FROM order_intent_events "
+            "ORDER BY revision LIMIT 10001"
+        ):
+            payload = bytes(raw)
+            if (
+                seq != revision + 1
+                or seq > 10000
+                or link != previous
+                or digest != _digest(seq, link, payload)
+            ):
+                raise IntentStoreError("intent_journal_integrity_failure")
+            value = _load(payload)
+            if (
+                not isinstance(value, dict)
+                or set(value) != {"source", "local_id", "at", "expected", "kind", "data"}
+                or exact_json(value).encode() != payload
+            ):
+                raise IntentStoreError("intent_journal_schema_invalid")
+            local_id = Identifier(value["local_id"])
+            source = Identifier(value["source"]).value
+            at = utc(datetime.fromisoformat(value["at"]))
+            prior = states.get(local_id.value)
+            if (
+                source in sources
+                or type(value["expected"]) is not int
+                or value["expected"] != (prior.revision if prior else 0)
+            ):
+                raise IntentStoreError("intent_journal_revision_conflict")
+            if prior and at < prior.updated_at:
+                raise IntentStoreError("intent_event_time_regression")
+            data = value["data"]
+            if value["kind"] == "register" and prior is None:
+                if any(
+                    item.state.status
+                    in (
+                        OrderStatus.SUBMITTED,
+                        OrderStatus.CANCEL_REQUESTED,
+                        OrderStatus.UNKNOWN,
+                        OrderStatus.RECONCILIATION_REQUIRED,
+                    )
+                    for item in states.values()
+                ):
+                    raise IntentStoreError("intent_unresolved_order_blocks_registration")
+                command = _read_command(data["command"])
+                provenance = IntentProvenance(
+                    Identifier(data["provenance"]["decision_id"]),
+                    data["provenance"]["configuration_hash"],
+                    data["provenance"]["mapping_hash"],
+                    data["provenance"]["model_hash"],
+                    data["provenance"]["account_revision"],
+                )
+                if (
+                    set(data) != {"command", "provenance"}
+                    or data["provenance"] != _provenance(provenance)
+                    or command.idempotency_key.value in keys
+                    or command.tournament_id is None
+                    or re.fullmatch(
+                        r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", command.tournament_id.value
+                    )
+                    is None
+                ):
+                    raise IntentStoreError("intent_registration_conflict")
+                build_place_order_request(command, now=at)
+                keys.add(command.idempotency_key.value)
+                state = transition_order(
+                    OrderState(local_id, command.quantity), OrderEvent(OrderEventKind.APPROVE_RISK)
+                )
+                current = DurableIntent(seq, command, provenance, at, at, state)
+            elif prior is not None and value["kind"] == "event":
+                event = _read_event(data)
+                if event.kind is OrderEventKind.SUBMIT:
+                    if any(
+                        item.state.order_id != prior.state.order_id
+                        and item.state.status
+                        in (
+                            OrderStatus.SUBMITTED,
+                            OrderStatus.CANCEL_REQUESTED,
+                            OrderStatus.UNKNOWN,
+                            OrderStatus.RECONCILIATION_REQUIRED,
+                        )
+                        for item in states.values()
+                    ):
+                        raise IntentStoreError("intent_unresolved_order_blocks_submission")
+                    build_place_order_request(prior.command, now=at)
+                current = replace(
+                    prior,
+                    revision=seq,
+                    updated_at=at,
+                    state=transition_order(prior.state, event),
+                )
+            elif prior is not None and value["kind"] == "placement_receipt":
+                if (
+                    set(data) != {"response", "request_sha256"}
+                    or prior.state.status not in (OrderStatus.SUBMITTED, OrderStatus.UNKNOWN)
+                    or (
+                        prior.state.status is OrderStatus.UNKNOWN
+                        and prior.state.uncertain_from is not OrderStatus.SUBMITTED
+                    )
+                ):
+                    raise IntentStoreError("intent_placement_receipt_state_conflict")
+                receipt = parse_placement_receipt(
+                    exact_json(data["response"]).encode(),
+                    prior.command,
+                    prepared_at=prior.prepared_at,
+                    request_sha256=data["request_sha256"],
+                    received_at=at,
+                )
+                venue_id = Identifier(str(receipt.order_id))
+                if prior.state.venue_order_id not in (None, venue_id):
+                    raise IntentStoreError("intent_placement_identity_conflict")
+                if prior.placement_receipt is not None and (
+                    prior.placement_receipt.request_sha256 != receipt.request_sha256
+                    or prior.placement_receipt.response_sha256 != receipt.response_sha256
+                ):
+                    raise IntentStoreError("intent_placement_replay_conflict")
+                state = prior.state
+                if state.status is OrderStatus.SUBMITTED:
+                    state = transition_order(state, OrderEvent(OrderEventKind.SUBMIT_TIMEOUT))
+                current = replace(
+                    prior,
+                    revision=seq,
+                    updated_at=at,
+                    state=replace(
+                        state,
+                        venue_order_id=venue_id,
+                        accepted_quantity=Quantity(receipt.admitted_quantity),
+                    ),
+                    placement_receipt=receipt,
+                )
+            elif prior is not None and value["kind"] == "cancellation_receipt":
+                if (
+                    set(data) != {"orderId", "tournamentId"}
+                    or prior.state.venue_order_id is None
+                    or prior.command.tournament_id is None
+                    or prior.state.status not in (OrderStatus.CANCEL_REQUESTED, OrderStatus.UNKNOWN)
+                    or (
+                        prior.state.status is OrderStatus.UNKNOWN
+                        and prior.state.uncertain_from is not OrderStatus.CANCEL_REQUESTED
+                    )
+                ):
+                    raise IntentStoreError("intent_cancellation_receipt_state_conflict")
+                receipt_cancel = parse_cancellation_receipt(
+                    exact_json(dict(data, message="")).encode(),
+                    order_id=int(prior.state.venue_order_id.value),
+                    tournament_id=prior.command.tournament_id.value,
+                    received_at=at,
+                )
+                state = prior.state
+                if state.status is OrderStatus.CANCEL_REQUESTED:
+                    state = transition_order(state, OrderEvent(OrderEventKind.CANCEL_TIMEOUT))
+                current = replace(
+                    prior,
+                    revision=seq,
+                    updated_at=at,
+                    state=state,
+                    cancellation_receipt=receipt_cancel,
+                )
+            elif prior is not None and value["kind"] == "expiry_witness":
+                if (
+                    set(data) != {"order", "projection_sequence", "checked_at"}
+                    or prior.state.venue_order_id is None
+                    or prior.command.tournament_id is None
+                    or prior.state.status
+                    not in (OrderStatus.UNKNOWN, OrderStatus.RECONCILIATION_REQUIRED)
+                    or type(data["projection_sequence"]) is not int
+                    or not 0 <= data["projection_sequence"] < 2**63
+                ):
+                    raise IntentStoreError("intent_expiry_witness_invalid")
+                expiry_order = parse_order_detail(
+                    exact_json(data["order"]).encode(),
+                    order_id=int(prior.state.venue_order_id.value),
+                    tournament_id=prior.command.tournament_id.value,
+                )
+                checked = utc(datetime.fromisoformat(data["checked_at"]))
+                if (
+                    expiry_order.expires_at is None
+                    or expiry_order.expires_at > checked
+                    or not timedelta(0) <= at - checked <= timedelta(seconds=5)
+                ):
+                    raise IntentStoreError("intent_expiry_witness_stale")
+                current = replace(
+                    prior,
+                    revision=seq,
+                    updated_at=at,
+                    expiry_witness=ExpiryWitness(
+                        expiry_order, data["projection_sequence"], checked
+                    ),
+                )
+            elif prior is not None and value["kind"] == "recover" and prior.state.venue_order_id:
+                witness = _read_witness(data, prior.command, prior.state.venue_order_id)
+                snapshot = recovery_snapshot(prior, witness, at=at)
+                if snapshot is None:
+                    raise IntentStoreError("intent_recovery_incomplete")
+                current = replace(
+                    prior, revision=seq, updated_at=at, state=reconcile_order(prior.state, snapshot)
+                )
+            else:
+                raise IntentStoreError("intent_journal_transition_invalid")
+            states[local_id.value] = current
+            sources[source] = payload, current
+            previous, revision = digest, seq
+        return states, sources, previous, revision
+
+    def latest(self, local_id: Identifier) -> DurableIntent | None:
+        if not isinstance(local_id, Identifier):
+            raise IntentStoreError("intent_identity_invalid")
+        try:
+            with closing(self._connect()) as connection:
+                return self._replay(connection)[0].get(local_id.value)
+        except IntentStoreError:
+            raise
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+            raise IntentStoreError("intent_store_recovery_failed") from None
+
+    def all(self) -> tuple[DurableIntent, ...]:
+        """Return one verified, immutable journal view for portfolio reconciliation."""
+        try:
+            with closing(self._connect()) as connection:
+                states = self._replay(connection)[0]
+                return tuple(states[key] for key in sorted(states))
+        except IntentStoreError:
+            raise
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+            raise IntentStoreError("intent_store_recovery_failed") from None
+
+    def _append(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        *,
+        at: datetime,
+        expected: int,
+        kind: str,
+        data: dict[str, Any],
+    ) -> DurableIntent:
+        if not isinstance(local_id, Identifier) or not isinstance(source, Identifier):
+            raise IntentStoreError("intent_identity_invalid")
+        value = {
+            "source": source.value,
+            "local_id": local_id.value,
+            "at": utc(at).isoformat(),
+            "expected": expected,
+            "kind": kind,
+            "data": data,
+        }
+        payload = exact_json(value).encode()
+        try:
+            with closing(self._connect()) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                states, sources, previous, revision = self._replay(connection)
+                if source.value in sources:
+                    raw, current = sources[source.value]
+                    if raw != payload:
+                        raise IntentStoreError("intent_source_conflict")
+                    connection.execute("COMMIT")
+                    return current
+                prior = states.get(local_id.value)
+                if type(expected) is not int or expected != (prior.revision if prior else 0):
+                    raise IntentStoreError("intent_revision_conflict")
+                connection.execute(
+                    "INSERT INTO order_intent_events VALUES (?,?,?,?)",
+                    (revision + 1, previous, _digest(revision + 1, previous, payload), payload),
+                )
+                result = self._replay(connection)[0][local_id.value]
+                connection.execute("COMMIT")
+                return result
+        except IntentStoreError:
+            raise
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+            raise IntentStoreError("intent_store_write_failed") from None
+
+    def register(
+        self,
+        local_id: Identifier,
+        command: PlaceOrderCommand,
+        provenance: IntentProvenance,
+        *,
+        at: datetime,
+    ) -> DurableIntent:
+        if not isinstance(command, PlaceOrderCommand) or not isinstance(
+            provenance, IntentProvenance
+        ):
+            raise IntentStoreError("intent_registration_invalid")
+        prior = self.latest(local_id)
+        if prior:
+            if prior.command != command or prior.provenance != provenance:
+                raise IntentStoreError("intent_command_conflict")
+            return prior
+        return self._append(
+            local_id,
+            local_id,
+            at=at,
+            expected=0,
+            kind="register",
+            data={"command": _command(command), "provenance": _provenance(provenance)},
+        )
+
+    def event(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        event: OrderEvent,
+        *,
+        at: datetime,
+        expected_revision: int,
+    ) -> DurableIntent:
+        return self._append(
+            local_id, source, at=at, expected=expected_revision, kind="event", data=_event(event)
+        )
+
+    def recover_inflight(
+        self, local_id: Identifier, source: Identifier, *, at: datetime
+    ) -> DurableIntent:
+        prior = self.latest(local_id)
+        if prior is None:
+            raise IntentStoreError("intent_not_found")
+        kinds = {
+            OrderStatus.SUBMITTED: OrderEventKind.SUBMIT_TIMEOUT,
+            OrderStatus.CANCEL_REQUESTED: OrderEventKind.CANCEL_TIMEOUT,
+        }
+        if prior.state.status not in kinds:
+            return prior
+        return self.event(
+            local_id,
+            source,
+            OrderEvent(kinds[prior.state.status]),
+            at=at,
+            expected_revision=prior.revision,
+        )
+
+    def reconcile(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        witness: OrderReadWitness,
+        *,
+        at: datetime,
+        expected_revision: int,
+    ) -> DurableIntent:
+        return self._append(
+            local_id,
+            source,
+            at=at,
+            expected=expected_revision,
+            kind="recover",
+            data=_witness(witness),
+        )
+
+    def placement_response(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        raw: bytes,
+        *,
+        request_sha256: str,
+        at: datetime,
+        expected_revision: int,
+    ) -> DurableIntent:
+        return self._append(
+            local_id,
+            source,
+            at=at,
+            expected=expected_revision,
+            kind="placement_receipt",
+            data={"response": _load(raw), "request_sha256": request_sha256},
+        )
+
+    def cancellation_response(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        raw: bytes,
+        *,
+        at: datetime,
+        expected_revision: int,
+    ) -> DurableIntent:
+        prior = self.latest(local_id)
+        if (
+            prior is None
+            or prior.state.venue_order_id is None
+            or prior.command.tournament_id is None
+        ):
+            raise IntentStoreError("intent_cancellation_identity_required")
+        receipt = parse_cancellation_receipt(
+            raw,
+            order_id=int(prior.state.venue_order_id.value),
+            tournament_id=prior.command.tournament_id.value,
+            received_at=at,
+        )
+        return self._append(
+            local_id,
+            source,
+            at=at,
+            expected=expected_revision,
+            kind="cancellation_receipt",
+            data={"orderId": receipt.order_id, "tournamentId": receipt.tournament_id},
+        )
+
+    def record_expiry(
+        self,
+        local_id: Identifier,
+        source: Identifier,
+        witness: ExpiryWitness,
+        *,
+        at: datetime,
+        expected_revision: int,
+    ) -> DurableIntent:
+        normalized = _witness(
+            OrderReadWitness(
+                witness.order, (), Decimal(0), None, witness.projection_sequence, witness.checked_at
+            )
+        )
+        return self._append(
+            local_id,
+            source,
+            at=at,
+            expected=expected_revision,
+            kind="expiry_witness",
+            data={
+                "order": normalized["order"],
+                "projection_sequence": witness.projection_sequence,
+                "checked_at": utc(witness.checked_at).isoformat(),
+            },
+        )
+
+
+def _digest(revision: int, previous: str, payload: bytes) -> str:
+    return hashlib.sha256(
+        str(revision).encode() + b"|" + previous.encode() + b"|" + payload
+    ).hexdigest()

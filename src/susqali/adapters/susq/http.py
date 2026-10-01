@@ -1,4 +1,4 @@
-"""Authenticated tournament-scoped GETs only; no global or order endpoints."""
+"""Authenticated read-only GETs with explicit validated tournament boundaries."""
 
 from __future__ import annotations
 
@@ -23,6 +23,52 @@ class TournamentEndpoint(StrEnum):
     FILLS = "fills"
     TRANSACTIONS = "transactions"
     COLLATERAL = "collateral"
+
+
+def order_read_url(order_id: int, *, fills: bool = False, cursor: str | None = None) -> str:
+    if type(order_id) is not int or not 0 < order_id < 2**63 or type(fills) is not bool:
+        raise PublicReadError("invalid_order_read_request")
+    if cursor is not None and (
+        not fills
+        or not isinstance(cursor, str)
+        or not 1 <= len(cursor) <= 2048
+        or any(ord(c) < 32 or ord(c) > 126 for c in cursor)
+    ):
+        raise PublicReadError("invalid_order_read_cursor")
+    base = f"https://sig.thesuper.market/api/v1/orders/{order_id}"
+    if not fills:
+        return base
+    query = {"limit": "200"}
+    if cursor is not None:
+        query["cursor"] = cursor
+    return base + "/fills?" + urlencode(query)
+
+
+def expired_orders_url(tournament_id: str, exchange_id: str, cursor: str | None = None) -> str:
+    if (
+        not isinstance(tournament_id, str)
+        or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", tournament_id) is None
+        or not isinstance(exchange_id, str)
+        or re.fullmatch(r"[0-9]{1,20}", exchange_id) is None
+        or (
+            cursor is not None
+            and (
+                not isinstance(cursor, str)
+                or not 1 <= len(cursor) <= 2048
+                or any(ord(c) < 32 or ord(c) > 126 for c in cursor)
+            )
+        )
+    ):
+        raise PublicReadError("invalid_expired_order_request")
+    query = {
+        "limit": "200",
+        "status": "expired",
+        "tournamentId": tournament_id,
+        "exchangeId": exchange_id,
+    }
+    if cursor is not None:
+        query["cursor"] = cursor
+    return "https://sig.thesuper.market/api/v1/orders?" + urlencode(query)
 
 
 def tournament_url(
@@ -111,6 +157,25 @@ class TournamentReadTransport:
         cursor: str | None = None,
     ) -> PublicResponse:
         url = tournament_url(endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor)
+        return self._get(url)
+
+    def get_order(
+        self, order_id: int, *, fills: bool = False, cursor: str | None = None
+    ) -> PublicResponse:
+        # The response reader must enforce the expected tournament: these paths
+        # derive scope from order ID rather than accepting a tournament query.
+        return self._get(order_read_url(order_id, fills=fills, cursor=cursor))
+
+    def get_expired_orders(
+        self,
+        tournament_id: str,
+        exchange_id: str,
+        *,
+        cursor: str | None = None,
+    ) -> PublicResponse:
+        return self._get(expired_orders_url(tournament_id, exchange_id, cursor))
+
+    def _get(self, url: str) -> PublicResponse:
         if not isinstance(self.credential, ApiCredential):
             raise PublicReadError("invalid_tournament_credential")
         budget = read_budget(self.credential)

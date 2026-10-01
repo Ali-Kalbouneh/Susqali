@@ -9,11 +9,13 @@ from susqali.adapters.susq.account import _time
 from susqali.adapters.susq.readonly import (
     SusqContractError,
     _decimal,
+    _identifier,
     _load,
     _obj,
     _optional_decimal,
     _required_text,
 )
+from susqali.domain.values import Identifier
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -27,12 +29,27 @@ class EconomicEntry:
     transaction_type: str | None
     order_type: str | None
     outstanding_advance: Decimal | None
+    exchange_id: Identifier | None = None
+    market_id: Identifier | None = None
+    component_id: str | None = None
+    settlement_option: str | None = None
+    cost_basis: Decimal | None = None
+    settlement_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class EconomicPage:
     entries: tuple[EconomicEntry, ...]
     cursor: str | None
+
+
+def _optional_label(value: object) -> str | None:
+    if value is None:
+        return None
+    text = _required_text(value)
+    if len(text) > 256:
+        raise SusqContractError("economic_label_invalid")
+    return text
 
 
 def parse_economic(raw: bytes, tournament_id: str) -> EconomicPage:
@@ -106,6 +123,12 @@ def parse_economic(raw: bytes, tournament_id: str) -> EconomicPage:
                 transaction_type,
                 str(row["orderType"]) if row["orderType"] is not None else None,
                 _decimal(advance, nonnegative=True) if advance is not None else None,
+                _identifier(row["exchangeId"]) if row["exchangeId"] is not None else None,
+                _identifier(row["marketId"]) if row["marketId"] is not None else None,
+                _optional_label(row["componentId"]),
+                _optional_label(row["settlementOption"]),
+                _optional_decimal(row.get("costBasis"), nonnegative=True),
+                _optional_label(row.get("settlementType")),
             )
         )
     if len({entry.event_id for entry in entries}) != len(entries):

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Production shadow completion: source recording, feed recovery, reconciliation, configuration and authorized AWS shadow deployment",
+  "active_workstream": "Traded-account reconciliation and canary recovery; deployed continuous AWS shadow capture",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -42,7 +42,11 @@
     "MICRO-AWS-01",
     "MICRO-AWS-02",
     "MICRO-SHADOW-03",
-    "MICRO-EXEC-05"
+    "MICRO-EXEC-05",
+    "MICRO-EXEC-06",
+    "MICRO-EXEC-07",
+    "MICRO-EXEC-08",
+    "MICRO-EXEC-09"
   ],
   "completed_macro_checkpoints": [
     {
@@ -88,19 +92,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1382,
-    "coverage_percent": "95.60",
+    "tests_passed": 1681,
+    "coverage_percent": "95.56",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 159,
+    "type_checked_files": 178,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #15 253148f push 36918363779 and pull request 36918371338 PASS",
+    "remote_ci": "PR #16 d1ee0e4 CI 36929675255 / 36929684208 PASS; atomic economic-history follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "799cc2e",
-    "working_tree": "codex/production-shadow-completion"
+    "base_commit": "d039b86",
+    "working_tree": "codex/traded-account-reconciliation"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -140,19 +144,19 @@
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
     "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
-    "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; atomic cash/position checkpoint and economic ledger/lifecycle proof are still absent",
+    "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; initial flat account reconciliation is verified; closed one-side purchase proof is locally tested; full traded-account ledger and integrated order lifecycle proof remain incomplete",
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Fix Polymarket depth recovery without repeated WebSocket resubscriptions; preserve actual source clocks and fail closed on invalid snapshots",
+    "Add atomic single-writer risk admission against immutable linked account evidence and continue production recovery/startup wiring",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T20:09:52.662664+00:00",
+  "updated_at": "2026-10-01T21:43:09.576265+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -609,5 +613,135 @@
     "preboot_committed_records": 7,
     "preboot_chain_sha256": "50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092",
     "reboot_verification_ssm": "bb29b80e-ca5d-4759-bab3-a77b63a0a5ca"
+  },
+  "account_history_link_evidence": {
+    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "economic_contract_and_collateral_links_preserved": true,
+    "profile_and_description_fields_excluded": true,
+    "current_order_tournament_schema_validated": true,
+    "foreign_or_global_order_scope_rejected": true,
+    "venue_remainder_not_treated_as_submission_quantity": true,
+    "linked_deposit_cannot_initialize_flat_seed": true,
+    "traded_account_ledger_reconciled": false,
+    "tests": 1402,
+    "coverage_percent": "95.61"
+  },
+  "purchase_account_proof_evidence": {
+    "status": "LOCAL_SYNTHETIC_NONFLAT_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "scope": "closed_one_side_purchases_only",
+    "independent_cash_and_cost_basis_from_fills": true,
+    "complete_stable_economic_and_fill_history_required": true,
+    "yes_denominated_fill_prices": true,
+    "no_effective_cost_complement_tested": true,
+    "ambiguous_economic_price_match_rejected": true,
+    "pending_local_orders_cannot_be_erased": true,
+    "normalized_private_snapshot_recovery_tested": true,
+    "historical_event_immutability_not_yet_verified": true,
+    "sells_netting_settlement_collateral_supported": false,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1447,
+    "coverage_percent": "95.60"
+  },
+  "order_lifecycle_read_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "whole_order_signed_totals_verified": true,
+    "complete_pagination_and_repeated_totals_required": true,
+    "missing_orders_never_inferred_terminal": true,
+    "reported_remainder_not_original_quantity": true,
+    "original_intent_journal_integrated": false,
+    "unknown_recovery_integrated": false,
+    "order_submission_available": false,
+    "tests": 1489,
+    "coverage_percent": "95.64",
+    "official_openapi_sha256": "1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4"
+  },
+  "durable_intent_recovery_evidence": {
+    "status": "LOCAL_SYNTHETIC_INTEGRATION_AND_PROCESS_EXIT_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "scope": "known_id_buy_limit_whole_share_recovery",
+    "full_original_command_and_provenance_preserved": true,
+    "idempotency_key_payload_reuse_conflicts_rejected": true,
+    "wal_full_sync_transactional_hash_chain": true,
+    "journal_replay_revalidates_transitions_and_financial_evidence": true,
+    "submitted_and_cancel_pending_restart_to_unknown": true,
+    "lost_acknowledgement_without_identity_stays_unknown": true,
+    "all_unresolved_orders_block_registration_and_submission": true,
+    "known_id_open_partial_and_full_fill_recovery": true,
+    "closed_partial_requires_terminal_witness": true,
+    "normalized_order_fill_prices_and_totals_persisted": true,
+    "actual_process_exit_after_submit_tested": true,
+    "failed_write_preserves_unsent_state": true,
+    "source_id_and_revision_conflicts_atomic": true,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "write_transport_connected": false,
+    "account_reservations_integrated": false,
+    "tests": 1538,
+    "coverage_percent": "95.53",
+    "new_module_coverage_percent": "92.70",
+    "limitations": [
+      "No missing-identity recovery or automatic retries",
+      "SELL/market/fractional recovery and cancellation/expiry witnesses unsupported",
+      "Account ledger/reservations and runtime startup wiring incomplete",
+      "Local hashes have no authenticated external suffix anchor",
+      "Journal is bounded to 10000 events and fully replayed on reads",
+      "Live owned-order acceptance remains pending; tests are synthetic"
+    ]
+  },
+  "receipt_and_terminal_recovery_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "request_bound_receipt_restores_missing_identity": true,
+    "exact_replayed_response_drift_rejected": true,
+    "original_and_accepted_quantity_preserved_separately": true,
+    "cancellation_receipt_requires_fresh_complete_closed_fills": true,
+    "self_trade_prevention_terminal_reason_supported": true,
+    "repeated_complete_scoped_expired_filter_membership": true,
+    "stale_or_missing_or_incomplete_expiry_stays_unknown": true,
+    "prior_replay_hashes_preserved": true,
+    "admission_included_in_new_digest": true,
+    "account_reservations_integrated": false,
+    "live_post_or_delete_calls": 0,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1596,
+    "coverage_percent": "95.48",
+    "recovery_boundary_coverage_percent": "94.24",
+    "official_openapi_sha256": "1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4"
+  },
+  "linked_purchase_budget_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_NO_SUBMISSION_AUTHORITY",
+    "original_commands_joined_to_scoped_orders": true,
+    "fill_ids_and_quantities_joined_to_cash_and_positions": true,
+    "verified_open_remainder_reserved": true,
+    "unknown_and_unsent_original_notional_retained": true,
+    "terminal_release_requires_matching_account_fills_and_lifecycle_evidence": true,
+    "private_account_snapshot_preserves_local_orders": true,
+    "journal_change_during_reads_rejected": true,
+    "prior_order_evidence_cannot_be_erased": true,
+    "cli": "probe-account --verify-purchases --economic --state PRIVATE_ACCOUNT_PATH --intents PRIVATE_INTENT_PATH",
+    "atomic_risk_admission": false,
+    "immutable_economic_history": true,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1641,
+    "coverage_percent": "95.43"
+  },
+  "economic_history_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED",
+    "normalized_private_financial_rows": true,
+    "account_and_history_committed_atomically": true,
+    "historical_events_immutable_by_identity_and_financial_fields": true,
+    "missing_or_revised_event_rejected": true,
+    "full_history_verified_on_startup": true,
+    "failed_financial_insert_rolls_back_account_and_boundary": true,
+    "idempotent_source_cannot_change_history": true,
+    "authenticated_external_anchor": false,
+    "atomic_risk_admission": false,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1681,
+    "coverage_percent": "95.56",
+    "economic_codec_coverage_percent": "98",
+    "state_store_coverage_percent": "92.93"
   }
 }
