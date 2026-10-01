@@ -19,12 +19,14 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    SourceObserver,
     StreamError,
     StreamResult,
     connect_readonly,
     epoch_ms,
     ignore_invalidation,
     ignore_quote,
+    ignore_source,
     message_object,
     utc_now,
     validate_duration,
@@ -43,6 +45,7 @@ async def run_kalshi_stream(
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
+    on_source: SourceObserver = ignore_source,
     on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -101,8 +104,15 @@ async def run_kalshi_stream(
                         if state.usable_book is None:
                             resyncs += 1
                             raise StreamError("kalshi_book_resnapshot_required")
+                        observed = clock()
+                        on_source(
+                            "kalshi_snapshot" if kind == "orderbook_snapshot" else "kalshi_delta",
+                            raw,
+                            observed,
+                            connections,
+                        )
                         quote = from_kalshi_book(
-                            state.usable_book, market=market, received_timestamp=clock()
+                            state.usable_book, market=market, received_timestamp=observed
                         )
                         quote = replace(
                             quote,

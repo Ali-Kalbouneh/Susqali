@@ -5,6 +5,10 @@ umask 077
 archive_bucket=${1:?archive bucket required}
 volume_id=${2:?new retained data volume required}
 release_sha=${3:?release checksum required}
+release_revision=${4:-799cc2ef21427d29e130ad8c57464f4d3aad62c2}
+[[ $release_revision =~ ^[a-f0-9]{40}$ ]]
+release_short=${release_revision:0:7}
+export SUSQALI_RELEASE_REVISION="$release_revision"
 [[ $archive_bucket =~ ^[a-z0-9-]{3,63}$ ]]
 [[ $volume_id =~ ^vol-[a-f0-9]{17}$ ]]
 [[ $release_sha =~ ^[a-f0-9]{64}$ ]]
@@ -13,7 +17,7 @@ export AWS_REGION=us-east-2
 export AWS_DEFAULT_REGION=us-east-2
 export UV_PYTHON_INSTALL_DIR=/opt/susqali/python
 export UV_CACHE_DIR=/var/cache/susqali-uv
-release=/opt/susqali/releases/799cc2e
+release=/opt/susqali/releases/$release_short
 mkdir -p /opt/susqali/releases /var/lib/susqali
 serial=${volume_id//-/}
 device=$(lsblk -dn -o NAME,SERIAL | awk -v serial="$serial" '$2 == serial {print "/dev/" $1}')
@@ -39,7 +43,7 @@ chronyc waitsync 10 0.05
 dnf install -y python3-pip tar gzip
 python3 -m pip install --disable-pip-version-check uv==0.12.20
 uv python install 3.13.15
-aws s3 cp "s3://$archive_bucket/capture/releases/799cc2e/release.tar.gz.hex" /var/tmp/susqali-release.tar.gz.hex --only-show-errors
+aws s3 cp "s3://$archive_bucket/capture/releases/$release_short/release.tar.gz.hex" /var/tmp/susqali-release.tar.gz.hex --only-show-errors
 # The MCP transport accepts text payloads; decode the explicitly encoded artifact.
 python3 - <<'PY'
 from pathlib import Path
@@ -55,9 +59,10 @@ cd "$release"
 python3 - <<'PY'
 import hashlib
 import json
+import os
 from pathlib import Path
 manifest = json.loads(Path('manifest.json').read_text())
-assert manifest['code_revision'] == '799cc2ef21427d29e130ad8c57464f4d3aad62c2'
+assert manifest['code_revision'] == os.environ['SUSQALI_RELEASE_REVISION']
 assert manifest['mode'] == 'shadow'
 for name, expected in manifest['sha256'].items():
     path = Path(name)
@@ -81,6 +86,7 @@ install -m 0644 infra/susqali-capture.service /etc/systemd/system/susqali-captur
 mkdir -p /etc/systemd/system/susqali-capture.service.d
 printf '[Service]\nExecStartPre=/usr/bin/mountpoint -q /var/lib/susqali\n' > /etc/systemd/system/susqali-capture.service.d/mount.conf
 systemctl daemon-reload
-systemctl enable --now susqali-capture.service
+systemctl enable susqali-capture.service
+systemctl restart susqali-capture.service
 systemctl is-active susqali-capture.service
 printf 'Shadow worker installed; live-order authority remains disabled\n'

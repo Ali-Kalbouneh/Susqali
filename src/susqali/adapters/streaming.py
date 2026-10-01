@@ -26,8 +26,13 @@ class Socket(Protocol):
     async def recv(self) -> str | bytes: ...
 
 
+SourceObserver = Callable[[str, str | bytes, datetime, int], None]
 QuoteObserver = Callable[[MarketDataQuote, str], None]
 InvalidationObserver = Callable[[], None]
+
+
+def ignore_source(kind: str, raw: str | bytes, at: datetime, connection: int) -> None:
+    pass
 
 
 def ignore_quote(quote: MarketDataQuote, kind: str) -> None:

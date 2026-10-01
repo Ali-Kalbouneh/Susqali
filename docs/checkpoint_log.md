@@ -1368,3 +1368,22 @@ MICRO-AWS-03 remains incomplete because original sanitized source recording and
 its durable retention are missing. MACRO-AWS-01 and MACRO-SHADOW-01 are not passed.
 Next: source recording/adapter replay, feed recovery, atomic account/economic
 ledger proof, scoped rule equivalence, configuration/model and learning coverage.
+
+## 2026-10-01 — source evidence implementation (runtime acceptance pending)
+
+Local shared gate PASS: 1,221 tests, 95.47% branch-aware coverage, Ruff, strict mypy
+on 148 files, secret/config/mapping/replay gates. Separate private bounded atomic
+hash-chain source journals record Kalshi snapshots/deltas, Polymarket books,
+Susquehanna REST books and sanitized batches, preserving exact numbers, receive
+clocks, market scope and connection epochs. Creator/settlement-user metadata,
+participants/order IDs, transport headers, authentication and account traffic
+are excluded. Book/state parser replay, concurrency, tampering, privacy rejection,
+source failure propagation, backup collision and compressed restore conflicts
+are tested. CLI verification prints only public counts/digests.
+
+Archive v2 bundles canonical and sanitized source databases; legacy v1 restores
+remain supported. Actual remote source equality must pass before receipt/pruning.
+Original unrecognized source files remain protected. New source code has not yet
+been deployed; no actual source retention acceptance claimed. Polymarket change
+and source control/gap frames remain incomplete, and continuous coverage, account
+proof, settlement equivalence, configuration/model and learning still need work.

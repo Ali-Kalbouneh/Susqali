@@ -14,6 +14,7 @@ from susqali.adapters.kalshi.stream import run_kalshi_stream
 from susqali.adapters.streaming import (
     InvalidationObserver,
     QuoteObserver,
+    SourceObserver,
     StreamError,
     StreamResult,
     utc_now,
@@ -28,6 +29,7 @@ from susqali.operations.health import write_health
 from susqali.operations.research_config import load_research_config
 from susqali.operations.secrets import load_aws_api_credential, load_aws_secret_text
 from susqali.storage.live import JournalSink, LiveJournal
+from susqali.storage.source import SourceJournal
 
 
 async def capture_live(
@@ -76,6 +78,7 @@ async def capture_live(
         interval = min(60, remaining)
         token = uuid4().hex
         journal = LiveJournal(directory / f"capture-{token}.sqlite3")
+        source = SourceJournal(directory / f"source-{token}.sqlite3")
         sink = JournalSink(journal, token)
         observed_markets: set[MarketKey] = set()
 
@@ -102,6 +105,11 @@ async def capture_live(
                 lambda: invalidate(Venue.KALSHI),
                 lambda: invalidate(Venue.SUSQ),
                 lambda: invalidate(Venue.POLYMARKET),
+            )
+
+        def source_observer(item: CaptureMarket, source: SourceJournal = source) -> SourceObserver:
+            return lambda kind, raw, at, connection: source.append(
+                kind, raw, at, item.market, connection
             )
 
         tasks: list[asyncio.Task[StreamResult]] = []
@@ -131,6 +139,7 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_k,
                             )
                         ),
@@ -143,6 +152,7 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_s,
                             )
                         ),
@@ -153,12 +163,14 @@ async def capture_live(
                                 market=item.market,
                                 duration_seconds=interval,
                                 on_quote=record,
+                                on_source=source_observer(item),
                                 on_invalidate=invalidate_p,
                             )
                         ),
                     )
                 )
             group.create_task(evaluate_while_open())
+        source_count, source_chain = source.verify()
         count, chain = journal.verify()
         export_hash = journal.export(directory / f"capture-{token}.jsonl")
         backup_hash = journal.backup(directory / f"backup-{token}.sqlite3")
@@ -170,6 +182,9 @@ async def capture_live(
             {
                 "segment": token,
                 "events": count,
+                "source_records": source_count,
+                "source_chain_sha256": source_chain,
+                "source_batch_coverage_complete": False,
                 "chain_sha256": chain,
                 "export_sha256": export_hash,
                 "backup_sha256": backup_hash,

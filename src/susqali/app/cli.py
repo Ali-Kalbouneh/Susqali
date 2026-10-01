@@ -33,6 +33,7 @@ from susqali.simulation.bot import BotSimulationError
 from susqali.simulation.replay import ReplayError, load_replay, replay
 from susqali.storage.archive import archive_journal, restore_archive
 from susqali.storage.live import JournalError, LiveJournal
+from susqali.storage.source import SourceJournal
 
 
 class _SafeArgumentParser(argparse.ArgumentParser):
@@ -103,11 +104,16 @@ def main(argv: list[str] | None = None) -> int:
     capture.add_argument("--policy", type=Path, default=Path("config/research.toml"))
     journal = commands.add_parser("verify-journal", help="Verify a captured canonical hash chain")
     journal.add_argument("path", type=Path)
+    source_journal = commands.add_parser(
+        "verify-source", help="Verify private sanitized source evidence without displaying bodies"
+    )
+    source_journal.add_argument("path", type=Path)
     archive = commands.add_parser(
         "archive-journal", help="Verified local compressed journal bundle"
     )
     archive.add_argument("path", type=Path)
     archive.add_argument("destination", type=Path)
+    archive.add_argument("--source-evidence", type=Path)
     restore = commands.add_parser(
         "restore-journal", help="Verify and restore a local journal bundle"
     )
@@ -131,8 +137,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise JournalError("journal_missing")
             result.update(
                 event="journal_archived",
-                archive_sha256=archive_journal(args.path, args.destination),
+                archive_sha256=archive_journal(
+                    args.path, args.destination, source_evidence=args.source_evidence
+                ),
             )
+        elif args.command == "verify-source":
+            if not args.path.is_file():
+                raise JournalError("source_missing")
+            count, digest = SourceJournal(args.path).verify()
+            result.update(event="source_verified", source_records=count, source_chain_sha256=digest)
         elif args.command == "restore-journal":
             count, digest = restore_archive(args.path, args.destination)
             result.update(event="journal_restored", events=count, chain_sha256=digest)

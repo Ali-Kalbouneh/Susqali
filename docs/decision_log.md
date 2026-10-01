@@ -573,3 +573,15 @@ current/unverified journals and original source evidence. CloudWatch reports
 heartbeat, archive, feed freshness and disk separately; missing metrics breach.
 AWS supervision passing does not imply healthy feeds, real reconciliation,
 original source retention or approval to place any live order.
+
+## 2026-10-01 — D048: privacy-bounded source evidence
+
+Persist original decoded market fields only through explicit schema allowlists
+and exact-number serialization. Remove market creator/settlement-user metadata
+and batch participant/order identifiers that do not affect adapter state. Never
+capture credentials, headers, join replies, private account responses or unknown
+message types. Capture source failures are fatal storage failures, not reconnect
+signals. Keep source journals distinct from canonical decisions; checksums prove
+internal consistency rather than authenticating venue provenance. Require source
+restore equality alongside canonical replay before remote verification or pruning.
+Partial book/batch coverage cannot establish complete original-wire coverage.

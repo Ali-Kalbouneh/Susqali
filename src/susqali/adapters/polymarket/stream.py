@@ -17,11 +17,13 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    SourceObserver,
     StreamError,
     StreamResult,
     connect_readonly,
     ignore_invalidation,
     ignore_quote,
+    ignore_source,
     message_object,
     utc_now,
     validate_duration,
@@ -69,6 +71,7 @@ async def run_polymarket_stream(
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
+    on_source: SourceObserver = ignore_source,
     on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -141,6 +144,10 @@ async def run_polymarket_stream(
                             kind = event.get("event_type")
                             if kind == "book":
                                 incoming = parse_book(json.dumps(event), expected_token_id=token_id)
+                                observed = clock()
+                                on_source(
+                                    "polymarket_book", json.dumps(event), observed, connections
+                                )
                                 if book is not None and incoming.timestamp < book.timestamp:
                                     resyncs += 1
                                     raise StreamError("polymarket_book_time_regressed")
@@ -149,7 +156,7 @@ async def run_polymarket_stream(
                                 if book is not None and incoming.timestamp == book.timestamp:
                                     raise StreamError("polymarket_book_version_conflict")
                                 quote = from_polymarket_book(
-                                    incoming, market=market, received_timestamp=clock()
+                                    incoming, market=market, received_timestamp=observed
                                 )
                                 on_quote(quote, "snapshot" if book is None else "update")
                                 quotes.append(quote)

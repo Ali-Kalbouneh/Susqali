@@ -21,6 +21,7 @@ from susqali.operations.config import load_config
 from susqali.operations.health import check_health
 from susqali.storage.archive import archive_journal, restore_archive
 from susqali.storage.live import JournalError, LiveJournal
+from susqali.storage.source import SourceJournal
 
 Runner = Callable[[list[str]], str]
 
@@ -92,8 +93,9 @@ def backup_latest(directory: Path, bucket: str, *, runner: Runner = aws) -> str:
     archive = directory / f"archive-{segment}.zip"
     if archive.is_symlink():
         raise JournalError("maintenance_archive_invalid")
+    evidence = directory / f"source-{segment}.sqlite3"
     if not archive.exists():
-        archive_journal(source, archive)
+        archive_journal(source, archive, source_evidence=evidence if evidence.exists() else None)
     if archive.stat().st_size > 50_000_000:
         raise JournalError("maintenance_archive_oversized")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -131,6 +133,14 @@ def backup_latest(directory: Path, bucket: str, *, runner: Runner = aws) -> str:
             raise JournalError("maintenance_remote_chain_conflict")
         if LiveJournal(restored / "journal.sqlite3").events() != journal.events():
             raise JournalError("maintenance_remote_replay_conflict")
+        if evidence.exists():
+            remote_source = restored / "source.sqlite3"
+            if (
+                evidence.is_symlink()
+                or not remote_source.is_file()
+                or SourceJournal(remote_source).records() != SourceJournal(evidence).records()
+            ):
+                raise JournalError("maintenance_remote_source_conflict")
     # Receipt appears only after actual remote download and restore success.
     temporary_receipt = directory / f".upload-{uuid4().hex}.tmp"
     descriptor = os.open(temporary_receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -155,7 +165,16 @@ def prune_verified(
         segment = match[1]
         if segment == current or receipt.stat().st_mtime > cutoff:
             continue
-        if any(directory.glob(f"source-{segment}*")):
+        source_evidence = directory / f"source-{segment}.sqlite3"
+        allowed_sources = {
+            source_evidence.name,
+            source_evidence.name + "-wal",
+            source_evidence.name + "-shm",
+        }
+        if any(
+            path.name not in allowed_sources or path.is_symlink()
+            for path in directory.glob(f"source-{segment}*")
+        ):
             continue
         evidence = json.loads(receipt.read_bytes())
         digest = evidence.get("sha256")
@@ -197,7 +216,18 @@ def prune_verified(
                 raise JournalError("maintenance_backup_missing")
             if LiveJournal(restored / "journal.sqlite3").events() != LiveJournal(backup).events():
                 raise JournalError("maintenance_remote_replay_conflict")
+            if source_evidence.exists():
+                remote_source = restored / "source.sqlite3"
+                if (
+                    not remote_source.is_file()
+                    or SourceJournal(remote_source).records()
+                    != SourceJournal(source_evidence).records()
+                ):
+                    raise JournalError("maintenance_remote_source_conflict")
         for name in (
+            f"source-{segment}.sqlite3",
+            f"source-{segment}.sqlite3-wal",
+            f"source-{segment}.sqlite3-shm",
             f"capture-{segment}.sqlite3",
             f"backup-{segment}.sqlite3",
             f"capture-{segment}.jsonl",

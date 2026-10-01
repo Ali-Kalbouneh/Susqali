@@ -16,11 +16,13 @@ from susqali.adapters.streaming import (
     ConnectFactory,
     InvalidationObserver,
     QuoteObserver,
+    SourceObserver,
     StreamError,
     StreamResult,
     connect_readonly,
     ignore_invalidation,
     ignore_quote,
+    ignore_source,
     message_object,
     utc_now,
     validate_duration,
@@ -157,7 +159,14 @@ class TournamentStreamState:
 
 
 def scoped_detail(
-    transport: TournamentReadTransport, slug: str, market_id: str, expected_title: str
+    transport: TournamentReadTransport,
+    slug: str,
+    market_id: str,
+    expected_title: str,
+    *,
+    on_source: SourceObserver = ignore_source,
+    clock: Callable[[], datetime] = utc_now,
+    connection: int = 1,
 ) -> TournamentMarketDetail:
     response = transport.get(TournamentEndpoint.MARKET_DETAIL, slug, market_id)
     if response.status != 200:
@@ -165,6 +174,7 @@ def scoped_detail(
     detail = parse_tournament_market_detail(response.body)
     if detail.market_id.value != market_id or detail.title != expected_title:
         raise StreamError("susq_market_identity_mismatch")
+    on_source("susq_rest", response.body, clock(), connection)
     return detail
 
 
@@ -178,6 +188,7 @@ async def run_susq_stream(
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
+    on_source: SourceObserver = ignore_source,
     on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -188,7 +199,15 @@ async def run_susq_stream(
     validate_duration(duration_seconds)
     transport = TournamentReadTransport(credential)
     read_detail = detail_loader or (
-        lambda: scoped_detail(transport, slug, market_id, expected_title)
+        lambda: scoped_detail(
+            transport,
+            slug,
+            market_id,
+            expected_title,
+            on_source=on_source,
+            clock=clock,
+            connection=max(1, connections),
+        )
     )
     deadline = time.monotonic() + duration_seconds
     connections = subscriptions = snapshots = updates = resyncs = failures = 0
@@ -298,6 +317,7 @@ async def run_susq_stream(
                         ):
                             raise StreamError("unexpected_susq_broadcast")
                         state = state.accept_batch(broadcast["payload"])
+                        on_source("susq_batch", raw, clock(), connections)
                         updates += 1
                         if not state.resync_required:
                             quote_count = len(quotes)

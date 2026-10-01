@@ -132,7 +132,7 @@
     "Polymarket public REST metadata/book and market WebSocket now verified; conservative relevant-price-change resubscription is bounded and not sustained incremental depth synchronization",
     "One 35-second three-venue pilot received six Kalshi live deltas, seven Susquehanna REST snapshots and eight Polymarket recovery snapshots; no real account reconciliation or whole-system shadow readiness",
     "Optional Polymarket feature broadcasts produced a condition mismatch in a later pilot and were disabled; unknown condition/token events remain fail-closed",
-    "Canonical live journals, verified backups, bounded local archives and crash recovery are implemented; original sanitized wire/source recording and adapter replay from that evidence are still missing",
+    "Canonical journals and sanitized source books/batches have verified local archive/restore and adapter replay tests; deploying source recording and proving actual remote retention remain in progress; control/gap source frames are not yet fully covered",
     "One worker supports at most four selected contracts; no sustained 237-contract feed coverage or multiplexed shared subscription service",
     "Shared Susquehanna budget is process-local (80 reads per rolling minute); operate one worker per credential; concurrent processes require a shared limiter",
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
@@ -143,14 +143,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Record sanitized original venue source events and replay adapter parsing from captured inputs",
+    "Deploy tested sanitized source recording, verify actual remote retention/replay, and cover remaining source control/gap frames",
     "Resolve officially verified Polymarket incremental depth semantics and eliminate unreconciled gaps",
     "Refresh scoped settlement rules and validate mapping equivalence before approval",
     "Obtain atomic account/economic-ledger proof and integrate exact real-account reconciliation",
     "Wire general production valuation/risk and frozen model configuration, expand bounded live coverage and run sustained whole-system shadow tests",
     "Retain and restore sanitized original source evidence; finish AWS operating acceptance and personal infrastructure review; live orders and external execution remain blocked"
   ],
-  "updated_at": "2026-10-01T17:12:28.512544+00:00",
+  "updated_at": "2026-10-01T17:29:39.724752+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -417,5 +417,24 @@
     "order_submission_available": false,
     "tests": 1209,
     "source_wire_retention_verified": false
+  },
+  "source_recording_evidence": {
+    "status": "LOCAL_TESTED_NOT_YET_DEPLOYED",
+    "kinds": [
+      "kalshi_snapshot",
+      "kalshi_delta",
+      "polymarket_book",
+      "susq_rest",
+      "susq_batch"
+    ],
+    "source_numbers_exact": true,
+    "creator_and_participant_identity_removed": true,
+    "auth_and_account_traffic_excluded": true,
+    "adapter_state_replay_tested": true,
+    "canonical_and_source_archive_restore_tested": true,
+    "remote_source_restore_required_before_prune": true,
+    "all_control_and_gap_frames_captured": false,
+    "tests": 1221,
+    "coverage_percent": "95.47"
   }
 }

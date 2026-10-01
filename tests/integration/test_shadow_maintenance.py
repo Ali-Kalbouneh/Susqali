@@ -215,3 +215,43 @@ def test_cli_honors_shadow_mode_and_reports_verified_result(
     )
     assert main_args(tmp_path) == 0
     assert json.loads(capsys.readouterr().out)["order_submission_available"] is False
+
+
+def test_remote_source_restore_precedes_source_pruning(repo_root: Path, tmp_path: Path) -> None:
+    from susqali.storage.source import SourceJournal
+
+    journal = captured(tmp_path)
+    wire = SourceJournal(tmp_path / f"source-{SEGMENT}.sqlite3")
+    raw = (repo_root / "tests/fixtures/susq/tournament_market_detail.json").read_text()
+    wire.append("susq_rest", raw, event().at, event().market, 1)
+    remote = Remote(tmp_path)
+    backup_latest(tmp_path, BUCKET, runner=remote)
+    receipt = tmp_path / f"upload-{SEGMENT}.json"
+    os.utime(receipt, (event().at.timestamp(), event().at.timestamp()))
+    assert (
+        prune_verified(tmp_path, "b" * 32, BUCKET, at=event().at + timedelta(days=2), runner=remote)
+        >= 5
+    )
+    assert not wire.path.exists() and not journal.path.exists()
+    assert (tmp_path / "remote.zip").exists()
+
+
+def test_legacy_remote_archive_cannot_claim_new_source_verified(
+    repo_root: Path, tmp_path: Path
+) -> None:
+    from susqali.storage.source import SourceJournal
+
+    captured(tmp_path)
+    remote = Remote(tmp_path)
+    backup_latest(tmp_path, BUCKET, runner=remote)
+    wire = SourceJournal(tmp_path / f"source-{SEGMENT}.sqlite3")
+    wire.append(
+        "susq_rest",
+        (repo_root / "tests/fixtures/susq/tournament_market_detail.json").read_text(),
+        event().at,
+        event().market,
+        1,
+    )
+    with pytest.raises(JournalError, match="remote_source_conflict"):
+        backup_latest(tmp_path, BUCKET, runner=remote)
+    assert wire.verify()[0] == 1
