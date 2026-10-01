@@ -1622,3 +1622,28 @@ Full source-hint / bounded-lag follow-up verification: scripts/check.py PASS,
 checks and deterministic replay. Offline sdist/wheel build PASS. Installed-wheel
 check and new remote CI are reported separately.
 Fresh installed-wheel replay, repeated-process run and live rejection PASS.
+
+253148f runtime follow-up: both CI jobs passed (36918363779 / 36918371338);
+SSM 23bd2d78-a10d-4dfd-96ed-ef34c62f5736 installed the exact committed release.
+SSM b50f983a-a66c-4bc6-8703-68cb3cdf3974 verified 55 seconds of actual public
+traffic: one connection, zero failures, 144 hints, 24 REST refreshes and
+25 normalized observations. All 169 sanitized source records recovered exactly
+in a fresh process (chain 7b247acdb8dbba3c2eacf8b7dcd4473546817912bb20e37291ecd25d637ffce2).
+No supervision restarts or order authority; mapping approval false. This closes
+the short-run same-socket/source-recording acceptance, not sustained busy-market
+feed acceptance. S3 and source-specific reboot follow-ups are in progress.
+
+SSM fd0cf0d0-fae0-4e79-b3f9-f2c20ec7e652 initiated a controlled instance
+reboot after recording a committed source prefix including four depth hints.
+SSM bb29b80e-ca5d-4759-bab3-a77b63a0a5ca verified a changed boot ID, exact
+seven-record prefix recovery (50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092),
+retained-volume UUID, active capture and maintenance timer, zero supervision
+restarts and normal clock synchronization (4.702 microseconds observed skew).
+Actual S3 download/restore of segment 20427495b08e4d5fa3978d83786e0653
+restored all 442 source records exactly, including 399 hints and 43 REST books;
+original saved policy and blocked replay also verified. Archive SHA256:
+62477fdcbebb7789cd1582089722fe79def96f8afdde1bb9d9ff44e9f21f723e.
+SSM 112bf7dd-779a-4938-9bcc-e2bce437c24b confirmed postboot integrated
+capture includes Kalshi snapshots/deltas, Susquehanna REST/batches and Polymarket
+books/hints/REST. Full control-frame coverage and sustained all-venue feed
+health remain incomplete. No live-order authority or MACRO pass is inferred.

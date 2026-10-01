@@ -94,8 +94,8 @@
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 159,
-    "dependency_audit": "Both cda6ed2 CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "cda6ed2 CI passed; source-hint and bounded-lag follow-up CI pending",
+    "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 253148f push 36918363779 and pull request 36918371338 PASS",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -152,7 +152,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T19:47:05.388798+00:00",
+  "updated_at": "2026-10-01T20:09:52.662664+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -396,8 +396,8 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
-    "operations_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
+    "application_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
+    "operations_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
     "inbound_ports": [],
@@ -417,8 +417,9 @@
     "feeds_healthy": false,
     "shadow_ready": false,
     "order_submission_available": false,
-    "tests": 1368,
-    "source_wire_retention_verified": false
+    "tests": 1382,
+    "source_wire_retention_verified": false,
+    "source_specific_reboot_verified": true
   },
   "source_recording_evidence": {
     "status": "DEPLOYED_PARTIAL_SOURCE_REMOTE_RESTORE_VERIFIED",
@@ -564,7 +565,7 @@
     ]
   },
   "polymarket_recovery_evidence": {
-    "status": "DEPLOYED_SHORT_RUN_VERIFIED_WITH_ONE_RECONNECT",
+    "status": "DEPLOYED_SHORT_RUN_SOCKET_AND_SOURCE_RECOVERY_VERIFIED",
     "continuous_socket_retained_during_depth_refresh": true,
     "public_rest_snapshot_only": true,
     "rest_requests_per_market_per_second_maximum": 1,
@@ -581,19 +582,32 @@
       "No sustained busy-market or full-market acceptance"
     ],
     "sanitized_rest_recording_local_tested": true,
-    "application_revision": "cda6ed2998fabd45e8f80a93bd7a0e346dde38f1",
-    "ssm_command_id": "d59a0ed0-9727-4d7e-a472-1562f96f97b3",
+    "application_revision": "253148fd05f86e3e07c2ecd2ba7cd4ab6b65b3b8",
+    "ssm_command_id": "b50f983a-a66c-4bc6-8703-68cb3cdf3974",
     "duration_seconds": 55,
-    "depth_hints": 826,
-    "rest_snapshots": 31,
-    "connections": 2,
-    "failures": 1,
-    "observations": 32,
+    "depth_hints": 144,
+    "rest_snapshots": 24,
+    "connections": 1,
+    "failures": 0,
+    "observations": 25,
     "snapshot_age_seconds_maximum": "1.59173",
-    "hint_source_recording_followup": "LOCAL_TESTED",
-    "bounded_lag_retry_followup": "LOCAL_TESTED",
+    "hint_source_recording_followup": "DEPLOYED_VERIFIED",
+    "bounded_lag_retry_followup": "DEPLOYED_SHORT_RUN_VERIFIED",
     "sustained_acceptance": false,
     "followup_local_tests": 1382,
-    "followup_coverage_percent": "95.60"
+    "followup_coverage_percent": "95.60",
+    "source_records": 169,
+    "source_chain_sha256": "7b247acdb8dbba3c2eacf8b7dcd4473546817912bb20e37291ecd25d637ffce2",
+    "fresh_process_source_recovery": true,
+    "actual_remote_hint_restore_identical": true,
+    "remote_segment": "20427495b08e4d5fa3978d83786e0653",
+    "remote_source_records": 442,
+    "remote_hint_records": 399,
+    "remote_rest_records": 43,
+    "remote_archive_sha256": "62477fdcbebb7789cd1582089722fe79def96f8afdde1bb9d9ff44e9f21f723e",
+    "source_reboot_prefix_verified": true,
+    "preboot_committed_records": 7,
+    "preboot_chain_sha256": "50830a3299646956cc01c8f82a715bfa300f75797eae0cae52ffe62104c63092",
+    "reboot_verification_ssm": "bb29b80e-ca5d-4759-bab3-a77b63a0a5ca"
   }
 }
