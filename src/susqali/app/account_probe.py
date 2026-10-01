@@ -374,7 +374,12 @@ def probe_account(
                     observed = budget.snapshot
                 elif prior is not None and prior.snapshot.orders:
                     raise PurchaseLedgerError("purchase_ledger_local_order_state_unverified")
-                saved = purchase_store.append("purchase-read-" + uuid4().hex, observed)
+                saved = purchase_store.append_with_economic_history(
+                    "purchase-read-" + uuid4().hex,
+                    observed,
+                    entries,
+                    tournament_id=before.tournament_id,
+                )
                 if purchase_store.latest() != saved:
                     raise SusqContractError("purchase_state_recovery_conflict")
                 if intent_store is not None:

@@ -45,7 +45,8 @@
     "MICRO-EXEC-05",
     "MICRO-EXEC-06",
     "MICRO-EXEC-07",
-    "MICRO-EXEC-08"
+    "MICRO-EXEC-08",
+    "MICRO-EXEC-09"
   ],
   "completed_macro_checkpoints": [
     {
@@ -91,14 +92,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1641,
-    "coverage_percent": "95.43",
+    "tests_passed": 1681,
+    "coverage_percent": "95.56",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 176,
+    "type_checked_files": 178,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 3d1f408 CI 36928307340 / 36928313199 PASS; linked account budget follow-up pending",
+    "remote_ci": "PR #16 d1ee0e4 CI 36929675255 / 36929684208 PASS; atomic economic-history follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -148,14 +149,14 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
   ],
   "next_independent_tasks": [
-    "Persist immutable economic history and add atomic risk admission against linked account budget; continue production recovery/startup wiring",
+    "Add atomic single-writer risk admission against immutable linked account evidence and continue production recovery/startup wiring",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
     "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T21:35:08.683619+00:00",
+  "updated_at": "2026-10-01T21:43:09.576265+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -719,10 +720,28 @@
     "prior_order_evidence_cannot_be_erased": true,
     "cli": "probe-account --verify-purchases --economic --state PRIVATE_ACCOUNT_PATH --intents PRIVATE_INTENT_PATH",
     "atomic_risk_admission": false,
-    "immutable_economic_history": false,
+    "immutable_economic_history": true,
     "account_reconciled": false,
     "order_submission_available": false,
     "tests": 1641,
     "coverage_percent": "95.43"
+  },
+  "economic_history_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED",
+    "normalized_private_financial_rows": true,
+    "account_and_history_committed_atomically": true,
+    "historical_events_immutable_by_identity_and_financial_fields": true,
+    "missing_or_revised_event_rejected": true,
+    "full_history_verified_on_startup": true,
+    "failed_financial_insert_rolls_back_account_and_boundary": true,
+    "idempotent_source_cannot_change_history": true,
+    "authenticated_external_anchor": false,
+    "atomic_risk_admission": false,
+    "account_reconciled": false,
+    "order_submission_available": false,
+    "tests": 1681,
+    "coverage_percent": "95.56",
+    "economic_codec_coverage_percent": "98",
+    "state_store_coverage_percent": "92.93"
   }
 }

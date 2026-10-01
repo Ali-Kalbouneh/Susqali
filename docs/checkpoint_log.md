@@ -1814,3 +1814,31 @@ strict mypy on 176 files, Ruff, secret/config/mapping checks and frozen replay.
 New budget module coverage 97%. Offline sdist/wheel and installed-wheel smoke
 PASS. Prior receipt/expiry 3d1f408 passed both CI jobs; this follow-up CI pending.
 Next: immutable economic history and atomic single-writer risk admission.
+
+## 2026-10-01 — MICRO-EXEC-09: atomic immutable economic-history persistence
+
+Persist only normalized financial rows, canonical Decimal strings, timestamps and
+scoped event identities alongside account snapshots in one FULL-sync WAL SQLite
+transaction. Every later complete history must retain all prior event identities
+and financial fields exactly. Missing/revised events, scope changes, invalid
+financial schemas and corruption block append and startup recovery. A durable
+first-revision boundary detects deletion of the entire economic witness table
+while account state remains; witness revisions remain contiguous through latest
+account revision. Account writes cannot subsequently omit economic evidence.
+
+Idempotent sources retain their original account/history pair, including retries
+after newer observations. Failed financial insertion rolls back the account row
+and boundary together. Monetary normalization is independent of caller Decimal
+precision. No display/profile text, raw responses or credentials are persisted.
+The read-only purchase probe now uses this atomic persistence path.
+
+Verification: scripts/check.py PASS: 1,681 tests, 95.56% branch-aware coverage,
+strict mypy on 178 files, Ruff, secret/config/mapping checks and deterministic
+replay. Economic codec coverage 98%; state store 92.93%. Offline sdist/wheel and
+fresh installed-wheel smoke PASS. d1ee0e4 passed both CI jobs. Follow-up CI pending.
+
+Incomplete: atomic risk admission, full financial ledger (netting/SELL/settlement/
+collateral), runtime startup/dispatch and live-owned-order acceptance. Local
+checksums and revision boundaries are corruption detection, not an authenticated
+external anchor. No account authority, live orders or infrastructure deployment
+was enabled. Next: atomic admission against linked account evidence.

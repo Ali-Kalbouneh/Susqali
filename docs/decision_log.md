@@ -773,3 +773,18 @@ history remain separate work; mutable histories must not silently establish full
 account reconciliation. Keep the prior closed-purchase API default fail closed.
 Official schema source remains https://sig.thesuper.market/api/v1/docs, unchanged
 canonical digest recorded in D059. No POST/DELETE order calls were made.
+
+## 2026-10-01 — D061: financial history and account state commit atomically
+
+A cash proof from mutable complete reads cannot establish historical immutability.
+Retain normalized economic event identities and financial fields privately, and
+require every future history to extend the prior set without revising or removing
+any record. Commit the history with its account snapshot in one SQLite transaction
+and revalidate every retained financial witness during startup recovery. Once
+economic persistence starts, subsequent account writes cannot omit it. Preserve
+source idempotency for the original pair even after newer observations.
+
+Use canonical decimal strings to avoid binary floats and ambient rounding. This
+bounded local corruption check is not an authenticated audit anchor. Atomic risk
+admission and full economic activity support are still required before account
+state can become production execution authority.
