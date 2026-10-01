@@ -1842,3 +1842,66 @@ collateral), runtime startup/dispatch and live-owned-order acceptance. Local
 checksums and revision boundaries are corruption detection, not an authenticated
 external anchor. No account authority, live orders or infrastructure deployment
 was enabled. Next: atomic admission against linked account evidence.
+
+## 2026-10-01 — MICRO-EXEC-10: atomic bounded BUY cash admission
+
+PR #16 merged as 5718510 after both exact-head CI jobs passed; merged tree matches
+0d07645. Continue on codex/atomic-cash-admission. Reserve/register within the same
+SQLite BEGIN IMMEDIATE transaction as original commands. Require a fresh latest
+account revision/hash, retained immutable financial evidence, explicit linked
+purchase proof scope and exact journal/account order agreement. Recompute cash
+admission on replay from retained evidence; failed checks/inserts roll back.
+
+Enforce order, conservative gross cost and minimum cash caps, including explicit
+fee reserves. Previously admitted orders retain their holds; verified partial
+fills reduce notional while terminal outcomes retain unproved fees. Unresolved
+orders and active legacy commands without a verified cash reservation block new
+admission. A concurrent two-decision test permits only one registration against
+the same account revision. The regular register API remains caller-asserted and
+never acquires cash admission by inference.
+
+Verification: scripts/check.py PASS: 1,700 tests, 95.49% branch-aware coverage,
+strict mypy on 180 files, Ruff, secret/config/mapping checks and frozen replay.
+Cash-admission module 92.47%. Offline sdist/wheel and fresh installed-wheel smoke
+PASS. Includes bracketed probe-to-admission integration using one private database.
+
+Incomplete: production scenario/strategy/mapping/approval gates and dispatch;
+full economic ledger; owned-order acceptance. Cash admission alone grants no
+submission authority. Account proof scope is internal caller provenance, not
+cryptographic attestation. No live orders or infrastructure deployment occurred.
+
+Read-only AWS check: capture active with zero restarts, disk 2% used. Maintenance
+latest run verified archive/heartbeat, but start-limit-hit was observed because
+five starts per 600 seconds conflicts with the one-minute timer. Feed freshness
+was false for all three venues; shadow readiness remains false. Next: correct
+supervision rate window and inspect actual source freshness while continuing
+production recovery/risk wiring.
+
+## 2026-10-01 — MICRO-AWS-04: correct scheduled maintenance rate limiting
+
+Read-only SSM diagnosis found start-limit-hit on the existing maintenance oneshot.
+StartLimitIntervalSec=600/StartLimitBurst=5 blocks its healthy one-minute timer
+starts. Official systemd unit documentation confirms rate limiting includes all
+starts, not only failures/restarts. Change the bounded window to 60 seconds while
+retaining five-start protection; the timer still imposes a minute after inactivity
+and the oneshot does not overlap itself. A regression check validates that the
+configured rate budget permits the nominal timer cadence.
+
+Apply the correction to the existing worker through a narrow persistent unit
+drop-in, verify systemd syntax, reload and clear the stale failure counter. SSM
+20a0bebf-c345-4943-83d4-b814ec5364e2 succeeded and reports 1min/five starts. No AWS
+resources, stack updates, network ports or orders were created. A latest run
+verified remote archive/heartbeat; successive timer-window acceptance is pending.
+
+Fix a CI-only flaky privacy assertion: a two-digit identifier search can match
+the hexadecimal address in object repr. Require the actual default object repr
+contract instead. Cash-admission push CI failed on that pre-existing assertion;
+its PR CI passed. Full follow-up gate PASS: 1,701 tests, 95.49% coverage, strict
+mypy on 180 files, Ruff, secret/config/mapping checks and frozen replay.
+
+Source freshness diagnosis shows Polymarket fresh (~2.3s), Kalshi stale (~51.8s)
+and no retained Susquehanna quote in the active segment. Capture runs without
+restarts; that does not imply healthy feeds or shadow readiness. Continue source
+gap/control diagnosis and production startup/dispatch gating.
+
+Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.unit.xml

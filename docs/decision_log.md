@@ -788,3 +788,33 @@ Use canonical decimal strings to avoid binary floats and ambient rounding. This
 bounded local corruption check is not an authenticated audit anchor. Atomic risk
 admission and full economic activity support are still required before account
 state can become production execution authority.
+
+## 2026-10-01 — D062: admit cash atomically against retained linked account state
+
+Require account and intent state in one private SQLite database before admitting
+a BUY command. Under the write lock, verify the latest account revision, original
+account checksum, immutable economic evidence, linked proof scope and journal
+state agreement. Reject stale/future evidence, over-spend, order/gross caps,
+unresolved outcomes and missing prior reservations. Persist full admission inputs
+and recompute on replay; two decisions cannot reuse one observed account state.
+
+Keep explicit fee holds until a supported economic ledger proves fee settlement
+or refund. The one-side purchase proof does not supply that evidence, including
+after terminal order recovery. Separate bounded cash admission from production
+scenario risk, validated mappings, strategy promotion and live-stage permission.
+Legacy diagnostic registration remains caller-asserted and cannot inherit verified
+reservation evidence. No network order transport or live authority is added.
+
+## 2026-10-01 — D063: align oneshot rate limiting with its timer cadence
+
+Treat successful scheduled starts as consuming the systemd start-rate budget.
+Use a 60-second/five-start window for one-minute maintenance rather than a
+600-second/five-start window that periodically suppresses healthy archive/health
+work. Keep the inactivity timer and oneshot timeout as separate protections.
+Verify the configuration on the existing worker and retain fail-closed freshness
+reporting; a successful archive/heartbeat is not feed or shadow acceptance.
+Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.unit.xml
+
+Privacy tests must compare the representation contract rather than searching for
+short numeric identifiers that can occur in an unrelated object address. This
+changes the faulty assertion without loosening private DTO representations.

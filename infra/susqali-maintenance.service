@@ -3,7 +3,7 @@ Description=Susqali verified remote archive and redacted health reporting
 Wants=network-online.target
 After=network-online.target
 RequiresMountsFor=/var/lib/susqali
-StartLimitIntervalSec=600
+StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]

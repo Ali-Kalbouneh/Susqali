@@ -9,7 +9,7 @@ import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from decimal import Context, Decimal, localcontext
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,12 @@ from susqali.adapters.susq.receipts import (
     parse_placement_receipt,
 )
 from susqali.domain.values import Identifier, Price, Quantity, utc
+from susqali.execution.cash_admission import (
+    CashAdmission,
+    CashAdmissionLimits,
+    assess_cash_admission,
+)
+from susqali.execution.economic_history import history_rows
 from susqali.execution.orders import (
     OrderEvent,
     OrderEventKind,
@@ -37,6 +43,13 @@ from susqali.execution.orders import (
     VenueOrderSnapshot,
     reconcile_order,
     transition_order,
+)
+from susqali.execution.state_store import (
+    SQLiteStateStore,
+    StateStoreError,
+    StoredSnapshot,
+    _decode,
+    _payload,
 )
 from susqali.execution.susq_orders import (
     IdempotencyKey,
@@ -84,6 +97,60 @@ class DurableIntent:
     placement_receipt: PlacementReceipt | None = None
     cancellation_receipt: CancellationReceipt | None = None
     expiry_witness: ExpiryWitness | None = None
+    cash_admission: CashAdmission | None = None
+
+
+def _read_cash_admission(
+    connection: sqlite3.Connection,
+    data: dict[str, Any],
+    intents: tuple[DurableIntent, ...],
+    command: PlaceOrderCommand,
+    provenance: IntentProvenance,
+    at: datetime,
+) -> CashAdmission:
+    if (
+        set(data) != {"account_revision", "account_sha256", "limits", "fee_reserve"}
+        or type(data["account_revision"]) is not int
+        or data["account_revision"] != provenance.account_revision
+        or not isinstance(data["account_sha256"], str)
+        or not isinstance(data["fee_reserve"], str)
+        or not isinstance(data["limits"], dict)
+        or set(data["limits"]) != {"order", "gross", "minimum"}
+        or any(not isinstance(amount, str) for amount in data["limits"].values())
+    ):
+        raise IntentStoreError("intent_cash_schema_invalid")
+    row = connection.execute(
+        "SELECT revision,source_id,payload,sha256 FROM account_snapshots WHERE revision=?",
+        (data["account_revision"],),
+    ).fetchone()
+    economic = connection.execute(
+        "SELECT payload,sha256 FROM account_economic_witnesses WHERE revision=?",
+        (data["account_revision"],),
+    ).fetchone()
+    scope = connection.execute(
+        "SELECT scope FROM account_proof_scopes WHERE revision=?", (data["account_revision"],)
+    ).fetchone()
+    if (
+        row is None
+        or economic is None
+        or scope is None
+        or scope[0] != "linked_one_side_purchase_budget"
+        or hashlib.sha256(bytes(row[2])).hexdigest() != row[3]
+        or row[3] != data["account_sha256"]
+        or hashlib.sha256(bytes(economic[0])).hexdigest() != economic[1]
+        or command.tournament_id is None
+        or history_rows(bytes(economic[0]))[0] != command.tournament_id.value
+    ):
+        raise IntentStoreError("intent_cash_account_evidence_invalid")
+    account = StoredSnapshot(row[0], row[1], _decode(bytes(row[2])))
+    limits = CashAdmissionLimits(
+        Decimal(data["limits"]["order"]),
+        Decimal(data["limits"]["gross"]),
+        Decimal(data["limits"]["minimum"]),
+    )
+    return assess_cash_admission(
+        account, row[3], intents, command, limits, Decimal(data["fee_reserve"]), at=at
+    )
 
 
 def _command(command: PlaceOrderCommand) -> dict[str, Any]:
@@ -425,7 +492,7 @@ class SQLiteIntentStore:
             if prior and at < prior.updated_at:
                 raise IntentStoreError("intent_event_time_regression")
             data = value["data"]
-            if value["kind"] == "register" and prior is None:
+            if value["kind"] in ("register", "register_cash") and prior is None:
                 if any(
                     item.state.status
                     in (
@@ -446,7 +513,12 @@ class SQLiteIntentStore:
                     data["provenance"]["account_revision"],
                 )
                 if (
-                    set(data) != {"command", "provenance"}
+                    set(data)
+                    != (
+                        {"command", "provenance", "cash"}
+                        if value["kind"] == "register_cash"
+                        else {"command", "provenance"}
+                    )
                     or data["provenance"] != _provenance(provenance)
                     or command.idempotency_key.value in keys
                     or command.tournament_id is None
@@ -461,7 +533,16 @@ class SQLiteIntentStore:
                 state = transition_order(
                     OrderState(local_id, command.quantity), OrderEvent(OrderEventKind.APPROVE_RISK)
                 )
-                current = DurableIntent(seq, command, provenance, at, at, state)
+                cash = (
+                    _read_cash_admission(
+                        connection, data["cash"], tuple(states.values()), command, provenance, at
+                    )
+                    if value["kind"] == "register_cash"
+                    else None
+                )
+                current = DurableIntent(
+                    seq, command, provenance, at, at, state, cash_admission=cash
+                )
             elif prior is not None and value["kind"] == "event":
                 event = _read_event(data)
                 if event.kind is OrderEventKind.SUBMIT:
@@ -605,7 +686,16 @@ class SQLiteIntentStore:
                 return self._replay(connection)[0].get(local_id.value)
         except IntentStoreError:
             raise
-        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+        except (
+            OSError,
+            sqlite3.Error,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            InvalidOperation,
+            StateStoreError,
+        ):
             raise IntentStoreError("intent_store_recovery_failed") from None
 
     def all(self) -> tuple[DurableIntent, ...]:
@@ -616,7 +706,16 @@ class SQLiteIntentStore:
                 return tuple(states[key] for key in sorted(states))
         except IntentStoreError:
             raise
-        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+        except (
+            OSError,
+            sqlite3.Error,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            InvalidOperation,
+            StateStoreError,
+        ):
             raise IntentStoreError("intent_store_recovery_failed") from None
 
     def _append(
@@ -653,6 +752,13 @@ class SQLiteIntentStore:
                 prior = states.get(local_id.value)
                 if type(expected) is not int or expected != (prior.revision if prior else 0):
                     raise IntentStoreError("intent_revision_conflict")
+                if kind == "register_cash":
+                    SQLiteStateStore._economic_history(connection)
+                    latest_account = connection.execute(
+                        "SELECT MAX(revision) FROM account_snapshots"
+                    ).fetchone()[0]
+                    if latest_account != data["cash"]["account_revision"]:
+                        raise IntentStoreError("intent_cash_account_revision_changed")
                 connection.execute(
                     "INSERT INTO order_intent_events VALUES (?,?,?,?)",
                     (revision + 1, previous, _digest(revision + 1, previous, payload), payload),
@@ -662,7 +768,16 @@ class SQLiteIntentStore:
                 return result
         except IntentStoreError:
             raise
-        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+        except (
+            OSError,
+            sqlite3.Error,
+            ValueError,
+            InvalidOperation,
+            KeyError,
+            TypeError,
+            AttributeError,
+            StateStoreError,
+        ):
             raise IntentStoreError("intent_store_write_failed") from None
 
     def register(
@@ -689,6 +804,64 @@ class SQLiteIntentStore:
             expected=0,
             kind="register",
             data={"command": _command(command), "provenance": _provenance(provenance)},
+        )
+
+    def reserve(
+        self,
+        local_id: Identifier,
+        command: PlaceOrderCommand,
+        provenance: IntentProvenance,
+        account: StoredSnapshot,
+        limits: CashAdmissionLimits,
+        *,
+        fee_reserve: Decimal,
+        at: datetime,
+    ) -> DurableIntent:
+        """Atomically admit and register against linked evidence in this same database.
+
+        This bounded cash admission is additional evidence, not strategy/mapping,
+        portfolio-risk or live-stage authorization. The ordinary register method
+        remains diagnostic caller-asserted provenance and has no cash admission.
+        """
+        if (
+            not isinstance(account, StoredSnapshot)
+            or not isinstance(limits, CashAdmissionLimits)
+            or not isinstance(fee_reserve, Decimal)
+            or not isinstance(command, PlaceOrderCommand)
+            or not isinstance(provenance, IntentProvenance)
+        ):
+            raise IntentStoreError("intent_cash_registration_invalid")
+        prior = self.latest(local_id)
+        if prior is not None:
+            if (
+                prior.command != command
+                or prior.provenance != provenance
+                or prior.cash_admission is None
+                or prior.cash_admission.limits != limits
+                or prior.cash_admission.fee_reserve != fee_reserve
+            ):
+                raise IntentStoreError("intent_cash_command_conflict")
+            return prior
+        return self._append(
+            local_id,
+            local_id,
+            at=at,
+            expected=0,
+            kind="register_cash",
+            data={
+                "command": _command(command),
+                "provenance": _provenance(provenance),
+                "cash": {
+                    "account_revision": account.revision,
+                    "account_sha256": hashlib.sha256(_payload(account.snapshot)).hexdigest(),
+                    "limits": {
+                        "order": str(limits.maximum_order_notional),
+                        "gross": str(limits.maximum_gross_exposure),
+                        "minimum": str(limits.minimum_cash),
+                    },
+                    "fee_reserve": str(fee_reserve),
+                },
+            },
         )
 
     def event(

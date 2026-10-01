@@ -192,7 +192,15 @@ def purchase_account_budget(
             elif state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
                 remaining = state.executable_quantity.units - state.filled_quantity.units
             reservations.append(
-                CashReservation(state.order_id, command.limit_price.decimal() * remaining)
+                CashReservation(
+                    state.order_id,
+                    command.limit_price.decimal() * remaining
+                    + (
+                        intent.cash_admission.fee_reserve
+                        if intent.cash_admission is not None
+                        else Decimal(0)
+                    ),
+                )
             )
         reserved = sum((hold.amount for hold in reservations), Decimal(0))
         if reserved > ledger.balance:

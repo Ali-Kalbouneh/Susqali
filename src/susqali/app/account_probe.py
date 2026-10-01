@@ -379,6 +379,9 @@ def probe_account(
                     observed,
                     entries,
                     tournament_id=before.tournament_id,
+                    proof_scope="linked_one_side_purchase_budget"
+                    if intent_store is not None
+                    else "closed_one_side_purchases_only",
                 )
                 if purchase_store.latest() != saved:
                     raise SusqContractError("purchase_state_recovery_conflict")

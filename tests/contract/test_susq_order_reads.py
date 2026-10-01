@@ -83,7 +83,10 @@ def test_whole_order_totals_do_not_reconstruct_original_submitted_quantity(side:
     assert result.order.reported_quantity == 1
     assert result.signed_total.copy_abs() == 3
     assert result.fills[0].side == side and result.average_price == Decimal(".42")
-    assert "36" not in repr(result)
+    # A repr=False private DTO uses the object representation, which can contain
+    # arbitrary hexadecimal digits in its memory address. Inspect the complete
+    # representation contract rather than matching a two-digit account value.
+    assert repr(result) == object.__repr__(result)
 
 
 def test_complete_paginated_totals_and_progressing_repeated_checkpoint() -> None:
