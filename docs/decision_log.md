@@ -253,6 +253,27 @@ breaks the streak, and a successful proposal starts the configured debounce.
 Cancellation checks return reasons for an external controller to interpret;
 there is no venue command or order lifecycle here.
 
+## 2026-10-01 — D026: financial pipeline composes pure gates, never execution
+
+Connect synchronized canonical quotes to the existing Kalshi/Polymarket
+reference blend, uncertainty estimate, Susquehanna executable edges, configured
+maker/taker heuristic, order and portfolio risk evaluators, and timing gate.
+Use the requested whole-share quantity without resizing. A proposal exists only
+when every precondition and both risk checks pass; it carries the checks and
+formula inputs used. Market mapping approval, scenario completeness, sizing,
+group classification, account snapshots, and maker stability are caller-supplied
+and are not trusted authority services. The pipeline has no adapter calls and
+all proposal records remain permanently non-submitting.
+
+## 2026-10-01 — D027: fill simulation is explicit evidence, not execution
+
+Simulated fills require a fresh, healthy Susquehanna quote and an explicit
+optimistic or conservative queue model. Marketable depth and post-placement
+trade/queue evidence are inputs to a deterministic whole-share result; fractional
+volume is floored, never rounded up. Maker limits crossing the book are recorded
+as taker fills. Fill quantities and exact cost reconcile, but the result does
+not mutate a durable portfolio or authorize an order.
+
 ## 2026-09-30 — D025: review fixes preserve immutable and deterministic state
 
 Reject mutable or consumable collections at research/risk boundaries. Registry
@@ -271,3 +292,30 @@ latest observation separately from the bounded count window, preserving continui
 and ordering through resets. The edge floor is strict as specified in section
 10.5. Negative edges are valid evidence that rejects, not malformed input. Timing
 history remains per stream, with immutable startup policy and no durable state.
+
+## 2026-10-01 — D028: semantic review of the financial pipeline and fills
+
+The pipeline fails closed without fresh, explicitly reconciled account evidence,
+on understated existing contract exposure, ambiguous venue identities, or excess
+reference disagreement. A caller assertion is still not a reconciliation service.
+Requested size must fit fractional Kelly using configured gamma (research default
+0.25), the uncertainty-adjusted net edge, total unit cost, equity, and already
+allocated contract stake. Oversized requests reject rather than silently resize.
+Execution-cost allowances are conservatively reserved in cash, contract exposure,
+and portfolio scenario loss; exact share cost remains separate in fill simulation.
+
+Every proposed trade carries the common research OpportunityCandidate and source
+evidence IDs before risk screening. Decision edges round down to 18 fractional
+places; aggregate cost allowances round up. Explicit Decimal context isolates the
+pipeline and fill queue subtraction from caller settings. Persistence is scoped
+to side, style, and size as well as market/strategy; changing the proposed action
+resets its streak but preserves the market/strategy debounce and time watermark.
+
+Simulated orders bind canonical market, venue market ID, and placement time.
+Resting-volume evidence binds order ID and an observation time between placement
+and evaluation. It remains an asserted eligible-volume model, not measured queue
+position. Partial fills floor volume, and result status, quantities, price, and
+purchase cost must reconcile. No mutable ledger, fee posting, consumption of book
+depth across orders, or live submission is introduced. The original finance-v1
+fixture is preserved; finance-v2 records corrected all-in risk loss of 5.10 rather
+than 5.00 for ten shares at 0.50 with a 0.01 per-share cost allowance.

@@ -79,6 +79,7 @@ class OrderRiskRequest:
     market: MarketKey
     limit_price: Price
     quantity: Quantity
+    additional_cost: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
         if not isinstance(self.request_id, Identifier):
@@ -87,13 +88,16 @@ class OrderRiskRequest:
             raise RiskError("Risk request market must be canonical")
         if not isinstance(self.limit_price, Price) or not isinstance(self.quantity, Quantity):
             raise RiskError("Risk request price and quantity must use canonical types")
+        if not _amount(self.additional_cost):
+            raise RiskError("Additional cost must be a bounded nonnegative Decimal")
         if self.quantity.units == 0:
             raise RiskError("Risk request quantity must be positive")
 
     @property
     def worst_case_loss(self) -> Decimal:
         """For a binary buy, amount paid is the maximum loss before fees."""
-        return self.limit_price.cost(self.quantity)
+        with localcontext(Context(prec=50)):
+            return self.limit_price.cost(self.quantity) + self.additional_cost
 
 
 class RiskAction(StrEnum):

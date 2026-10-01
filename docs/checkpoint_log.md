@@ -139,6 +139,65 @@ The suggested maker/taker result and stale-order reasons do not place, amend, or
 cancel orders. No remote CI was run. Next: MACRO-FINANCE-01 financial decision
 pipeline, with a personal review before any later safety-critical gate.
 
+## 2026-10-01 — MACRO-FINANCE-01: normalized-state research decision pipeline
+
+Automated status: PASS WITH LIMITATIONS. Composed synchronized canonical quotes,
+the reference blend and uncertainty/edge calculations, explicit maker/taker
+selection, per-order and joint-scenario portfolio risk, timing prerequisites,
+and non-submitting research intents in `src/susqali/finance/decision.py`.
+Rejections carry the relevant valuation/risk diagnostics where available. Every
+proposal records the selected side, exact limit, quantity, per-share edge,
+execution style, and both risk decisions. No execution endpoint exists in this
+path.
+
+Formula and payoff example: with 0.70 reference probability, 0.50 YES ask, 0.01
+per-share cost and zero uncertainty aversion, YES edge is 0.19/share. Ten shares
+cost 5.00; over explicit NO/YES outcomes, portfolio losses are 5.00 and 0.00.
+This synthetic calculation is saved in `tests/baselines/finance-v1.json` and
+`docs/review-macro-finance-01.md`. A second scenario test proves a pre-existing
+NO position plus the proposed YES can net to zero worst-case loss under both
+outcomes without the standalone-loss double count.
+
+Verification: `.venv/bin/python scripts/check.py` PASS; 558 tests, 97.93%
+branch-aware aggregate coverage; finance integration module 100% statement and
+branch coverage; strict mypy on 64 source files, Ruff format/lint, secret scan,
+config/mapping diagnostics, and the saved foundation replay all pass. Finance
+replay also matches the saved formula baseline, is independent of quote arrival
+order, and produced identical subprocess results under two `PYTHONHASHSEED`
+values. Failure tests cover missing/stale inputs, uncertainty, mapping, edge,
+depth, conflicting orders, order limits, group coverage, and scenario loss. The
+fixed-input local microbenchmark averaged 0.75 ms per decision over 1,000 runs
+with a 167,694-byte peak traced allocation; this is not a load/production SLA.
+No venue contract changed, so no API docs were newly relied on; existing offline
+contract tests passed. No remote CI ran.
+
+Personal review status: PENDING_USER_REVIEW. Review the formula example,
+YES/NO payoff and maker/taker assumptions, risk-cap interactions, and the caller
+authority limitations in `docs/review-macro-finance-01.md`. Mapping approval,
+quantity, account/portfolio state, group tags and joint-outcome completeness
+remain caller supplied; maker fill probability is uncalibrated. No live-data,
+shadow, order, fill, persistent reservation, or submission capability is
+claimed. Safe independent work continues with MICRO-SIM-01.
+
+## 2026-10-01 — MICRO-SIM-01: deterministic fill scenarios
+
+Status: PASS LOCALLY. `src/susqali/simulation/fills.py` models marketable depth,
+partial and missed fills, YES/NO complementary prices, maker limits that cross
+into taker liquidity, and resting trade volume under explicit optimistic or
+conservative queue assumptions. Only healthy/fresh Susquehanna quote projections
+can fill; fractional depth/flow is floored to whole-share execution. Unit tests
+cover stale/degraded/missing books, malformed evidence, and both queue bounds.
+An integration assertion reconciles partial-fill shares and exact cash cost.
+The simulator module has 100% measured statement/branch coverage.
+
+Verification: `.venv/bin/python scripts/check.py` PASS; 570 tests, 98.01%
+branch-aware aggregate coverage (95% floor), Ruff format/lint, strict mypy on 67
+source files, secret scan, configuration/mapping diagnostics, and deterministic
+foundation replay pass. The saved finance decision baseline remains reproducible.
+No live feed, order endpoint, persistent portfolio ledger, fees, or settlement
+accounting is included; this is a pure offline scenario tool. No remote CI ran.
+Next: MICRO-EXEC-01 order state machine; live submission remains blocked.
+
 ## 2026-09-30 — MICRO-ALPHA-01: structural and microstructure detectors
 
 Status: PASS. Added a typed, research-only opportunity record and pure detectors
@@ -527,3 +586,35 @@ and `.venv/bin/python scripts/wheel_smoke.py --uv .bootstrap-venv/bin/uv` PASS.
 Wheel replay matches the saved baseline and rejects live mode. No remote CI run
 for these changes. Review scope excludes the earlier unpushed Alpha commit.
 Portfolio controls, durable reservations, and submission remain unimplemented.
+
+## 2026-10-01 — MICRO-REVIEW-02: specification-based finance and fill review
+
+Status: PASS WITH LIMITATIONS locally; MACRO-FINANCE-01 personal review pending.
+Reviewed all staged code, tests, baseline, and records against sections 4, 8, 10,
+12–17, and 20 of PROJECT_SPEC. Corrected omitted cost reserves, absent Kelly cap
+and common opportunity record, missing account freshness/reconciliation gating,
+ambiguous stream selection, taker disagreement bypass, opposite-side persistence,
+Decimal precision failures, fill market/time binding, zero-share crossing maker
+results, and inconsistent fill cost/status records. D026/D027 identifiers now avoid
+the existing D025 collision. Detailed requirement-to-test mapping is in
+`docs/review-macro-finance-01.md`; assumptions and scope are recorded in D028.
+
+Changed: finance decision pipeline, fill simulation, cost-aware risk records,
+signal-aware timing, semantic unit/property/integration tests, finance-v2 baseline,
+and checkpoint/review/status records. Finance-v1 is retained unchanged as history;
+v2 reserves ten times the 0.01 cost allowance and expects 5.10 maximum loss.
+
+Verification: `.venv/bin/python scripts/check.py` PASS (584 tests, 97.51% coverage;
+Ruff format/lint, strict mypy on 67 files, secret scan, configuration/mapping checks,
+and foundation replay). Financial replay also passes source-order and process-
+restart checks; fill property tests compare quantities/cost against integer math.
+`.bootstrap-venv/bin/uv build --offline --no-build-isolation --cache-dir .uv-cache`
+and `.venv/bin/python scripts/wheel_smoke.py --uv .bootstrap-venv/bin/uv` PASS.
+Strict hash-verified pip-audit: no known vulnerabilities. No remote result is
+claimed by these local checks.
+
+No network venue operation, credential use, or trading authority was introduced.
+Account/mapping/scenario assertions need authoritative integration; simulation
+is a one-event purchase-cost model, without durable idempotent accounting or
+fee posting. Next: independent state-machine/fill-accounting tests behind the
+existing live gates, while the user reviews finance assumptions.

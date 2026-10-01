@@ -31,12 +31,15 @@ class DecisionEvidence:
     depth_acceptable: bool
     no_conflicting_order: bool
     execution_plan_ready: bool
+    signal_key: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.observation_id, Identifier) or not isinstance(
             self.strategy_id, Identifier
         ):
             raise TimingError("Decision evidence identifiers must be validated")
+        if not isinstance(self.signal_key, str):
+            raise TimingError("Signal key must be text")
         if not isinstance(self.market, MarketKey):
             raise TimingError("Decision market must be canonical")
         object.__setattr__(self, "evaluated_at", utc(self.evaluated_at))
@@ -121,8 +124,8 @@ class DecisionHistory:
         ):
             raise TimingError("History evidence must be strictly chronological")
         if self.evidence and any(
-            (item.strategy_id, item.market)
-            != (self.evidence[0].strategy_id, self.evidence[0].market)
+            (item.strategy_id, item.market, item.signal_key)
+            != (self.evidence[0].strategy_id, self.evidence[0].market, self.evidence[0].signal_key)
             for item in self.evidence
         ):
             raise TimingError("History must describe one market and strategy")
@@ -196,6 +199,9 @@ def evaluate_timing(
         # The caller may switch streams, but may not share persistence or debounce.
         history = DecisionHistory()
         latest = None
+    elif latest is not None and latest.signal_key != evidence.signal_key:
+        # A changed side/style/size starts a new streak, not a fresh debounce clock.
+        history = DecisionHistory(last_intent_at=history.last_intent_at, last_observation=latest)
     if (latest is not None and latest.observation_id == evidence.observation_id) or any(
         item.observation_id == evidence.observation_id for item in history.evidence
     ):
@@ -246,6 +252,7 @@ def evaluate_timing(
         evidence.observation_id.value,
         evidence.strategy_id.value,
         evidence.market.stable_key(),
+        evidence.signal_key,
         evidence.evaluated_at.isoformat(),
         str(evidence.net_edge),
     )

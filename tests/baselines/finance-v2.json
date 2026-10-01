@@ -1,0 +1,27 @@
+{
+  "dataset": "finance-v2-synthetic",
+  "purpose": "Normalized three-venue quotes through deterministic non-submitting decision and portfolio-risk pipeline",
+  "version": "financial-decision-v2",
+  "scenario_outcomes": [
+    "market pays NO",
+    "market pays YES"
+  ],
+  "expected": {
+    "disposition": "propose",
+    "reason": "risk_approved_research_intent",
+    "reference_probability": "0.700000",
+    "uncertainty": "0.02",
+    "side": "yes",
+    "limit_price": "0.500000",
+    "quantity": 10,
+    "net_edge_per_share": "0.190000000000000000",
+    "risk_action": "approve",
+    "order_worst_case_loss": "5.100000000000000000",
+    "scenario_losses": [
+      "5.100000000000000000",
+      "0"
+    ],
+    "portfolio_worst_case_loss": "5.100000000000000000",
+    "submission_authorized": false
+  }
+}
