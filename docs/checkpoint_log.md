@@ -885,3 +885,119 @@ Please assess whether explicit synthetic fees and settlement assumptions are
 suitable for the next research phase. All previously recorded live-execution,
 model-promotion, credential, and cloud gates remain closed. Safe independent
 attribution research may continue while this review is pending.
+
+## 2026-10-01 — MICRO-LEARN-01 through MICRO-LEARN-04
+
+Status: PASS WITH LIMITATIONS, offline recorded research.
+
+- LEARN-01: detector/version attribution, fill rate, expected/realized net P&L,
+  fee decomposition, Brier/log loss, calibration buckets and timed executable-side
+  markouts. Missing marks and unsettled outcomes remain explicit. Actual replay
+  decision traces supply probability and edge. Duplicate terminal order results
+  fail closed; this is not the live incremental-fill ledger.
+- LEARN-02: exact receipt-time lead-lag pairs, Decimal correlation, chronological
+  train/evaluation split, purged crossing labels, embargo and enforced sample and
+  overlapping-window warnings. No fitting on evaluation, interpolation, causal
+  claim, or statistically validated confidence estimate.
+- LEARN-03: versioned, ranked reference-value review proposals with mechanism,
+  falsification test, observed capacity, failure modes and retained terminal
+  rejection reasons. Capacity is per dataset; confidence is a capped heuristic.
+  This narrow miner is not discovery across every strategy family.
+- LEARN-04: frozen immutable champion/challenger models replay identical data
+  under shared costs and risk policy in isolated accounts. Decision/P&L differences
+  cannot promote a model. Drawdown comparison is unavailable across missing marks.
+
+## 2026-10-01 — MACRO-LEARN-01: recorded research loop
+
+Status: PASS WITH LIMITATIONS; PERSONAL REVIEW PENDING. Base ca059e6 incorporates
+the user's latest merge. Recorded decisions become versioned research summaries,
+replayable challengers and falsifiable proposals without affecting production.
+The loop is explicitly invoked offline, not an unattended live learning daemon.
+
+Verification: `scripts/check.py` PASS, 939 tests, 96.05% branch-aware aggregate
+coverage against the 95% floor, strict mypy on 96 files, Ruff format/lint, secret
+scan, offline adapter contracts, config/mapping diagnostics and saved replay
+baselines. Offline source/wheel build and fresh-environment installed-wheel smoke
+PASS. Strict hash-verified dependency audit passed with no known vulnerabilities;
+dependencies unchanged. Merged PR #10 CI passed; this new work is not pushed and
+has no remote CI result. No API contracts or tournament assumptions changed.
+
+Cross-boundary evidence: replay cash/fees/settlement reconcile exactly with net
+attribution; SHA-addressed artifacts round-trip across a separate process;
+identical publication is idempotent; corruption, symlinks, interrupted publication
+and post-publication directory-fsync faults fail safely. Existing simulation
+restart, uncertain-order, partial/missed-fill and sequence-gap suites still pass.
+Additional regressions reject duplicate terminal order attribution and insufficient
+aggregate YES/NO liquidation depth. Decimal context independence remains tested.
+
+Saved research baseline: two 10-share fills, expected net P&L 3.92, realized net
+P&L 9.92 on the synthetic winning outcome. Six usable quote samples; all ten
+requested timed marks are unavailable in this deliberately sparse recording.
+Separate markout tests cover measured executable YES/NO prices, fees, depth and
+time windows. Calibration counts predictions, not independent market outcomes.
+Per-fill horizon marks remain separate from detector-level attribution summaries.
+Replay trace/config identity advances to bot-replay-v2; recorded input is unchanged.
+Three unavailable equity marks are exposed; marked drawdown 2.08 is not a complete
+drawdown bound and comparison correctly reports no drawdown difference.
+
+Resource review: 1,000 synthetic events (two fills then settled no-ops) took
+0.332 s traced research replay, 5,005,654 peak Python-traced bytes, 0.034 s artifact
+publication and 5,206 artifact bytes. Bot replay took 0.283 s, 2,220,636 peak
+traced bytes, 0.902 s persistence and 946,176 SQLite bytes. These host-specific
+measurements are not busy-market capacity or SLOs. Input/summary size bounds remain
+enforced; markout joins can grow quadratically, and account snapshots retain
+cumulative order history. No network traffic or rate-limit load was introduced.
+
+Personal review order: `research/replay.py` (actual decision lineage and accounting),
+`measurements.py` (side, fees, terminal identity and executable marks),
+`temporal.py` (split/purge/embargo), `challengers.py` (freeze and shared risk),
+`artifacts.py` (atomic immutable summaries), `mining.py` (heuristic research-only
+proposals), then the integration tests and research baseline. Please assess:
+are the attribution/measurement conventions acceptable; are temporal leakage and
+missing-data limitations explicit enough; is the no-promotion boundary clear?
+
+Limits: synthetic canonical data, caller-asserted training provenance and
+mapping/scenario proof, no real out-of-sample profitability evidence, no calibrated
+production model, no live transport, and no application TOML/CLI policy integration.
+Artifacts deliberately omit raw account snapshots. All order, promotion, credential
+and cloud gates stay closed. Staged locally for external QA, not committed/pushed.
+Continue safe application integration while personal review remains pending.
+
+## 2026-10-01 — MICRO-REVIEW-06: recorded research semantic review
+
+Status: PASS WITH LIMITATIONS; MACRO-LEARN-01 personal review remains pending.
+Reviewed all staged attribution, temporal research, challenger, mining, artifact,
+replay-depth, profiling, and package changes against the project specification.
+Fixed research measurements that could backdate a delayed quote to its wire
+receipt time before replay availability. Markouts and lead-lag samples now use
+the recorded event availability time, never earlier than receipt; the artifact
+explicitly records this convention. The research baseline digest changes for
+that added policy field; its P&L, fills, and source recording are unchanged.
+
+Challengers must now share the per-contract cost reservation as part of their
+risk policy. Mined hypothesis versions bind the minimum-sample policy as well
+as dataset identity, preventing a changed confidence/sample threshold from being
+silently discarded as an existing version. Artifact directory-creation failures
+are reported through the store's error boundary without modifying existing files.
+Added regressions for all four fixes.
+
+Validation used an isolated copy of the staged scope plus review fixes, excluding
+concurrent unstaged CLI/configuration work. `scripts/check.py` PASS: 943 tests,
+96.05% branch-aware aggregate coverage, strict mypy on 96 files, Ruff format/lint,
+secret scan, config/mapping diagnostics, offline contracts, and saved replays.
+Offline source/wheel build and fresh-install wheel smoke PASS, including imports
+of the new research modules, deterministic replay and live-mode rejection.
+Dependencies are unchanged; the previous audit was not rerun during this review.
+Remote CI has not been verified for the new commit.
+
+Repeated 1,000-event synthetic research profile: 0.337 s replay, 5,005,654 peak
+Python-traced bytes, 0.033 s artifact publication, 5,284 artifact bytes. This is
+a two-fill/no-op-heavy fixture, not a production capacity measurement.
+
+Personal review should focus on `research/replay.py` availability timestamps,
+`challengers.py` shared risk assumptions, and `mining.py` version identity before
+their regression tests. Please assess the availability-time convention and the
+heuristic proposal confidence policy. Sparse synthetic evidence, caller-asserted
+training provenance, missing horizons/equity marks, and no automatic promotion
+remain explicit limitations. Safe offline application integration may continue;
+live orders, model promotion, credentials and cloud/deployment gates stay closed.

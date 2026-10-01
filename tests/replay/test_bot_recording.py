@@ -400,3 +400,43 @@ def test_no_side_settlement_uses_complement_price_and_correct_outcome(repo_root:
     no_wins = (*inverted[:-2], replace(inverted[-2], outcome_yes=False), inverted[-1])
     wins = run_bot_recording(no_wins, (policy(),), starting_balance=Decimal(100000), costs=COSTS)
     assert wins.final_net_pnl == Decimal("7.92")
+
+
+@pytest.mark.parametrize("no_side", [False, True])
+@pytest.mark.parametrize("depth,expected_quantity", [(9, 10), (15, 20)])
+def test_aggregate_liquidation_depth_blocks_unvalued_new_exposure(
+    repo_root: Path, no_side: bool, depth: int, expected_quantity: int
+) -> None:
+    from susqali.domain.values import Price
+
+    events, _ = load_bot_recording(repo_root / "tests/fixtures/replay/bot-v1.jsonl")
+    initial = tuple(
+        replace(event, quote=replace(event.quote, best_bid=Price(290000), best_ask=Price(310000)))
+        if no_side and event.quote is not None and event.quote.venue is not Venue.SUSQ
+        else event
+        for event in events[:4]
+    )
+    quote = initial[2].quote
+    assert quote is not None
+    at = initial[-1].at + timedelta(milliseconds=100)
+    identity = Identifier("s:thin")
+    thin_quote = replace(
+        quote,
+        event_id=identity,
+        received_timestamp=at,
+        event_timestamp=at,
+        ask_size=Decimal(depth) if no_side else quote.ask_size,
+        bid_size=quote.bid_size if no_side else Decimal(depth),
+    )
+    thin = RecordedEvent(identity, at, "snapshot", quote.market, thin_quote)
+    first = replace(
+        initial[-1], event_id=Identifier("eval:thin1"), at=at + timedelta(milliseconds=100)
+    )
+    second = replace(first, event_id=Identifier("eval:thin2"), at=at + timedelta(milliseconds=200))
+    result = run_bot_recording(
+        (*initial, thin, first, second), (policy(),), starting_balance=Decimal(100000), costs=COSTS
+    )
+    assert result.snapshots[-1][1].positions[0].quantity == expected_quantity
+    assert result.decisions[-1].reason == "held_position_quote_unusable"
+    assert result.unavailable_equity_marks > 0
+    assert result.final_net_pnl is None

@@ -57,6 +57,19 @@ def main(argv: list[str] | None = None) -> int:
         console = executable.parent / ("susqali.exe" if sys.platform == "win32" else "susqali")
         subprocess.run(
             [
+                str(executable),
+                "-I",
+                "-c",
+                "import susqali.research.artifacts; import susqali.research.replay; "
+                "import susqali.research.mining; import susqali.research.challengers; "
+                "import susqali.research.temporal",
+            ],
+            cwd=work,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [
                 str(console),
                 "--config",
                 str(root / "config/defaults.toml"),

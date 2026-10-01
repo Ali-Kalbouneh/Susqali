@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "scope": "synthetic recorded research; not evidence of profitability",
+  "source_file_hash": "e3514b3dde6eea59d683ba46b7de702f5437ed0bb00857386e3c7334a88ce1a9",
+  "research_digest": "830924612098b4cf09c479dac60a2246546aaef060499b9e5b5a83bff9cabd69",
+  "observations": 2,
+  "filled_shares": 20,
+  "expected_net_pnl": "3.920000000000000000",
+  "settled_net_pnl": "9.920000",
+  "usable_price_samples": 6,
+  "unavailable_markouts": 10
+}

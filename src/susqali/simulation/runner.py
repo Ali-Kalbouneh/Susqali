@@ -16,6 +16,7 @@ from susqali.execution.orders import OrderEvent, OrderEventKind, OrderState, tra
 from susqali.execution.state_store import AccountSnapshot, PositionRecord, SQLiteStateStore
 from susqali.finance.decision import (
     FinanceDisposition,
+    FinancialDecision,
     FinancialDecisionRequest,
     evaluate_financial_decision,
 )
@@ -53,6 +54,7 @@ class SimulatedDecision:
     reason: str
     disposition: str
     fill: FillResult | None = None
+    financial_decision: FinancialDecision | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +68,7 @@ class BotReplayResult:
     final_net_pnl: Decimal | None
     maximum_drawdown: Decimal
     orders_submitted: int = 0
+    unavailable_equity_marks: int = 0
 
     def digest(self) -> str:
         payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), default=_json)
@@ -84,12 +87,10 @@ def _quote(state: CanonicalMarketState, market: MarketKey) -> MarketDataQuote | 
     return quotes[0] if len(quotes) == 1 else None
 
 
-def _configuration_hash(
+def replay_policy_parameters(
     templates: tuple[FinancialDecisionRequest, ...],
-    costs: ExecutionCostModel,
-    starting_balance: Decimal,
-    queue_model: QueueModel,
-) -> str:
+) -> list[dict[str, object]]:
+    """Public immutable policy only: omit quote state and all account/timing snapshots."""
     dynamic = {
         "state",
         "evaluated_at",
@@ -101,17 +102,25 @@ def _configuration_hash(
         "account_reconciled",
         "has_conflicting_order",
     }
-    parameters = [
+    return [
         {
             **{key: value for key, value in asdict(template).items() if key not in dynamic},
             "kill_switch_active": template.portfolio_snapshot.kill_switch_active,
         }
         for template in sorted(templates, key=lambda item: item.market.stable_key())
     ]
+
+
+def _configuration_hash(
+    templates: tuple[FinancialDecisionRequest, ...],
+    costs: ExecutionCostModel,
+    starting_balance: Decimal,
+    queue_model: QueueModel,
+) -> str:
     payload = json.dumps(
         {
-            "version": "bot-replay-v1",
-            "templates": parameters,
+            "version": "bot-replay-v2",
+            "templates": replay_policy_parameters(templates),
             "costs": asdict(costs),
             "starting_balance": starting_balance,
             "queue_model": queue_model,
@@ -135,9 +144,14 @@ def _marked_equity(
     cash: Decimal,
     at: datetime,
     policies: dict[MarketKey, FinancialDecisionRequest],
+    used_depth: dict[tuple[Identifier, Identifier, ContractSide], int],
 ) -> Decimal | None:
     """Executable-side marks; unavailable evidence never invents a portfolio value."""
     equity = cash - sum((lot.settlement_fee for lot in lots), Decimal(0))
+    held: dict[tuple[MarketKey, ContractSide], int] = {}
+    for lot in lots:
+        key = (lot.position.market, lot.position.side)
+        held[key] = held.get(key, 0) + lot.position.quantity.units
     for lot in lots:
         book = _quote(state, lot.position.market)
         if (
@@ -145,7 +159,16 @@ def _marked_equity(
             or not book.is_fresh(at, policies[lot.position.market].edge_config.maximum_age_ms)
             or book.best_bid is None
             or book.best_ask is None
+            or book.venue_market_id != lot.venue_market_id
         ):
+            return None
+        # NO buys consume the YES bid; YES buys consume the NO liquidation ask.
+        opposite = ContractSide.NO if lot.position.side is ContractSide.YES else ContractSide.YES
+        consumed = used_depth.get((book.venue_market_id, book.event_id, opposite), 0)
+        available = (
+            book.bid_size if lot.position.side is ContractSide.YES else book.ask_size
+        ) - consumed
+        if available < held[(lot.position.market, lot.position.side)]:
             return None
         mark = (
             book.best_bid if lot.position.side is ContractSide.YES else book.best_ask.complement()
@@ -206,6 +229,7 @@ def run_bot_recording(
     cash = starting_balance
     peak_equity = starting_balance
     maximum_drawdown = Decimal(0)
+    unavailable_equity_marks = 0
     lots: list[HeldLot] = []
     orders: list[OrderState] = []
     snapshots: list[tuple[Identifier, AccountSnapshot]] = []
@@ -279,7 +303,7 @@ def run_bot_recording(
                         _break_persistence(histories)
                         break
                 reserved = sum((lot.settlement_fee for lot in lots), Decimal(0))
-                equity = _marked_equity(state, lots, cash, event.at, policies)
+                equity = _marked_equity(state, lots, cash, event.at, policies, used_depth)
                 if equity is None:
                     _break_persistence(histories)
                     decisions.append(
@@ -440,7 +464,9 @@ def run_bot_recording(
                                     lifecycle, OrderEvent(OrderEventKind.CONFIRM_CANCEL)
                                 )
                             orders.append(lifecycle)
-                    decisions.append(SimulatedDecision(event.event_id, reason, disposition, fill))
+                    decisions.append(
+                        SimulatedDecision(event.event_id, reason, disposition, fill, decision)
+                    )
 
         if cash < 0:
             raise BotSimulationError("Account cash became negative")
@@ -462,8 +488,9 @@ def run_bot_recording(
         snapshots.append(
             (event.event_id, AccountSnapshot(event.at, cash, positions, tuple(orders)))
         )
-        marked = _marked_equity(state, lots, cash, event.at, policies)
+        marked = _marked_equity(state, lots, cash, event.at, policies, used_depth)
         if marked is None:
+            unavailable_equity_marks += 1
             _break_persistence(histories)
         else:
             peak_equity = max(peak_equity, marked)
@@ -484,6 +511,7 @@ def run_bot_recording(
         cash,
         cash - starting_balance if not lots else None,
         maximum_drawdown,
+        unavailable_equity_marks=unavailable_equity_marks,
     )
 
 
