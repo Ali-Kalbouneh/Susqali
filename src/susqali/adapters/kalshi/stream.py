@@ -106,9 +106,6 @@ async def run_kalshi_stream(
                             if kind == "orderbook_snapshot"
                             else state.accept_delta(raw)
                         )
-                        if state.usable_book is None:
-                            resyncs += 1
-                            raise StreamError("kalshi_book_resnapshot_required")
                         observed = clock()
                         on_source(
                             "kalshi_snapshot" if kind == "orderbook_snapshot" else "kalshi_delta",
@@ -116,6 +113,11 @@ async def run_kalshi_stream(
                             observed,
                             connections,
                         )
+                        # A well-formed gap frame is evidence even when it cannot
+                        # be applied. Persist it before invalidating the book.
+                        if state.usable_book is None:
+                            resyncs += 1
+                            raise StreamError("kalshi_book_resnapshot_required")
                         quote = from_kalshi_book(
                             state.usable_book, market=market, received_timestamp=observed
                         )

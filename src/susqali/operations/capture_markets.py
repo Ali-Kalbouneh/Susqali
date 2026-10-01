@@ -136,6 +136,7 @@ class CaptureMarket:
     polymarket_id: str
     polymarket_title: str
     registry_sha256: str
+    susq_settlement_date: str | None = None
 
 
 def load_capture_markets(
@@ -200,6 +201,7 @@ def load_capture_markets(
             _text(p_ids[0]),
             _text(p_titles[0]),
             audit.registry_sha256,
+            _text(row["susq_settlement_date"]),
         )
     if set(selected) != set(ids):
         raise MappingArtifactError("capture_market_missing")

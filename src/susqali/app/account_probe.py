@@ -1,6 +1,9 @@
 """Bracketed tournament-scoped account diagnostic without persistence or trading."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from decimal import Decimal
 from typing import Literal, Protocol
 
 from susqali.adapters.public_http import PublicReadError, PublicResponse
@@ -13,7 +16,11 @@ from susqali.adapters.susq.account import (
 )
 from susqali.adapters.susq.economic import EconomicEntry, parse_collateral, parse_economic
 from susqali.adapters.susq.http import TournamentEndpoint
-from susqali.adapters.susq.readonly import SusqContractError, parse_tournament_positions
+from susqali.adapters.susq.readonly import (
+    SusqContractError,
+    TournamentPositions,
+    parse_tournament_positions,
+)
 
 
 class AccountReader(Protocol):
@@ -95,43 +102,95 @@ def _economic_history(
     raise SusqContractError("economic_page_limit_exceeded")
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class AccountReadRound:
+    positions: TournamentPositions
+    orders: HistoryPage
+    fills: HistoryPage
+    entries: tuple[EconomicEntry, ...]
+    collateral: tuple[tuple[str, Decimal], ...]
+
+
+def _read_round(
+    reader: AccountReader, slug: str, tournament_id: str, *, economic: bool, parallel: bool
+) -> AccountReadRound:
+    def positions() -> TournamentPositions:
+        return parse_tournament_positions(_body(reader.get(TournamentEndpoint.POSITIONS, slug)))
+
+    def entries() -> tuple[EconomicEntry, ...]:
+        return _economic_history(reader, slug, tournament_id) if economic else ()
+
+    def collateral() -> tuple[tuple[str, Decimal], ...]:
+        return (
+            parse_collateral(
+                _body(reader.get(TournamentEndpoint.COLLATERAL, slug, tournament_id=tournament_id)),
+                tournament_id,
+            )
+            if economic
+            else ()
+        )
+
+    if not parallel:
+        return AccountReadRound(
+            positions(),
+            _history(reader, slug, tournament_id, "orders"),
+            _history(reader, slug, tournament_id, "fills"),
+            entries(),
+            collateral(),
+        )
+    # Pagination remains sequential within a view; rounds and cash brackets remain ordered.
+    # Transport calls share the locked rolling read budget. No background reads escape a round.
+    with ThreadPoolExecutor(max_workers=5, thread_name_prefix="account-read") as pool:
+        p = pool.submit(positions)
+        o = pool.submit(_history, reader, slug, tournament_id, "orders")
+        f = pool.submit(_history, reader, slug, tournament_id, "fills")
+        e = pool.submit(entries)
+        c = pool.submit(collateral)
+        return AccountReadRound(p.result(), o.result(), f.result(), e.result(), c.result())
+
+
+def _opening_balance_only(entries: tuple[EconomicEntry, ...], initial: Decimal) -> bool:
+    if len(entries) != 1:
+        return False
+    entry = entries[0]
+    return (
+        entry.kind == "deposit"
+        and entry.transaction_type == "OPENING_BALANCE"
+        and entry.amount == initial
+        and entry.quantity == 0
+        and entry.price is None
+        and entry.order_type is None
+        and entry.outstanding_advance in (None, Decimal(0))
+    )
+
+
 def probe_account(
-    reader: AccountReader, *, slug: str = "midterm-elections", economic: bool = False
+    reader: AccountReader,
+    *,
+    slug: str = "midterm-elections",
+    economic: bool = False,
+    parallel: bool = False,
 ) -> dict[str, object]:
     started = time.monotonic()
     before = parse_cash(_body(reader.get(TournamentEndpoint.INFO, slug)), slug)
-    positions = parse_tournament_positions(_body(reader.get(TournamentEndpoint.POSITIONS, slug)))
-    orders = _history(reader, slug, before.tournament_id, "orders")
-    fills = _history(reader, slug, before.tournament_id, "fills")
+    first = _read_round(reader, slug, before.tournament_id, economic=economic, parallel=parallel)
+    repeated = _read_round(reader, slug, before.tournament_id, economic=economic, parallel=parallel)
+    positions, orders, fills = first.positions, first.orders, first.fills
+    entries, collateral = first.entries, first.collateral
+    repeated_positions, repeated_orders, repeated_fills = (
+        repeated.positions,
+        repeated.orders,
+        repeated.fills,
+    )
     economic_evidence: dict[str, object] = {}
     if economic:
-        entries = _economic_history(reader, slug, before.tournament_id)
-        collateral = parse_collateral(
-            _body(
-                reader.get(TournamentEndpoint.COLLATERAL, slug, tournament_id=before.tournament_id)
-            ),
-            before.tournament_id,
-        )
-    # Full repeated reads detect activity and pagination/projection movement.
-    repeated_orders = _history(reader, slug, before.tournament_id, "orders")
-    repeated_fills = _history(reader, slug, before.tournament_id, "fills")
-    repeated_positions = parse_tournament_positions(
-        _body(reader.get(TournamentEndpoint.POSITIONS, slug))
-    )
-    if economic:
-        repeated_entries = _economic_history(reader, slug, before.tournament_id)
-        repeated_collateral = parse_collateral(
-            _body(
-                reader.get(TournamentEndpoint.COLLATERAL, slug, tournament_id=before.tournament_id)
-            ),
-            before.tournament_id,
-        )
         economic_evidence = {
             "economic_history_complete": True,
             "economic_entries": len(entries),
-            "economic_history_unchanged": entries == repeated_entries,
+            "economic_history_unchanged": entries == repeated.entries,
+            "opening_balance_only": _opening_balance_only(entries, before.initial_balance),
             "collateral_components": len(collateral),
-            "collateral_unchanged": collateral == repeated_collateral,
+            "collateral_unchanged": collateral == repeated.collateral,
             "zero_collateral_advance": all(amount == 0 for _, amount in collateral),
             "atomic_account_witness_available": False,
         }
@@ -166,7 +225,11 @@ def probe_account(
         and positions.total_unrealized_pnl == 0
     )
     if economic:
-        flat = flat and not entries and economic_evidence["zero_collateral_advance"] is True
+        flat = (
+            flat
+            and (not entries or economic_evidence["opening_balance_only"] is True)
+            and economic_evidence["zero_collateral_advance"] is True
+        )
     return {
         "event": "tournament_account_checked",
         "stable_bracketed_reads": stable,
@@ -175,6 +238,7 @@ def probe_account(
         "fills": len(fills.rows),
         "positions": len(positions.positions),
         "history_complete": True,
+        "parallel_read_rounds": parallel,
         "checks": checks,
         **economic_evidence,
         "account_reconciled": False,

@@ -259,3 +259,113 @@ def test_economic_cursor_walk_duplicates_cycles_and_page_budget() -> None:
     for mode in ("duplicate", "cycle", "budget"):
         with pytest.raises(SusqContractError):
             _economic_history(Pages(mode), SLUG, UUID)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["none", "amount", "kind", "type", "quantity", "price", "order", "advance", "extra"]
+)
+def test_only_exact_single_opening_balance_is_initialization(mutation: str) -> None:
+    class Opening(EconomicReader):
+        def get(
+            self,
+            endpoint: TournamentEndpoint,
+            slug: str,
+            market_id: str | None = None,
+            *,
+            tournament_id: str | None = None,
+            cursor: str | None = None,
+        ) -> PublicResponse:
+            if endpoint is TournamentEndpoint.TRANSACTIONS:
+                row = transaction()
+                row.update(
+                    event_id="opening-event",
+                    event_type="deposit",
+                    transactionType="OPENING_BALANCE",
+                    amount=100000,
+                )
+                if mutation == "amount":
+                    row["amount"] -= 1
+                elif mutation == "kind":
+                    row["event_type"] = "settlement"
+                elif mutation == "type":
+                    row["transactionType"] = "OTHER"
+                elif mutation == "quantity":
+                    row["quantity"] = 1
+                elif mutation == "price":
+                    row["price"] = 0.5
+                elif mutation == "order":
+                    row["orderType"] = "BUY"
+                elif mutation == "advance":
+                    row["outstandingAdvanceAfter"] = 1
+                rows = [row]
+                if mutation == "extra":
+                    rows.append(transaction())
+                return PublicResponse(200, encoded(page(rows)))
+            return super().get(
+                endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor
+            )
+
+    result = probe_account(Opening(), economic=True, parallel=True)
+    assert result["opening_balance_only"] is (mutation == "none")
+    assert result["flat_seed_account_verified"] is (mutation == "none")
+    assert result["account_reconciled"] is False
+
+
+def test_parallel_rounds_are_bounded_joined_and_keep_cash_brackets_ordered() -> None:
+    import threading
+
+    class Concurrent(EconomicReader):
+        def __init__(self, fail: bool = False) -> None:
+            super().__init__()
+            self.lock = threading.Lock()
+            self.barriers = [threading.Barrier(5), threading.Barrier(5)]
+            self.views: dict[TournamentEndpoint, int] = {}
+            self.active = 0
+            self.peak = 0
+            self.info_reads = 0
+            self.fail = fail
+
+        def get(
+            self,
+            endpoint: TournamentEndpoint,
+            slug: str,
+            market_id: str | None = None,
+            *,
+            tournament_id: str | None = None,
+            cursor: str | None = None,
+        ) -> PublicResponse:
+            if endpoint is TournamentEndpoint.INFO:
+                with self.lock:
+                    assert self.active == 0
+                    assert sum(self.views.values()) == (0 if self.info_reads == 0 else 10)
+                    self.info_reads += 1
+                return super().get(
+                    endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor
+                )
+            with self.lock:
+                index = self.views.get(endpoint, 0)
+                if index == 1:
+                    assert all(count >= 1 for count in self.views.values())
+                    assert len(self.views) == 5
+                self.views[endpoint] = index + 1
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+            try:
+                self.barriers[index].wait(timeout=3)
+                if self.fail and endpoint is TournamentEndpoint.TRANSACTIONS:
+                    raise PublicReadError("network_unavailable")
+                return super().get(
+                    endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor
+                )
+            finally:
+                with self.lock:
+                    self.active -= 1
+
+    reader = Concurrent()
+    result = probe_account(reader, economic=True, parallel=True)
+    assert result["parallel_read_rounds"] and result["stable_bracketed_reads"]
+    assert reader.peak == 5 and reader.active == 0 and reader.info_reads == 2
+    reader = Concurrent(fail=True)
+    with pytest.raises(PublicReadError, match="network_unavailable"):
+        probe_account(reader, economic=True, parallel=True)
+    assert reader.active == 0 and reader.info_reads == 1

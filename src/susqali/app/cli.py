@@ -61,11 +61,14 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--region", default="us-east-2")
     account.add_argument("--instance-role", action="store_true")
     account.add_argument("--economic", action="store_true")
+    account.add_argument("--parallel", action="store_true")
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
     rules.add_argument("--secret-name", default="proj/Susqali")
     rules.add_argument("--profile", default="Susqali")
     rules.add_argument("--region", default="us-east-2")
+    rules.add_argument("--instance-role", action="store_true")
+    rules.add_argument("--structure", action="store_true")
     research = commands.add_parser(
         "check-research-config", help="Validate public offline research inputs"
     )
@@ -164,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             reader = TournamentReadTransport(credential)
             if args.command == "probe-account":
-                result.update(probe_account(reader, economic=args.economic))
+                result.update(probe_account(reader, economic=args.economic, parallel=args.parallel))
             else:
                 selected = load_capture_markets(
                     tuple(args.market_ids) if args.market_ids else ("318",)
@@ -173,7 +176,12 @@ def main(argv: list[str] | None = None) -> int:
                     event="fresh_rule_checks_completed",
                     mapping_approved=False,
                     observations=[
-                        probe_rules(item, PublicHttpTransport(kalshi_compatibility=True), reader)
+                        probe_rules(
+                            item,
+                            PublicHttpTransport(kalshi_compatibility=True),
+                            reader,
+                            structure=args.structure,
+                        )
                         for item in selected
                     ],
                 )

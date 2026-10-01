@@ -597,3 +597,19 @@ backups. Continuous drivers retain bounded quote samples and exact cumulative
 counts, reconnect with capped backoff, and renew Susquehanna tokens through a
 fresh join plus authoritative REST sync. Unknown schema/storage faults remain
 fail-closed. This transport change does not authorize orders or promote mappings.
+
+## 2026-10-01 — D050: fresh public contract terms and bounded economic reads
+
+The official scoped market API lacks structured election details exposed on the
+market Info page. Use a fixed public URL and bounded, non-executing hydration-data
+parser only for those unavailable terms. Retain a material allowlist, reject
+ambiguous or changed identities, and report registry settlement-clock mutation.
+Do not infer a full resolution-source clause or approval from a checksum.
+
+Recognize a single exact OPENING_BALANCE seed deposit as account initialization,
+without equating bracketed observations with atomic reconciliation. Optional
+parallel view reads share a locked rate budget, finish before the next round and
+retain sequential pagination plus outer cash brackets. Preserve well-formed
+Kalshi gap frames as evidence before invalidation; they never become usable quotes.
+The user's request for live trading as soon as possible prioritizes this work;
+canary order creation still requires its explicit stage approval and passed gates.

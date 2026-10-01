@@ -1456,3 +1456,38 @@ No raw account bodies are persisted. Shared local gate: 1,255 tests PASS, 95.53%
 coverage, Ruff, strict mypy on 152 files, secret/config/mapping/replay checks.
 This diagnostic does not prove an atomic account checkpoint or grant live orders.
 Runtime economic contract verification and true ledger reconciliation remain next.
+
+## 2026-10-01 — Production shadow: fresh election terms and economic read rounds
+
+Status: PASS WITH LIMITATIONS LOCALLY; live-order gate remains closed. Public
+Susquehanna server-rendered contract data verifies AL-02's party, district,
+election date and tournament assignment. The scoped API omits these terms, so
+this specific public-page fallback reads data without executing scripts and
+retains only an explicit material allowlist. Bounded traversal, duplicate fields,
+ambiguous identity, changed party/date/scope, unknown contract shapes and naive
+settlement clocks fail closed. Fresh settlement is 2026-11-04T17:00:00Z versus the
+registry's midnight value; the probe reports the mutation and grants no mapping
+approval. Terms SHA256: 61dec04c2929f5257b7c3a20b121522a2ae1ba53c735848f17e2f2318ecf119b.
+
+Current official sources checked: https://sig.thesuper.market/api/v1/docs,
+https://sig.thesuper.market/markets/318?tournament=midterm-elections,
+https://sig.thesuper.market/docs/settlement-and-payouts and
+https://predictionscup.com/rules/ (updated September 30). Market-specific
+resolution-source clauses remain unavailable in this structured projection.
+
+Deployed 735ff18 read-only economic diagnostic found one complete-history
+OPENING_BALANCE deposit equal to tournament seed and no collateral components.
+Its repeated order/fill projection checkpoints did not agree; account reconciliation
+remains false. No account balances, event IDs or raw account bodies were logged.
+An optional five-worker read round preserves ordered cash brackets, sequential
+pagination, shared locked budgets and joined completion even on faults. Only one
+exact seed-sized OPENING_BALANCE deposit with zero quantity and no order/price or
+advance is recognized as initialization; altered amounts and extra events fail.
+Kalshi valid gap deltas are now recorded before the unusable-book gate, while
+remaining excluded from normalized quotes.
+
+Verification: full scripts/check.py PASS, 1,290 tests, 95.52% branch-aware aggregate
+coverage, strict mypy on 154 files, Ruff, secret/config/mapping/replay checks.
+Offline sdist/wheel build PASS. Latest deployed service 735ff18 is active with
+zero restarts; push and PR CI for 735ff18 passed dependency audit. This is not
+sustained shadow acceptance, complete source/control replay or live readiness.

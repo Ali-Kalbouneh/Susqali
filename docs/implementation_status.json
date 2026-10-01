@@ -86,15 +86,15 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1198,
-    "coverage_percent": "96.16",
+    "tests_passed": 1290,
+    "coverage_percent": "95.52",
     "coverage_floor_percent": "95",
-    "checkpoint": "MACRO-DATA-02 REVIEWED_ACCEPTED_WITH_LIMITATIONS",
+    "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 144,
-    "dependency_audit": "Both remote CI runs passed strict hash-verified dependency audit for code commit 38c112e; lockfile unchanged",
-    "remote_ci": "PR #14: push run 36892889514 and pull-request run 36892947076 PASS for code commit 38c112e, including strict hash-verified dependency audit; record-only follow-up CI tracked on PR",
-    "build": "Final offline sdist/wheel build and fresh installed-wheel replay/config/live-rejection smoke PASS"
+    "type_checked_files": 154,
+    "dependency_audit": "Both 735ff18 CI runs passed strict dependency audit; lockfile unchanged",
+    "remote_ci": "PR #15 code 735ff18 push 36904314970 and pull request 36904320214 PASS; readiness follow-up CI pending",
+    "build": "Offline sdist/wheel build PASS; follow-up installed-wheel smoke recorded in checkpoint log"
   },
   "current_code_revision": {
     "base_commit": "799cc2e",
@@ -394,7 +394,7 @@
     "region": "us-east-2",
     "stack": "susqali-shadow",
     "stack_status": "UPDATE_COMPLETE",
-    "application_revision": "c94b9f6ba4169239eda530c3456b9dc7a5d93dac",
+    "application_revision": "735ff18d89a104b4c162d7f31b534eccba6da2f6",
     "operations_revision": "f034567",
     "instance": "i-01a732b665c6c4eec",
     "unprivileged_user": "susqali",
@@ -480,7 +480,7 @@
     "sustained_shadow_acceptance": false
   },
   "economic_account_evidence": {
-    "status": "LOCAL_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "status": "DEPLOYED_READ_ONLY_WITNESS_VERIFIED_RECONCILIATION_BLOCKED",
     "explicit_tournament_transactions_and_collateral": true,
     "economic_coverage_and_pagination_enforced": true,
     "exact_number_and_scope_tests_pass": true,
@@ -488,6 +488,26 @@
     "atomic_account_witness_available": false,
     "account_reconciled": false,
     "tests": 1255,
-    "coverage_percent": "95.53"
+    "coverage_percent": "95.53",
+    "application_revision": "735ff18d89a104b4c162d7f31b534eccba6da2f6",
+    "economic_entries": 1,
+    "observed_entry_kind": "deposit",
+    "observed_transaction_type": "OPENING_BALANCE",
+    "opening_deposit_equals_seed": true,
+    "collateral_components": 0,
+    "shared_history_checkpoint": false,
+    "stable_bracketed_reads": false,
+    "parallel_rounds_local_tested": true
+  },
+  "fresh_rule_evidence": {
+    "status": "PUBLIC_PAGE_IDENTITY_VERIFIED_LOCAL_ADAPTER_TESTED",
+    "market_id": "318",
+    "terms_sha256": "61dec04c2929f5257b7c3a20b121522a2ae1ba53c735848f17e2f2318ecf119b",
+    "settlement_date": "2026-11-04T17:00:00+00:00",
+    "registry_settlement_date_changed": true,
+    "mapping_approved": false,
+    "full_resolution_source_clause_available": false,
+    "page_creator_identity_excluded": true,
+    "official_openapi_sha256": "8c1e510af1c13f03796359cab4facddb0ac073587c7ebb80662ab4a8405c859c"
   }
 }
