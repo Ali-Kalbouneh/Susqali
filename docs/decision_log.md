@@ -694,3 +694,18 @@ never erase unresolved local orders, and never mark full account reconciliation
 or grant execution authority. Sells, netting, settlements, fees, collateral,
 immutable event-history validation and full order lifecycle require subsequent
 work. Nonflat validation so far is synthetic, not a live trade experiment.
+
+## 2026-10-01 — D057: scoped exact lifecycle reads remain diagnostic
+
+Use documented GET /orders/{id} and GET /orders/{id}/fills to corroborate complete
+whole-order signed totals, rather than recovering original submission size from
+reported remainder. Scope is response-validated because the order ID determines
+context. Reject missing/transient/private errors, incomplete or changing pages,
+unknown prices and inconsistent exact average arithmetic. Rounded averages that
+cannot exactly corroborate the fill sum remain conservatively unsupported.
+
+A read witness alone has no execution authority and does not classify closed
+orders as cancelled. Durable original intent and complete lifecycle/account
+linkage are still required to resolve UNKNOWN. Official source freshly retrieved:
+https://sig.thesuper.market/api/v1/docs (canonical SHA256
+1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).

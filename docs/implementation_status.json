@@ -88,14 +88,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1447,
-    "coverage_percent": "95.60",
+    "tests_passed": 1489,
+    "coverage_percent": "95.64",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 162,
+    "type_checked_files": 164,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #16 purchase-account follow-up CI pending; PR #15 final CI PASS",
+    "remote_ci": "PR #16 purchase proof 2888f37 CI 36923540489 / 36923546543 PASS; order-read follow-up pending",
     "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -152,7 +152,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T20:41:33.062415+00:00",
+  "updated_at": "2026-10-01T20:48:22.754569+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -638,5 +638,18 @@
     "order_submission_available": false,
     "tests": 1447,
     "coverage_percent": "95.60"
+  },
+  "order_lifecycle_read_evidence": {
+    "status": "LOCAL_SYNTHETIC_TESTED_RUNTIME_ACCEPTANCE_PENDING",
+    "whole_order_signed_totals_verified": true,
+    "complete_pagination_and_repeated_totals_required": true,
+    "missing_orders_never_inferred_terminal": true,
+    "reported_remainder_not_original_quantity": true,
+    "original_intent_journal_integrated": false,
+    "unknown_recovery_integrated": false,
+    "order_submission_available": false,
+    "tests": 1489,
+    "coverage_percent": "95.64",
+    "official_openapi_sha256": "1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4"
   }
 }

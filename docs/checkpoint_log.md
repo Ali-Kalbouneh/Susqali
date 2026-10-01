@@ -1693,3 +1693,24 @@ Verification: scripts/check.py PASS, 1,447 tests, 95.60% branch-aware coverage,
 strict mypy on 162 files, Ruff, secret/config/mapping checks and deterministic
 replay. Offline build and fresh installed-wheel smoke PASS. PR #16 CI and AWS
 acceptance pending. No new MACRO pass or order-stage approval is inferred.
+
+## 2026-10-01 — complete read-only order lifecycle totals
+
+Purchase proof 2888f37 CI passed both jobs (36923540489 / 36923546543).
+Refreshed the current official API documentation directly before extending the
+GET-only transport with validated order detail and order-fill paths. Every
+response must match the expected tournament, order and exchange. Collect complete
+bounded pages with consistent projection/totals, bracket unchanged order details
+and reread the first fill page with nonregressing projection. Compare summed
+outcome-signed fills and exact weighted price with whole-order lifecycle totals.
+Null fill prices or an average that cannot be corroborated exactly fail closed.
+
+The result remains a private diagnostic witness. No original requested quantity
+is inferred from a remainder; no terminal cancellation reason is inferred from
+closed or missing orders. Original command journaling, cancellation/expiry
+witnesses, account linkage and integrated UNKNOWN recovery remain unfinished.
+Actual owned-order runtime validation is pending; synthetic tests are explicit.
+
+Verification: scripts/check.py PASS, 1,489 tests, 95.64% branch-aware coverage,
+strict mypy on 164 files, Ruff, secret/config/mapping checks and replay. Offline
+build and fresh installed-wheel smoke PASS. Follow-up CI pending; no order calls.
