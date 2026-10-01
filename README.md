@@ -158,3 +158,35 @@ Unknown conditions/tokens, malformed frames and regressing/conflicting book
 versions fail closed. Recovery is bounded to 30 connections, one-second minimum
 resnapshot spacing and three connection faults. This pilot is not an incremental
 depth service or unattended worker, and optional feature broadcasts are disabled.
+
+### Durable bounded capture and recovery
+
+```sh
+uv run --locked susqali capture-live --duration 300 --directory data/runtime/capture
+uv run --locked susqali capture-live --duration 180 --market-id 318 --market-id 319 --directory data/runtime/two-markets
+uv run --locked susqali verify-journal data/runtime/capture/capture-SEGMENT.sqlite3
+uv run --locked susqali replay-capture data/runtime/capture/capture-SEGMENT.sqlite3
+uv run --locked susqali probe-account
+uv run --locked susqali probe-rules --market-id 318
+```
+
+Inspect the returned segment paths for the actual journal filenames. Capture
+supports up to four selected eligible contracts, using isolated identities and
+60-second segments. It records canonical quotes, source/receipt clocks, gaps and
+real-clock evaluations in checksummed SQLite journals; original wire messages
+are not recorded. Each completed segment has an exact replay export, verified
+backup and identical blocked shadow replay. Journals survive a process crash;
+restart obtains fresh snapshots rather than trusting saved synchronization state.
+
+The research policy supplies hypothetical cash and costs. All mapping authority
+and live orders remain disabled. Account diagnostics expose counts/checks only;
+they do not assert real account reconciliation. A shared process-local limiter
+reserves headroom below the tournament's read budget. Run one worker per key.
+Runtime files are private and ignored by Git; keep secrets in Secrets Manager.
+
+`archive-journal <journal> <new.zip>` creates a bounded, verified local archive;
+`restore-journal <archive.zip> <new-directory>` checks its manifest, chain and
+replay export without overwriting existing state. `check-health <directory>`
+checks disk reserve and completed-segment heartbeat, not market readiness.
+See [the review guide](docs/reviews/MACRO-DATA-02.md) for tested evidence and
+remaining gaps, and [the AWS runbook](infra/README.md) for review-only definitions.

@@ -33,7 +33,9 @@ class PublicTransport(Protocol):
     def get(self, endpoint: PublicEndpoint, identifier: str) -> PublicResponse: ...
 
 
-def public_url(endpoint: PublicEndpoint, identifier: str) -> str:
+def public_url(
+    endpoint: PublicEndpoint, identifier: str, *, kalshi_compatibility: bool = False
+) -> str:
     if not isinstance(endpoint, PublicEndpoint) or not isinstance(identifier, str):
         raise PublicReadError("invalid_public_request")
     pattern = (
@@ -41,7 +43,9 @@ def public_url(endpoint: PublicEndpoint, identifier: str) -> str:
     )
     if re.fullmatch(pattern, identifier) is None:
         raise PublicReadError("invalid_public_identifier")
-    return (
+    if type(kalshi_compatibility) is not bool:
+        raise PublicReadError("invalid_public_host_policy")
+    url = (
         {
             PublicEndpoint.POLYMARKET_MARKET: "https://gamma-api.polymarket.com/markets/",
             PublicEndpoint.POLYMARKET_BOOK: "https://clob.polymarket.com/book?token_id=",
@@ -51,6 +55,14 @@ def public_url(endpoint: PublicEndpoint, identifier: str) -> str:
         + identifier
         + ("/orderbook?depth=10" if endpoint is PublicEndpoint.KALSHI_BOOK else "")
     )
+    if kalshi_compatibility and endpoint in (
+        PublicEndpoint.KALSHI_MARKET,
+        PublicEndpoint.KALSHI_BOOK,
+    ):
+        url = url.replace(
+            "https://external-api.kalshi.com/", "https://api.elections.kalshi.com/", 1
+        )
+    return url
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -87,6 +99,7 @@ class PublicHttpTransport:
     timeout_seconds: float = 10.0
     maximum_bytes: int = 1_000_000
     attempts: int = 3
+    kalshi_compatibility: bool = False
     fetch: Callable[[str, float, int], PublicResponse] = field(default=_fetch, repr=False)
     sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
 
@@ -98,11 +111,12 @@ class PublicHttpTransport:
             or not 1 <= self.maximum_bytes <= 1_000_000
             or type(self.attempts) is not int
             or not 1 <= self.attempts <= 3
+            or type(self.kalshi_compatibility) is not bool
         ):
             raise PublicReadError("invalid_transport_policy")
 
     def get(self, endpoint: PublicEndpoint, identifier: str) -> PublicResponse:
-        url = public_url(endpoint, identifier)
+        url = public_url(endpoint, identifier, kalshi_compatibility=self.kalshi_compatibility)
         for attempt in range(self.attempts):
             try:
                 response = self.fetch(url, self.timeout_seconds, self.maximum_bytes)

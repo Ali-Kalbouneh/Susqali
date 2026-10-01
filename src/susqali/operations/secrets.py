@@ -22,10 +22,10 @@ class ApiCredential:
 
 
 def load_aws_secret_text(
-    *, secret_name: str, field_name: str, profile: str, region: str, executable: str = "aws"
+    *, secret_name: str, field_name: str, profile: str | None, region: str, executable: str = "aws"
 ) -> str:
     """Retrieve only the user-selected secret/JSON field using existing login."""
-    for value in (secret_name, field_name, profile, region):
+    for value in (secret_name, field_name, region, *((profile,) if profile is not None else ())):
         if not isinstance(value, str) or not value or value.startswith("-") or len(value) > 256:
             raise SecretReadError("invalid_secret_reference")
     try:
@@ -36,8 +36,7 @@ def load_aws_secret_text(
                 "get-secret-value",
                 "--secret-id",
                 secret_name,
-                "--profile",
-                profile,
+                *(["--profile", profile] if profile is not None else []),
                 "--region",
                 region,
                 "--output",
@@ -70,7 +69,7 @@ def load_aws_secret_text(
 
 
 def load_aws_api_credential(
-    *, secret_name: str, field_name: str, profile: str, region: str, executable: str = "aws"
+    *, secret_name: str, field_name: str, profile: str | None, region: str, executable: str = "aws"
 ) -> ApiCredential:
     """Load an HTTP header credential; reject control characters and spaces."""
     return ApiCredential(

@@ -15,9 +15,13 @@ from susqali.adapters.normalize import from_polymarket_book
 from susqali.adapters.polymarket.book import PolymarketBook, parse_book
 from susqali.adapters.streaming import (
     ConnectFactory,
+    InvalidationObserver,
+    QuoteObserver,
     StreamError,
     StreamResult,
     connect_readonly,
+    ignore_invalidation,
+    ignore_quote,
     message_object,
     utc_now,
     validate_duration,
@@ -64,6 +68,8 @@ async def run_polymarket_stream(
     sibling_token_id: Identifier | None = None,
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
+    on_quote: QuoteObserver = ignore_quote,
+    on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StreamResult:
@@ -145,6 +151,7 @@ async def run_polymarket_stream(
                                 quote = from_polymarket_book(
                                     incoming, market=market, received_timestamp=clock()
                                 )
+                                on_quote(quote, "snapshot" if book is None else "update")
                                 quotes.append(quote)
                                 if book is None:
                                     snapshots += 1
@@ -188,14 +195,17 @@ async def run_polymarket_stream(
                             else:
                                 raise StreamError("unexpected_polymarket_message")
         except _MarketChanged as exc:
+            on_invalidate()
             failures += 1
             fault = str(exc)
             break
         except _Resnapshot as exc:
+            on_invalidate()
             fault = str(exc)
             # Explicit rate bound for conservative snapshot-only recovery.
             await sleeper(min(1, max(0, deadline - time.monotonic())))
         except (TimeoutError, OSError, WebSocketException, ValueError, TypeError) as exc:
+            on_invalidate()
             if time.monotonic() >= deadline:
                 break
             failures += 1
@@ -205,6 +215,7 @@ async def run_polymarket_stream(
             await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
     if connections == 30 and time.monotonic() < deadline:
         fault = "polymarket_resnapshot_budget_exhausted"
+    on_invalidate()
     return StreamResult(
         "polymarket",
         connections,

@@ -26,6 +26,18 @@ class Socket(Protocol):
     async def recv(self) -> str | bytes: ...
 
 
+QuoteObserver = Callable[[MarketDataQuote, str], None]
+InvalidationObserver = Callable[[], None]
+
+
+def ignore_quote(quote: MarketDataQuote, kind: str) -> None:
+    pass
+
+
+def ignore_invalidation() -> None:
+    pass
+
+
 ConnectFactory = Callable[[str, dict[str, str]], AbstractAsyncContextManager[Socket]]
 
 

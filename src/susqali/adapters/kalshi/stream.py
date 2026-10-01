@@ -17,10 +17,14 @@ from susqali.adapters.kalshi.orderbook import KalshiBookSyncState
 from susqali.adapters.normalize import from_kalshi_book
 from susqali.adapters.streaming import (
     ConnectFactory,
+    InvalidationObserver,
+    QuoteObserver,
     StreamError,
     StreamResult,
     connect_readonly,
     epoch_ms,
+    ignore_invalidation,
+    ignore_quote,
     message_object,
     utc_now,
     validate_duration,
@@ -38,6 +42,8 @@ async def run_kalshi_stream(
     market: MarketKey,
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
+    on_quote: QuoteObserver = ignore_quote,
+    on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StreamResult:
@@ -102,17 +108,20 @@ async def run_kalshi_stream(
                             quote,
                             event_id=Identifier(f"session-{connections}:{quote.event_id.value}"),
                         )
+                        on_quote(quote, "snapshot" if kind == "orderbook_snapshot" else "update")
                         quotes.append(quote)
                         snapshots += kind == "orderbook_snapshot"
                         updates += kind == "orderbook_delta"
                         fault = None
         except (TimeoutError, OSError, WebSocketException, StreamError, ValueError) as exc:
+            on_invalidate()
             if time.monotonic() >= deadline:
                 break
             failures += 1
             fault = str(exc) if isinstance(exc, StreamError) else "kalshi_connection_unavailable"
             # Reconnect invalidates the old book; never reuse it for new deltas.
             await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
+    on_invalidate()
     return StreamResult(
         "kalshi",
         connections,

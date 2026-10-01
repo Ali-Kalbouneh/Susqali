@@ -14,9 +14,13 @@ from websockets.exceptions import WebSocketException
 from susqali.adapters.normalize import from_susq_market_detail
 from susqali.adapters.streaming import (
     ConnectFactory,
+    InvalidationObserver,
+    QuoteObserver,
     StreamError,
     StreamResult,
     connect_readonly,
+    ignore_invalidation,
+    ignore_quote,
     message_object,
     utc_now,
     validate_duration,
@@ -173,6 +177,8 @@ async def run_susq_stream(
     market: MarketKey,
     duration_seconds: int = 30,
     connector: ConnectFactory = connect_readonly,
+    on_quote: QuoteObserver = ignore_quote,
+    on_invalidate: InvalidationObserver = ignore_invalidation,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
     session_loader: Callable[[ApiCredential], RealtimeSession] = mint_realtime_session,
@@ -219,11 +225,13 @@ async def run_susq_stream(
                     while time.monotonic() < deadline and len(quotes) < 10000:
                         if time.monotonic() >= refresh_at or state.resync_required:
                             if state.resync_required:
+                                on_invalidate()
                                 resyncs += 1
                             detail = await asyncio.to_thread(read_detail)
                             state = state.accept_rest(detail)
                             detail = state.detail
                             observed = clock()
+                            quote_count = len(quotes)
                             for exchange in detail.exchanges:
                                 if exchange.option == "YES":
                                     quotes.append(
@@ -235,6 +243,8 @@ async def run_susq_stream(
                                             observed_at=observed,
                                         )
                                     )
+                            for captured in quotes[quote_count:]:
+                                on_quote(captured, "snapshot")
                             snapshots += 1
                             refresh_at = time.monotonic() + 5
                             fault = None
@@ -280,6 +290,7 @@ async def run_susq_stream(
                         if not isinstance(broadcast, dict):
                             raise StreamError("invalid_susq_broadcast")
                         if broadcast.get("event") in ("book_dirty", "market_settled"):
+                            on_invalidate()
                             state = replace(state, resync_required=True)
                             continue
                         if broadcast.get("event") != "market_batch" or not isinstance(
@@ -289,6 +300,7 @@ async def run_susq_stream(
                         state = state.accept_batch(broadcast["payload"])
                         updates += 1
                         if not state.resync_required:
+                            quote_count = len(quotes)
                             for exchange in state.detail.exchanges:
                                 if exchange.option == "YES":
                                     quotes.append(
@@ -300,12 +312,16 @@ async def run_susq_stream(
                                             observed_at=clock(),
                                         )
                                     )
+                            for captured in quotes[quote_count:]:
+                                on_quote(captured, "snapshot")
         except (TimeoutError, OSError, WebSocketException, ValueError) as exc:
+            on_invalidate()
             if time.monotonic() >= deadline:
                 break
             failures += 1
             fault = str(exc) if isinstance(exc, StreamError) else "susq_connection_unavailable"
             await sleeper(min(2 ** (failures - 1), max(0, deadline - time.monotonic())))
+    on_invalidate()
     return StreamResult(
         "susq",
         connections,
