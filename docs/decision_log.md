@@ -755,3 +755,21 @@ private cancellation messages. GET absence, open flags and clocks alone do not
 provide terminal proof. Original financial account/reservation authority remains
 separate and unfinished. Official source: https://sig.thesuper.market/api/v1/docs
 (canonical digest 1ff4d172baa9f575810cd36c43743b5ba80c2499e0b9d2388948cfdb2cf814a4).
+
+## 2026-10-01 — D060: conservative linked purchase cash holds
+
+Use original durable commands and admitted quantity evidence when joining scoped
+account order/fill history. The independent opening-minus-purchases balance must
+match reported tournament cash and positions exactly. Reserve verified open
+remainder, but retain the full original limit notional for unsent, unresolved and
+unverified rejected orders. Do not release terminal holds from order state alone;
+require complete matching account evidence and explicit terminal proof. Reject
+unknown venue activity, journal changes during reads, disappearing prior local
+state and cash over-reservation.
+
+The pure linked budget and persisted read-only diagnostic are not verified risk
+admission or execution authority. Atomic admission and immutable economic-event
+history remain separate work; mutable histories must not silently establish full
+account reconciliation. Keep the prior closed-purchase API default fail closed.
+Official schema source remains https://sig.thesuper.market/api/v1/docs, unchanged
+canonical digest recorded in D059. No POST/DELETE order calls were made.

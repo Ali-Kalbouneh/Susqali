@@ -608,6 +608,17 @@ class SQLiteIntentStore:
         except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
             raise IntentStoreError("intent_store_recovery_failed") from None
 
+    def all(self) -> tuple[DurableIntent, ...]:
+        """Return one verified, immutable journal view for portfolio reconciliation."""
+        try:
+            with closing(self._connect()) as connection:
+                states = self._replay(connection)[0]
+                return tuple(states[key] for key in sorted(states))
+        except IntentStoreError:
+            raise
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+            raise IntentStoreError("intent_store_recovery_failed") from None
+
     def _append(
         self,
         local_id: Identifier,

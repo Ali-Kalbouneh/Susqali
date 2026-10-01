@@ -50,6 +50,7 @@ def reconstruct_purchases(
     *,
     tournament_id: str,
     observed_at: datetime,
+    allow_open_orders: bool = False,
 ) -> PurchaseLedger:
     """Rebuild single-side purchases from complete histories supplied by the reader.
 
@@ -71,7 +72,9 @@ def reconstruct_purchases(
         or len({f.fill_id for f in fills}) != len(fills)
     ):
         raise PurchaseLedgerError("purchase_ledger_history_invalid")
-    if any(o.open or o.tournament_id != tournament_id for o in orders):
+    if type(allow_open_orders) is not bool:
+        raise PurchaseLedgerError("purchase_ledger_history_invalid")
+    if any((o.open and not allow_open_orders) or o.tournament_id != tournament_id for o in orders):
         raise PurchaseLedgerError("purchase_ledger_open_or_foreign_order")
     opening = tuple(e for e in entries if e.kind == "deposit")
     if len(opening) != 1:
@@ -167,6 +170,7 @@ def reconstruct_purchases(
             _number(o.reported_quantity, nonnegative=True)
             < filled_by_order.get(o.order_id, Decimal(0))
             for o in orders
+            if not o.open
         ):
             raise PurchaseLedgerError("purchase_ledger_reported_fill_conflict")
         for trade in trades:

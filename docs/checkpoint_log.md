@@ -1786,3 +1786,31 @@ installed-wheel smoke PASS. CI and actual owned-order acceptance pending.
 Account ledger/reservations and production dispatch/startup remain incomplete.
 SELL/market/fractional lifecycle support remains conservative. No MACRO-EXEC or
 canary pass and no order authority are inferred. Next: durable account linkage.
+
+## 2026-10-01 — MICRO-EXEC-08: linked purchase account cash holds
+
+Join complete bounded one-side BUY histories to a verified immutable view of all
+durable intents. Every observed order requires a unique original command and
+matching scope, limit, side, lifecycle and fill identities/quantities. Derive cash
+and position cost independently from the opening deposit and matched economic
+trade rows. Explicitly opt into open orders only for this linked proof; the older
+closed-purchase default is preserved. Open reported quantity is a remainder.
+
+Verified acknowledged/partial orders reserve admitted unfilled quantity at the
+original limit. Unsent, unresolved and unverified rejected commands conservatively
+retain full original notional. Terminal holds release only after matching complete
+account fills and explicit lifecycle evidence. Over-reservation fails closed.
+Bracketing detects journal changes, and persisted snapshots retain all local orders
+and reject erasure or regression of prior identities, admission and fills.
+
+Read-only CLI: probe-account --verify-purchases --economic --state PRIVATE_PATH
+--intents PRIVATE_PATH. Output contains verification flags, never cash, commands
+or account identifiers. No submission authority, atomic risk admission, immutable
+economic-event history or full traded-account reconciliation is claimed. BUY
+netting, SELL, settlement and collateral remain unsupported in this narrow proof.
+
+Verification: scripts/check.py PASS: 1,641 tests, 95.43% branch-aware coverage,
+strict mypy on 176 files, Ruff, secret/config/mapping checks and frozen replay.
+New budget module coverage 97%. Offline sdist/wheel and installed-wheel smoke
+PASS. Prior receipt/expiry 3d1f408 passed both CI jobs; this follow-up CI pending.
+Next: immutable economic history and atomic single-writer risk admission.
