@@ -1993,3 +1993,23 @@ Live evidence: SSM c53187fd-269b-4d15-ba99-7a3cd1e9e367, a 30-second one-market
 probe initialized/subscribed one market and received two updates, with three
 successful REST reads and no failures. Full 237-market acceptance remains pending
 on this tested follow-up. No live orders were placed.
+
+## 2026-10-01 — MICRO-EXEC-12: durable one-outstanding-order admission
+
+Connect the canary's one-order policy to atomic durable cash admission. Include
+pending risk-approved reservations in the count, persist the selected limit and
+verify it again on replay. Preserve old journal records with their original
+three-field cash policy. Terminal rejected/filled/cancelled/expired states release
+the count; this does not weaken conservative spending holds or unresolved-state
+rejection. Idempotent retry of the same reservation does not create another order.
+
+Verification: 1,789 tests PASS, strict mypy on 192 files, Ruff, secret/config/mapping
+checks and frozen replay. Offline wheel/sdist build and fresh installed-wheel smoke
+PASS. New integration tests cover restart, fresh account revisions, pending and
+acknowledged orders, rejected-order count release and bounded typed limits.
+
+PR #19 merged 1b0add6 after both exact 006297f CI runs passed. That tested release
+was staged on the existing worker and passed manifest/dependency/config/replay
+validation. Full-market CLI acceptance failed at catalogue retrieval with a
+PublicReadError before socket startup; a bounded read-only diagnostic is running.
+Continuous capture remains 253148f. No orders or new infrastructure were created.

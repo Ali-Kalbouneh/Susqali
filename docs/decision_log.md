@@ -887,3 +887,13 @@ A fresh 30-second authenticated single-market probe initialized one book and
 received two updates with no failures. Its message fields match the adapter.
 This supports testing read recovery next; it does not establish full-market
 acceptance or prove the cause of every earlier shard failure.
+
+## 2026-10-01 — D068: enforce the canary order count inside durable admission
+
+Carry the one-outstanding-order limit in the canary's typed cash limits and retain
+it in each durable admission record. Count pending/reserved orders as outstanding,
+not just venue-acknowledged orders. Enforce the count under the same database write
+transaction as cash reservation. Terminal proved states release the count while
+existing conservative cash holds remain. Replaying earlier records without an
+order-count field preserves their prior policy; this does not silently authorize
+new canary admissions without that limit. Trading submission remains unfinished.

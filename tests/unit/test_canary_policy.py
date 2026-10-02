@@ -1,6 +1,7 @@
 from dataclasses import FrozenInstanceError, replace
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -11,7 +12,7 @@ from susqali.operations.config import ConfigurationError
 
 def test_user_selected_caps_are_immutable_and_do_not_grant_send_authority() -> None:
     policy = load_canary_policy()
-    assert policy.cash == CashAdmissionLimits(Decimal(100), Decimal(1000), Decimal(99000))
+    assert policy.cash == CashAdmissionLimits(Decimal(100), Decimal(1000), Decimal(99000), 1)
     summary = policy.public_summary()
     assert summary["maximum_outstanding_orders"] == 1
     assert summary["allow_position_netting"] is False
@@ -36,7 +37,8 @@ def test_user_selected_caps_are_immutable_and_do_not_grant_send_authority() -> N
 )
 def test_policy_cannot_increase_authorized_spending(field: str, value: str) -> None:
     with pytest.raises(ValueError):
-        CanaryPolicy(replace(load_canary_policy().cash, **{field: Decimal(value)}))
+        changes: dict[str, Any] = {field: Decimal(value)}
+        CanaryPolicy(replace(load_canary_policy().cash, **changes))
 
 
 @pytest.mark.parametrize(
@@ -63,7 +65,7 @@ def test_file_scope_and_amounts_fail_closed(tmp_path: Path, old: str, new: str) 
 
 
 def test_lower_limits_are_allowed_but_unknown_fields_are_not(tmp_path: Path) -> None:
-    policy = CanaryPolicy(CashAdmissionLimits(Decimal(10), Decimal(100), Decimal(99900)))
+    policy = CanaryPolicy(CashAdmissionLimits(Decimal(10), Decimal(100), Decimal(99900), 1))
     assert policy.configuration_hash != load_canary_policy().configuration_hash
     path = tmp_path / "canary.toml"
     path.write_text(

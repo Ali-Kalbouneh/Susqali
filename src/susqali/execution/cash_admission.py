@@ -26,9 +26,15 @@ class CashAdmissionLimits:
     maximum_order_notional: Decimal
     maximum_gross_exposure: Decimal
     minimum_cash: Decimal
+    maximum_outstanding_orders: int | None = None
 
     def __post_init__(self) -> None:
         RiskLimits(self.maximum_order_notional, self.maximum_gross_exposure, self.minimum_cash)
+        if self.maximum_outstanding_orders is not None and (
+            type(self.maximum_outstanding_orders) is not int
+            or not 1 <= self.maximum_outstanding_orders <= 10000
+        ):
+            raise CashAdmissionError("cash_admission_outstanding_limit_invalid")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -119,6 +125,21 @@ def assess_cash_admission(
                 remaining = state.executable_quantity.units - state.filled_quantity.units
             held += prior.limit_price.decimal() * remaining + item.cash_admission.fee_reserve
         available = account.snapshot.balance - held
+        if (
+            limits.maximum_outstanding_orders is not None
+            and sum(
+                item.state.status
+                not in (
+                    OrderStatus.FILLED,
+                    OrderStatus.CANCELLED,
+                    OrderStatus.EXPIRED,
+                    OrderStatus.REJECTED,
+                )
+                for item in intents
+            )
+            >= limits.maximum_outstanding_orders
+        ):
+            raise CashAdmissionError("cash_admission_outstanding_cap")
         notional = command.limit_price.cost(command.quantity) + fee_reserve
         after = available - notional
         gross = (

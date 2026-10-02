@@ -115,8 +115,16 @@ def _read_cash_admission(
         or not isinstance(data["account_sha256"], str)
         or not isinstance(data["fee_reserve"], str)
         or not isinstance(data["limits"], dict)
-        or set(data["limits"]) != {"order", "gross", "minimum"}
+        or set(data["limits"])
+        not in (
+            {"order", "gross", "minimum"},
+            {"order", "gross", "minimum", "outstanding"},
+        )
         or any(not isinstance(amount, str) for amount in data["limits"].values())
+        or (
+            "outstanding" in data["limits"]
+            and re.fullmatch(r"[1-9][0-9]{0,4}", data["limits"]["outstanding"]) is None
+        )
     ):
         raise IntentStoreError("intent_cash_schema_invalid")
     row = connection.execute(
@@ -147,6 +155,9 @@ def _read_cash_admission(
         Decimal(data["limits"]["order"]),
         Decimal(data["limits"]["gross"]),
         Decimal(data["limits"]["minimum"]),
+        maximum_outstanding_orders=(
+            int(data["limits"]["outstanding"]) if "outstanding" in data["limits"] else None
+        ),
     )
     return assess_cash_admission(
         account, row[3], intents, command, limits, Decimal(data["fee_reserve"]), at=at
@@ -858,6 +869,11 @@ class SQLiteIntentStore:
                         "order": str(limits.maximum_order_notional),
                         "gross": str(limits.maximum_gross_exposure),
                         "minimum": str(limits.minimum_cash),
+                        **(
+                            {"outstanding": str(limits.maximum_outstanding_orders)}
+                            if limits.maximum_outstanding_orders is not None
+                            else {}
+                        ),
                     },
                     "fee_reserve": str(fee_reserve),
                 },
