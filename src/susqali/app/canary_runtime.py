@@ -116,7 +116,6 @@ def source_observation_id(
                     str(q.bid_size),
                     str(q.ask_size),
                     q.event_timestamp.isoformat(),
-                    q.received_timestamp.isoformat(),
                     q.status.value,
                     q.sequence,
                 ],
@@ -201,8 +200,9 @@ async def run_first_canary_session(
                 reason = "first_order_monitoring_only"
             else:
                 at = utc(clock())
-                candidate = candidate_factory(checked.account, at)
+                candidate = await asyncio.to_thread(candidate_factory, checked.account, at)
                 if candidate is not None:
+                    at = utc(clock())
                     current = read_state()
                     state = CanonicalMarketState(
                         tuple(

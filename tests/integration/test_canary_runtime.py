@@ -61,6 +61,43 @@ def make_candidate(inputs: Any, at: datetime) -> CanaryCandidate:
     )
 
 
+def test_receipt_only_refresh_is_not_a_distinct_source_observation(tmp_path: Path) -> None:
+    _, kwargs = setup(tmp_path / "template.sqlite3")
+    inputs = kwargs["inputs"]
+    original = inputs.state
+    refreshed = CanonicalMarketState()
+    for stream in original.streams:
+        assert stream.quote is not None
+        refreshed = refreshed.accept_snapshot(
+            replace(
+                stream.quote,
+                received_timestamp=stream.quote.received_timestamp + timedelta(seconds=1),
+            )
+        )
+    assert runtime.source_observation_id(original, inputs.market, inputs.strategy_id) == (
+        runtime.source_observation_id(refreshed, inputs.market, inputs.strategy_id)
+    )
+
+
+def test_candidate_io_runs_off_loop_and_evaluation_uses_completion_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arguments, timer, records = fixture(tmp_path / "session.sqlite3", monkeypatch)
+    factory = arguments["candidate_factory"]
+    owner = threading.get_ident()
+
+    def candidate(account: StoredSnapshot, at: datetime) -> CanaryCandidate:
+        assert threading.get_ident() != owner
+        timer.ticks += 1000
+        result = factory(account, at)
+        assert isinstance(result, CanaryCandidate)
+        return result
+
+    arguments.update(candidate_factory=candidate, maximum_cycles=1)
+    asyncio.run(run_first_canary_session(**arguments))
+    assert records[0].inputs.evaluated_at == timer.clock()
+
+
 def fixture(
     path: Path,
     monkeypatch: pytest.MonkeyPatch,

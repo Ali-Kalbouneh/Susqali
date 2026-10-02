@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections import deque
@@ -34,6 +35,20 @@ InvalidationObserver = Callable[[], None]
 
 def ignore_source(kind: str, raw: str | bytes, at: datetime, connection: int) -> None:
     pass
+
+
+async def commit_source(
+    observer: SourceObserver, kind: str, raw: str | bytes, at: datetime, connection: int
+) -> None:
+    """Drain an in-flight durable write before cancellation can close a segment."""
+    task = asyncio.create_task(asyncio.to_thread(observer, kind, raw, at, connection))
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        try:
+            await task
+        finally:
+            raise
 
 
 def ignore_quote(quote: MarketDataQuote, kind: str) -> None:

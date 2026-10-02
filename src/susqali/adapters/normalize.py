@@ -106,7 +106,12 @@ def from_susq_market_detail(
     return MarketDataQuote(
         _event_id(
             "susq",
-            (detail.market_id.value, exchange.exchange_id.value, observed.isoformat()),
+            (
+                detail.market_id.value,
+                exchange.exchange_id.value,
+                observed.isoformat() if exchange.as_of is None else exchange.as_of.at.isoformat(),
+                "legacy" if exchange.as_of is None else str(exchange.as_of.sequence),
+            ),
         ),
         market,
         Venue.SUSQ,

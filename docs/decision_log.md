@@ -1127,3 +1127,20 @@ existing canonical-key source records through a versioned schema. Private source
 rotation pins code, tournament and registry, and retains interrupted prefixes.
 This proves received-input persistence; dropped server batches, canonical replay,
 offsite archival and production promotion still require their own evidence.
+
+## 2026-10-02 — D087: one durable whole-competition canonical publisher
+
+Reuse the paired source/canonical archive workflow for full Susquehanna coverage
+and explicitly selected references. Publish immutable canonical state only after
+the writer commits; queue overload or source recording failure latches a fault
+immediately. Source writes run off the event loop, and cancellation drains writes
+before capture completion. Preserve venue-only identities for unkeyed contracts
+without assigning unverified election dates. Reference selection is provenance,
+not mapping approval. Version archived context to pin code, registry, tournament
+and reference scope while preserving existing archives.
+
+Source identity must represent an actual engine capture, rather than its local
+receipt time. Candidate I/O runs in a worker thread and evaluation timestamps are
+read after it completes. These changes preserve financial freshness and signal
+persistence rather than bypassing the decision gates. This capture path supplies
+state and fault callbacks; it does not itself authorize or submit orders.
