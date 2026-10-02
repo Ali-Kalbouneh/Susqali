@@ -96,19 +96,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1780,
-    "coverage_percent": "95.61",
+    "tests_passed": 1789,
+    "coverage_percent": "95.62",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 191,
+    "type_checked_files": 192,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #18 cc56354 both push/PR CI passed; squash merged 68b2af0.",
-    "build": "Canary/shared-recovery offline sdist/wheel and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #19 exact 006297f both CI runs passed; merged 1b0add6",
+    "build": "Outstanding-order follow-up offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "68b2af0",
-    "working_tree": "codex/canary-runtime-boundaries"
+    "base_commit": "1b0add6",
+    "working_tree": "codex/canary-outstanding-limit"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -821,14 +821,16 @@
     "live_updates": 251,
     "live_failed_shards": 10,
     "live_whole_stream_acceptance": false,
-    "staged_release": "68b2af0",
+    "staged_release": "006297f",
     "active_capture_release": "253148f",
     "maximum_concurrent_rest_reads": 4,
     "transient_read_attempt_limit": 3,
     "read_faults_isolated_per_market": true,
     "incomplete_probe_exit_nonzero": true,
     "focused_live_probe_passed": true,
-    "focused_live_probe_ssm": "c53187fd-269b-4d15-ba99-7a3cd1e9e367"
+    "focused_live_probe_ssm": "c53187fd-269b-4d15-ba99-7a3cd1e9e367",
+    "latest_cli_probe_failure": "Catalogue PublicReadError before socket startup",
+    "diagnostic_ssm": "e4d1883a-a7f3-461f-b58c-1e02fc1f7b92"
   },
   "first_live_run_limits": {
     "maximum_order_notional": "100",
@@ -842,8 +844,9 @@
     "minimum_cash": "99000",
     "maximum_outstanding_orders": 1,
     "policy_loading_grants_order_authority": false,
-    "policy_outstanding_limit_wired": false,
+    "policy_outstanding_limit_wired": true,
     "opposite_inventory_admission_blocked": true,
-    "opposite_resting_admission_blocked": true
+    "opposite_resting_admission_blocked": true,
+    "outstanding_limit_replayed_and_atomic": true
   }
 }

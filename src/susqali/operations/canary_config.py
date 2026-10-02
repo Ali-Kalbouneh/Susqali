@@ -22,6 +22,7 @@ class CanaryPolicy:
             <= self.cash.maximum_gross_exposure
             <= Decimal(1000)
             or self.cash.minimum_cash < Decimal(99000)
+            or self.cash.maximum_outstanding_orders != 1
         ):
             raise ConfigurationError("canary_policy_exceeds_user_limits")
 
@@ -78,6 +79,7 @@ def load_canary_policy(path: Path = Path("config/canary.toml")) -> CanaryPolicy:
                 _decimal(raw["maximum_order_notional"]),
                 _decimal(raw["maximum_gross_exposure"]),
                 _decimal(raw["minimum_cash"]),
+                maximum_outstanding_orders=1,
             )
         )
     except ValueError:
