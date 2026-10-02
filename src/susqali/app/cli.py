@@ -14,6 +14,7 @@ from susqali.adapters.kalshi.discovery import KalshiDiscoveryError
 from susqali.adapters.polymarket.discovery import PolymarketDiscoveryError
 from susqali.adapters.public_http import PublicHttpTransport, PublicReadError
 from susqali.adapters.streaming import StreamError, utc_now
+from susqali.adapters.susq.account_retry import RetryingAccountReads
 from susqali.adapters.susq.catalog import read_tournament_catalog
 from susqali.adapters.susq.competition_stream import run_competition_stream
 from susqali.adapters.susq.http import TournamentReadTransport
@@ -272,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "probe-account":
                 result.update(
                     probe_account(
-                        reader,
+                        RetryingAccountReads(reader),
                         economic=args.economic,
                         parallel=args.parallel,
                         seed_store=SQLiteStateStore(args.state) if args.reconcile_initial else None,
