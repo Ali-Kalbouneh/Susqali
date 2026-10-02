@@ -111,6 +111,12 @@ def assess_cash_admission(
                 or prior.tournament_id != command.tournament_id
             ):
                 raise CashAdmissionError("cash_admission_existing_command_unsupported")
+            if type(item.abandoned_before_submission) is not bool or (
+                item.abandoned_before_submission and not item.unsent_abandonment_verified
+            ):
+                raise CashAdmissionError("cash_admission_abandonment_invalid")
+            if item.abandoned_before_submission:
+                continue
             if state.status in (OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.EXPIRED):
                 # This purchase-only ledger does not prove fee settlement/refunds.
                 if item.cash_admission is not None:

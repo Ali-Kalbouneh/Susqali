@@ -55,17 +55,19 @@ def prepare_first_canary(
     """Reevaluate at the actual planning time, then atomically reserve exact size.
 
     Do not borrow hypothetical balances from a research template. First-canary
-    scope deliberately requires no positions/orders. Existing durable admission
+    scope requires no positions or previously sent orders; only proven abandoned
+    unsent plans may remain in the freshly checked local history. Durable admission
     verifies linked financial evidence, its checksum and latest revision under
     the write lock before any reservation can commit. Market identifiers must
     be supplied by the reviewed mapping; this function performs no matching.
     """
     at = utc(at)
+    journal = store.all()
     if (
         execution_market != inputs.market
         or account.snapshot.positions
-        or account.snapshot.orders
-        or store.all()
+        or any(not item.unsent_abandonment_verified for item in journal)
+        or account.snapshot.orders != tuple(item.state for item in journal)
         or provenance.account_revision != account.revision
         or provenance.configuration_hash != policy.configuration_hash
         or inputs.portfolio_limits.maximum_gross_exposure > policy.cash.maximum_gross_exposure
