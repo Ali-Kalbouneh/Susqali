@@ -25,6 +25,7 @@ from susqali.app.account_probe import probe_account
 from susqali.app.canary_startup import check_canary_startup
 from susqali.app.capture import capture_live
 from susqali.app.captured_shadow import replay_captured
+from susqali.app.competition_capture import CompetitionSourceCapture
 from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.app.public_probe import probe_public_references
 from susqali.app.rule_probe import probe_rules
@@ -110,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     catalog.add_argument("--region", default="us-east-2")
     catalog.add_argument("--instance-role", action="store_true")
     catalog.add_argument("--stream", action="store_true")
+    catalog.add_argument("--continuous", action="store_true")
+    catalog.add_argument("--source-directory", type=Path)
     catalog.add_argument(
         "--prices", action="store_true", help="Check tournament-scoped bulk prices"
     )
@@ -266,11 +269,14 @@ def main(argv: list[str] | None = None) -> int:
                     if index < args.samples - 1:
                         print(json.dumps(result, sort_keys=True), flush=True)
             elif args.command == "probe-competition":
+                if (args.continuous or args.source_directory is not None) and not args.stream:
+                    raise ConfigurationError("competition_stream_required")
                 competition_catalog = read_tournament_catalog(reader, "midterm-elections")
+                watchlist = load_competition_markets()
                 result.update(
                     competition_coverage(
                         competition_catalog,
-                        load_competition_markets(),
+                        watchlist,
                     )
                 )
                 if args.prices:
@@ -287,14 +293,35 @@ def main(argv: list[str] | None = None) -> int:
                         "source_freshness_verified": False,
                     }
                 if args.stream:
-                    stream_result = asyncio.run(
-                        run_competition_stream(
-                            credential,
-                            competition_catalog,
-                            tournament_identity(credential, "midterm-elections"),
-                            duration_seconds=args.duration,
+                    identity = tournament_identity(credential, "midterm-elections")
+                    competition_source = None
+                    if args.source_directory is not None:
+                        if not result["catalog_matches_registry"] or not watchlist:
+                            raise ConfigurationError("competition_capture_scope_invalid")
+                        competition_source = CompetitionSourceCapture(
+                            args.source_directory,
+                            code_revision=os.environ.get("SUSQALI_RELEASE_REVISION", ""),
+                            registry_hash=watchlist[0].registry_sha256,
+                            tournament_id=identity,
                         )
-                    )
+                    try:
+                        stream_result = asyncio.run(
+                            run_competition_stream(
+                                credential,
+                                competition_catalog,
+                                identity,
+                                duration_seconds=args.duration,
+                                continuous=args.continuous,
+                                on_source=(
+                                    competition_source.append
+                                    if competition_source is not None
+                                    else lambda kind, raw, at, identifier, connection: None
+                                ),
+                            )
+                        )
+                    finally:
+                        if competition_source is not None:
+                            result["source_capture"] = competition_source.finish()
                     result["stream"] = stream_result
                     if not stream_result["initialization_complete"]:
                         print(json.dumps(result, sort_keys=True))

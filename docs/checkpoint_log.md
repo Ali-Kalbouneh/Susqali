@@ -2542,3 +2542,40 @@ Review: implementor self-review; no MACRO readiness claimed. Remaining: durable
 whole-market production capture and reconnection, reference integration, approved
 model/mapping controls, traded-portfolio planning and connected operating/shadow/
 canary acceptance. No order, cancellation or infrastructure deployment occurred.
+
+Post-integration: PR #37 merged 4c8e13f after both exact 56fce14 CI runs passed
+(37064615643, 37064796297), including dependency audit and installed-wheel smoke.
+
+## MICRO-DATA-COMPETITION-RECONNECT-AND-SOURCE-CAPTURE — 2026-10-02
+
+Add explicitly selected continuous whole-market service, bounded to one day.
+Reconnect each failed socket shard independently with bounded backoff. Reset
+only that shard's topic revisions, invalidate its books and resnapshot before
+reuse. Share token renewal under a lock and rotate connections before expiry.
+Schedule quiet-book reconciliation every 120 seconds subject to the hard shared
+budget; this does not guarantee every market completes reconciliation in two
+minutes. Fresh candidate depth remains required before any execution.
+
+Persist received sanitized REST/batch/control evidence before book application.
+Record connection boundaries and stop all shards on recording failure rather
+than treating storage failure as a venue retry. Source schema 2 retains exact
+venue market identities for all markets, including those without canonical
+election metadata. Existing schema-1 source journals remain readable. Rotate
+private source segments without dropping sockets, pin code/tournament/registry
+provenance before first input, verify completed chains and retain crash prefixes.
+Disk reserve and segment limits fail closed; no historical server completeness
+or canonical replay integration is claimed.
+
+Verification: full local gate PASS, 2,141 tests; Ruff, strict mypy on 227 files,
+coverage 95.44%, frozen replay unchanged. Offline build and clean installed-wheel
+smoke PASS. New tests cover reconnect/bootstrap, shared token renewal, input
+commit before application, recording failure, identity-only market preservation,
+private rotation across 1,001 inputs, crash-prefix restart, disk pressure and
+provenance pinning. Initial fixture used a synthetic nonnumeric market ID and
+type-check failures were corrected before the passing gate. No MACRO readiness,
+live order, cancellation or production activation is claimed; remote CI pending.
+
+Remaining: connect whole-market source/canonical archives and references to the
+decision runtime, mapping/model authority, traded-account planning and sustained
+operating/shadow/canary acceptance. Current source-only CLI preserves received
+evidence but does not replace the deployed canonical capture/maintenance service.

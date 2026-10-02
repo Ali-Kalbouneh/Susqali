@@ -64,7 +64,8 @@
     "MICRO-EXEC-UNSENT-RESOLUTION",
     "MICRO-EXEC-CANARY-RUNTIME",
     "MICRO-EXEC-DECISION-RECORDING",
-    "MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES"
+    "MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES",
+    "MICRO-DATA-COMPETITION-RECONNECT-AND-SOURCE-CAPTURE"
   ],
   "completed_macro_checkpoints": [
     {
@@ -110,20 +111,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2121,
-    "coverage_percent": "95.53",
+    "tests_passed": 2141,
+    "coverage_percent": "95.44",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 225,
+    "type_checked_files": 227,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Current production-input changes not committed or remotely checked",
-    "build": "Offline build and clean installed-wheel smoke PASS; locked runtime dependencies installed"
+    "remote_ci": "Budget/bulk PR #37 exact 56fce14 both CI runs passed (37064615643, 37064796297); merged 4c8e13f. Reconnect/source changes pending CI",
+    "build": "Offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "cc9f09d",
+    "base_commit": "4c8e13f",
     "working_tree": "codex/canary-production-inputs",
-    "integrated_commit": "cc9f09df6c0dd4715e7b550dc7f3fd7b1cab3d4f"
+    "integrated_commit": "4c8e13f2198464b7638f87d836a09450fbe27517"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -167,7 +168,8 @@
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible",
     "Whole-catalog REST and all 237 socket subscriptions now verified remotely for 180 seconds; zero updates observed, so sustained/reconnect/live trading acceptance remains incomplete",
     "Susquehanna budget conservatively shares every credential in one process, reserves 16 of 80 rolling-minute slots for account operations; independent processes still require an external shared account limiter",
-    "Bulk discovery prices have neither authoritative freshness nor depth; candidate books still require fresh engine-versioned validation"
+    "Bulk discovery prices have neither authoritative freshness nor depth; candidate books still require fresh engine-versioned validation",
+    "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
     "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
@@ -178,7 +180,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T21:04:11.296126+00:00",
+  "updated_at": "2026-10-02T21:51:12.573730+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1139,5 +1141,21 @@
     "budget_scope": "one process, all credentials",
     "market_read_limit_per_minute": 64,
     "combined_budget_per_minute": 80
+  },
+  "competition_source_capture": {
+    "cli": "probe-competition --stream --continuous --source-directory PRIVATE_DIRECTORY",
+    "requires_code_revision_environment": "SUSQALI_RELEASE_REVISION",
+    "maximum_duration_seconds": 86400,
+    "reconnects_per_shard": true,
+    "shared_token_renewal": true,
+    "received_inputs_saved_before_book_application": true,
+    "connection_boundaries_recorded": true,
+    "journal_format": "source schema 2, venue identity without fabricated canonical keys",
+    "private_rotating_segments": true,
+    "recording_failure_halts_all_shards": true,
+    "canonical_replay_connected": false,
+    "archive_retention_connected": false,
+    "remote_verified": false,
+    "live_authority": false
   }
 }

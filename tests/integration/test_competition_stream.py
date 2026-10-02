@@ -455,7 +455,9 @@ def test_default_detail_reader_uses_scoped_rest(
     loader = cast(Callable[[str], TournamentMarketDetail], options.pop("detail_loader"))
     calls: list[tuple[str, str]] = []
 
-    def scoped(transport: Any, slug: str, identifier: str, title: str) -> TournamentMarketDetail:
+    def scoped(
+        transport: Any, slug: str, identifier: str, title: str, **kwargs: Any
+    ) -> TournamentMarketDetail:
         calls.append((slug, identifier))
         return loader(identifier)
 
@@ -521,3 +523,151 @@ def test_transient_market_recovers_after_three_failures_and_cooldown(repo_root: 
     assert result["rest_retry_cycles"] == 1
     assert result["fault_counts"] == {"rest_transport_unavailable": 3}
     assert attempts.count("318") >= 4 and "319" in attempts
+
+
+def test_continuous_service_reconnects_and_rebootstraps_after_disconnect(repo_root: Path) -> None:
+    options = arguments(repo_root)
+    options["continuous"] = True
+    loader = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+    reads: list[str] = []
+    connector = Connector()
+    attempts = 0
+    invalid: list[str] = []
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        reads.append(identifier)
+        return loader(identifier)
+
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[Socket]:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise OSError("private-disconnect")
+        async with connector(url, headers) as socket:
+            yield socket
+
+    options["detail_loader"] = detail
+    result = asyncio.run(
+        run_competition_stream(**options, connector=connect, on_invalidate=invalid.append)
+    )
+    assert result["connections"] == 2 and attempts == 2
+    assert result["initialization_complete"] and not result["failed_market_ids"]
+    assert result["fault_counts"] == {"socket_unavailable": 1}
+    assert reads == ["318", "319"]
+    assert invalid == ["318", "319", "318", "319"]
+    assert not result["order_submission_available"]
+
+
+def test_continuous_service_renews_shared_token_before_reconnecting(repo_root: Path) -> None:
+    options = arguments(repo_root)
+    options["continuous"] = True
+    now = datetime(2026, 10, 1, 12, tzinfo=UTC)
+    tokens = 0
+    connector = Connector()
+
+    def token(credential: ApiCredential) -> RealtimeSession:
+        nonlocal tokens
+        tokens += 1
+        payload = session_payload()
+        if tokens > 1:
+            payload["expiresAt"] = "2026-10-01T18:00:00Z"
+        return RealtimeSession.parse(json.dumps(payload).encode())
+
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[Socket]:
+        nonlocal now
+        if now.hour == 12:
+            now = datetime(2026, 10, 1, 15, tzinfo=UTC)
+            raise OSError("private-disconnect")
+        async with connector(url, headers) as socket:
+            yield socket
+
+    options["clock"] = lambda: now
+    options["session_loader"] = token
+    result = asyncio.run(run_competition_stream(**options, connector=connect))
+    assert result["token_renewals"] == 1 and tokens == 2
+    assert result["initialization_complete"]
+
+
+@pytest.mark.parametrize("continuous", [1, None, "yes"])
+def test_continuous_flag_requires_explicit_boolean(repo_root: Path, continuous: object) -> None:
+    options = arguments(repo_root)
+    options["continuous"] = continuous
+    with pytest.raises(StreamError):
+        asyncio.run(run_competition_stream(**options, connector=Connector()))
+
+
+def test_source_failure_stops_all_feeds_before_applying_broadcast(repo_root: Path) -> None:
+    connector = Connector()
+    options = arguments(repo_root)
+    observed: list[int | None] = []
+    queued = False
+
+    def book(state: Any, at: datetime) -> None:
+        nonlocal queued
+        observed.append(state.revision)
+        if not queued:
+            queued = True
+            connector.sockets[0].queue.put_nowait(
+                json.dumps(
+                    {
+                        "topic": f"realtime:tournament:{TID}:market:318",
+                        "event": "broadcast",
+                        "payload": {"event": "market_batch", "payload": batch()},
+                    },
+                    default=float,
+                )
+            )
+
+    def source(kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int) -> None:
+        if kind == "susq_batch":
+            raise ValueError("private-storage-failure")
+
+    with pytest.raises(ExceptionGroup) as caught:
+        asyncio.run(
+            run_competition_stream(**options, connector=connector, on_book=book, on_source=source)
+        )
+    assert "private-storage-failure" not in str(caught.value)
+    assert all(revision is None for revision in observed)
+
+
+def test_broadcast_is_durably_saved_before_book_callback(repo_root: Path, tmp_path: Path) -> None:
+    from susqali.storage.source import SourceJournal
+
+    connector = Connector()
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    options = arguments(repo_root)
+    queued = False
+    revisions: list[int] = []
+
+    def observe(state: Any, at: datetime) -> None:
+        nonlocal queued
+        if not queued:
+            queued = True
+            connector.sockets[0].queue.put_nowait(
+                json.dumps(
+                    {
+                        "topic": f"realtime:tournament:{TID}:market:318",
+                        "event": "broadcast",
+                        "payload": {"event": "market_batch", "payload": batch()},
+                    },
+                    default=float,
+                )
+            )
+        if state.revision is not None:
+            assert sum(row["kind"] == "susq_batch" for row in journal.records()) == 1
+            revisions.append(state.revision)
+
+    def source(kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int) -> None:
+        journal.append_scoped(kind, raw, at, identifier, connection)
+
+    result = asyncio.run(
+        run_competition_stream(**options, connector=connector, on_source=source, on_book=observe)
+    )
+    assert result["initialization_complete"] and revisions
+    records = SourceJournal(journal.path).records()
+    assert next(row for row in records if row["kind"] == "susq_batch")["venue_market_id"] == "318"
+    assert {
+        json.loads(str(row["body"]))["state"] for row in records if row["kind"] == "susq_connection"
+    } == {"connected", "disconnected"}
