@@ -34,6 +34,23 @@ def test_tournament_market_optional_creation_time_can_be_null() -> None:
     assert parse_tournament_markets(json.dumps(raw)).markets[0].market_id.value == "market-26"
 
 
+@pytest.mark.parametrize("thumbnail", [None, "https://example.invalid/market.png"])
+def test_current_catalog_display_metadata_is_validated_and_discarded(thumbnail: str | None) -> None:
+    raw = json.loads((FIXTURES / "tournament_markets.json").read_text())
+    raw["data"][0]["thumbnailUrl"] = thumbnail
+    market = parse_tournament_markets(json.dumps(raw)).markets[0]
+    assert market.market_id.value == "market-26"
+    assert not hasattr(market, "thumbnail_url")
+
+
+@pytest.mark.parametrize("thumbnail", [12, True, [], {}])
+def test_current_catalog_rejects_invalid_display_metadata(thumbnail: object) -> None:
+    raw = json.loads((FIXTURES / "tournament_markets.json").read_text())
+    raw["data"][0]["thumbnailUrl"] = thumbnail
+    with pytest.raises(SusqContractError):
+        parse_tournament_markets(json.dumps(raw))
+
+
 def test_tournament_market_detail_preserves_book_depth_and_checks_best_prices() -> None:
     detail = parse_tournament_market_detail(
         (FIXTURES / "tournament_market_detail.json").read_bytes()

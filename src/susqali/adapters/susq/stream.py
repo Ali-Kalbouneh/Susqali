@@ -154,7 +154,7 @@ class TournamentStreamState:
                 exchanges=tuple(exchanges[e.exchange_id.value] for e in self.detail.exchanges),
             ),
             revision=max(self.revision or 0, revision),
-            resync_required=compact or gap,
+            resync_required=self.resync_required or compact or gap,
         )
 
 

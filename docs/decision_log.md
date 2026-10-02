@@ -818,3 +818,41 @@ Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/syst
 Privacy tests must compare the representation contract rather than searching for
 short numeric identifiers that can occur in an unrelated object address. This
 changes the faulty assertion without loosening private DTO representations.
+
+## 2026-10-01 — D064: prioritize the entire competition and today's first live run
+
+The user explicitly rejected limiting the build to one market and requested a
+live Susquehanna competition bot today. Prioritize full-catalog discovery,
+shared subscriptions, the connected trading path and its immediate failure tests.
+Defer broader research and polish. The date is a delivery target, not evidence
+that account, feed, mapping or order controls have passed. Kalshi and Polymarket
+remain reference venues. Initial spending-limit preferences were requested while
+independent implementation continues; do not infer approval to increase risk.
+
+The user selected 100 SUSQies per order and 1,000 total across all competition
+markets for the first live run. Apply these as caps including positions,
+outstanding orders and reserved costs. This does not authorize larger limits or
+execution on reference venues. Launch still requires the connected path and its
+operating checks to pass.
+
+Watch all 237 registry contracts, including the 13 reference exceptions and four
+control contracts. Monitoring does not approve those reference mappings. Four
+registry rows lack an election date, so retain an unavailable canonical key rather
+than silently inventing one. Existing selected-market capture retains its four
+market limit until the shared collector is actually integrated and accepted.
+
+## 2026-10-01 — D065: full-catalog pagination and per-topic stream recovery
+
+Use documented cursor pagination with fixed tournament scope and a bounded read
+budget. Reject duplicate IDs/exchanges, changing totals, cursor cycles and partial
+termination. Current official API schema and authenticated first-page observation
+include thumbnailUrl; validate and discard that display field while preserving
+replay of earlier schema fixtures. Source: https://sig.thesuper.market/api/v1/docs
+
+Share one token/credential and shard tournament market subscriptions into bounded
+25-topic sockets. Keep receiving and heartbeating while REST bootstrap/recovery
+waits. Maintain revisions separately for every topic. A gap remains latched until
+REST recovery; later broadcasts cannot clear it. Discard a REST result when a new
+gap arrives during that read. Preserve engine timestamps and never treat a quiet
+book's new receipt time as a fresh engine observation. A bounded successful
+subscription probe does not establish continuous capture or trading readiness.

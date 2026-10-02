@@ -139,6 +139,31 @@ class CaptureMarket:
     susq_settlement_date: str | None = None
 
 
+def canonical_market_key(row: dict[str, object]) -> MarketKey:
+    """Derive a key from audited registry metadata, never from a live fuzzy match."""
+    underlying = _text(row["underlying"])
+    house = re.fullmatch(r"([A-Z]{2})-([0-9]{2}) House race", underlying)
+    if underlying in ("U.S. House", "U.S. Senate"):
+        office = Office.HOUSE_CONTROL if underlying == "U.S. House" else Office.SENATE_CONTROL
+        state, district = "US", None
+    elif house and house[1] in STATES:
+        office, state, district = Office.HOUSE, house[1], house[2]
+    else:
+        parts = underlying.rsplit(" ", 1)
+        inverse = {name: code for code, name in STATES.items()}
+        if len(parts) != 2 or parts[0] not in inverse or parts[1] not in ("Senate", "Governor"):
+            raise MappingArtifactError("capture_canonical_identity_unverified")
+        office = Office.SENATE if parts[1] == "Senate" else Office.GOVERNOR
+        state, district = inverse[parts[0]], None
+    return MarketKey(
+        date.fromisoformat(_text(row["susq_election_date"])),
+        office,
+        state,
+        district,
+        Party(_text(row["party"]).lower()),
+    )
+
+
 def load_capture_markets(
     ids: tuple[str, ...],
     *,
@@ -170,24 +195,7 @@ def load_capture_markets(
             or row["susq_resolution_type"] != "Party Winner"
         ):
             raise MappingArtifactError("capture_mapping_requires_manual_review")
-        underlying = _text(row["underlying"])
-        house = re.fullmatch(r"([A-Z]{2})-([0-9]{2}) House race", underlying)
-        if house and house[1] in STATES:
-            office, state, district = Office.HOUSE, house[1], house[2]
-        else:
-            parts = underlying.rsplit(" ", 1)
-            inverse = {name: code for code, name in STATES.items()}
-            if len(parts) != 2 or parts[0] not in inverse or parts[1] not in ("Senate", "Governor"):
-                raise MappingArtifactError("capture_canonical_identity_unverified")
-            office = Office.SENATE if parts[1] == "Senate" else Office.GOVERNOR
-            state, district = inverse[parts[0]], None
-        key = MarketKey(
-            date.fromisoformat(_text(row["susq_election_date"])),
-            office,
-            state,
-            district,
-            Party(_text(row["party"]).lower()),
-        )
+        key = canonical_market_key(row)
         k_ids, p_ids, p_titles = k["market_ids"], p["market_ids"], p["market_titles"]
         k_titles = k["market_titles"]
         assert isinstance(k_titles, list)

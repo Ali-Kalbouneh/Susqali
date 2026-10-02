@@ -315,8 +315,12 @@ def _market(value: object) -> TournamentMarket:
         "exchanges",
         "creator",
     }
-    if set(raw) != expected:
+    # Preserve replay of the earlier documented schema, while supporting the
+    # current optional display metadata without retaining or fetching its URL.
+    if set(raw) not in (expected, expected | {"thumbnailUrl"}):
         raise SusqContractError("Unsupported tournament market fields")
+    if "thumbnailUrl" in raw:
+        _text(raw["thumbnailUrl"], nullable=True)
     if raw["status"] not in {"open", "closed", "settled"}:
         raise SusqContractError("Invalid market status")
     categories = raw["categories"]
