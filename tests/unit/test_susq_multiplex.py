@@ -63,9 +63,12 @@ def test_early_broadcast_cannot_initialize_book_and_dirty_requires_rest(repo_roo
     subject = mux(repo_root)
     assert subject.broadcast(topic("318"), {"event": "market_batch", "payload": batch()}) is None
     assert not subject.states
+    subject.invalidate_market("319")
     subject.snapshot(state(repo_root).detail)
     result = subject.broadcast(topic("318"), {"event": "book_dirty", "payload": {}})
     assert result is not None and result.resync_required
+    with pytest.raises(StreamError):
+        subject.invalidate_market("999")
 
 
 @pytest.mark.parametrize("kind", ["title", "status", "exchange", "market"])

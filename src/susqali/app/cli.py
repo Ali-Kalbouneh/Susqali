@@ -17,7 +17,7 @@ from susqali.adapters.susq.catalog import read_tournament_catalog
 from susqali.adapters.susq.competition_stream import run_competition_stream
 from susqali.adapters.susq.http import TournamentReadTransport
 from susqali.adapters.susq.readonly import SusqContractError
-from susqali.adapters.susq.realtime import tournament_identity
+from susqali.adapters.susq.realtime import SusqRealtimeError, tournament_identity
 from susqali.app.account_probe import probe_account
 from susqali.app.capture import capture_live
 from susqali.app.captured_shadow import replay_captured
@@ -27,6 +27,7 @@ from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
 from susqali.execution.intent_store import IntentStoreError, SQLiteIntentStore
 from susqali.execution.state_store import SQLiteStateStore, StateStoreError
+from susqali.operations.canary_config import load_canary_policy
 from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.competition_markets import competition_coverage, load_competition_markets
 from susqali.operations.config import ConfigurationError, load_config
@@ -55,6 +56,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--risk", type=Path, default=Path("config/risk.toml"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check-config", help="Validate public config and display its hash")
+    canary = commands.add_parser(
+        "check-canary-policy", help="Validate agreed first-run caps without trading"
+    )
+    canary.add_argument("--policy", type=Path, default=Path("config/canary.toml"))
     health = commands.add_parser(
         "check-health", help="Fail-closed local worker heartbeat/disk check"
     )
@@ -156,7 +161,14 @@ def main(argv: list[str] | None = None) -> int:
             "config": config.public_summary(),
             "config_hash": config.config_hash,
         }
-        if args.command == "archive-journal":
+        if args.command == "check-canary-policy":
+            policy = load_canary_policy(args.policy)
+            result.update(
+                event="canary_policy_validated",
+                canary_policy=policy.public_summary(),
+                canary_policy_hash=policy.configuration_hash,
+            )
+        elif args.command == "archive-journal":
             if not args.path.is_file():
                 raise JournalError("journal_missing")
             result.update(
@@ -206,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
                 if args.stream:
-                    result["stream"] = asyncio.run(
+                    stream_result = asyncio.run(
                         run_competition_stream(
                             credential,
                             competition_catalog,
@@ -214,6 +226,13 @@ def main(argv: list[str] | None = None) -> int:
                             duration_seconds=args.duration,
                         )
                     )
+                    result["stream"] = stream_result
+                    if not stream_result["initialization_complete"]:
+                        print(json.dumps(result, sort_keys=True))
+                        return 2
+                if not result["catalog_matches_registry"]:
+                    print(json.dumps(result, sort_keys=True))
+                    return 2
             elif args.command == "probe-account":
                 result.update(
                     probe_account(
@@ -344,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         IntentStoreError,
         BotSimulationError,
         SusqContractError,
+        SusqRealtimeError,
         KalshiDiscoveryError,
         ExceptionGroup,
     ):

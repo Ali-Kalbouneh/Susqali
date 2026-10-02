@@ -132,6 +132,29 @@ def main(argv: list[str] | None = None) -> int:
         research = json.loads(checked_research.stdout)
         if research["research_config"]["order_submission_available"] is not False:
             raise SystemExit("Wheel research configuration crossed its offline boundary")
+        checked_canary = subprocess.run(
+            [
+                str(console),
+                "--config",
+                str(root / "config/defaults.toml"),
+                "--risk",
+                str(root / "config/risk.toml"),
+                "check-canary-policy",
+                "--policy",
+                str(root / "config/canary.toml"),
+            ],
+            cwd=work,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        canary = json.loads(checked_canary.stdout)["canary_policy"]
+        if (
+            canary["order_submission_available"] is not False
+            or canary["maximum_order_notional"] != "100"
+            or canary["maximum_gross_exposure"] != "1000"
+        ):
+            raise SystemExit("Wheel canary policy differs from approved first-run caps")
         command = [
             str(executable),
             "-I",

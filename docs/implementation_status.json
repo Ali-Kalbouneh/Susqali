@@ -49,7 +49,8 @@
     "MICRO-EXEC-09",
     "MICRO-EXEC-10",
     "MICRO-AWS-04",
-    "MICRO-DATA-09"
+    "MICRO-DATA-09",
+    "MICRO-EXEC-11"
   ],
   "completed_macro_checkpoints": [
     {
@@ -95,19 +96,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1751,
-    "coverage_percent": "95.53",
+    "tests_passed": 1780,
+    "coverage_percent": "95.61",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 187,
+    "type_checked_files": 191,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #17 dafa75f exact-head push/PR CI passed; squash merged e7037bf. Full-competition follow-up CI pending.",
-    "build": "Offline sdist/wheel PASS; fresh-wheel dependency fetch failed on network access; retry running"
+    "remote_ci": "PR #18 cc56354 both push/PR CI passed; squash merged 68b2af0.",
+    "build": "Canary/shared-recovery offline sdist/wheel and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "e7037bf",
-    "working_tree": "codex/full-competition-market-data"
+    "base_commit": "68b2af0",
+    "working_tree": "codex/canary-runtime-boundaries"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -150,7 +151,8 @@
     "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; initial flat account reconciliation is verified; closed one-side purchase proof is locally tested; full traded-account ledger and integrated order lifecycle proof remain incomplete",
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible",
-    "Current tournament catalogue adds documented thumbnailUrl; parser follow-up validated locally. Live full-catalog GET timed out; synthetic 237-market stream proof is not live coverage acceptance."
+    "Current tournament catalogue adds documented thumbnailUrl; parser follow-up validated locally. Live full-catalog GET timed out; synthetic 237-market stream proof is not live coverage acceptance.",
+    "Full competition live discovery and 237 subscription acknowledgements passed; only 11 REST books initialized before every shard failed. Failure diagnosis and continuous full-market capture remain unfinished."
   ],
   "next_independent_tasks": [
     "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
@@ -161,7 +163,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T00:26:30.267190+00:00",
+  "updated_at": "2026-10-02T00:37:56.581021+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -805,12 +807,28 @@
     "synthetic_full_catalog_initialized": true,
     "credential_loads_per_probe": 1,
     "live_catalog_reported_total": 237,
-    "live_full_catalog_acceptance": false,
+    "live_full_catalog_acceptance": true,
     "current_schema_thumbnail_verified": true,
     "gap_requires_rest_recovery": true,
     "network_order_authority": false,
     "continuous_capture_integrated": false,
-    "live_api_observation": "Authenticated first page reports total 237; thumbnailUrl is in current official schema. Subsequent full-catalog diagnostic timed out. Existing worker remains prior release."
+    "live_api_observation": "Full 237-market catalogue matches registry; prior full stream initialized 11 and failed all shards. Fresh 30-second one-market probe initialized and received two updates without failures. Shared recovery full acceptance pending.",
+    "live_catalog_matches_registry": true,
+    "live_catalog_pages": 3,
+    "live_open_markets": 237,
+    "live_subscribed_markets": 237,
+    "live_initialized_markets": 11,
+    "live_updates": 251,
+    "live_failed_shards": 10,
+    "live_whole_stream_acceptance": false,
+    "staged_release": "68b2af0",
+    "active_capture_release": "253148f",
+    "maximum_concurrent_rest_reads": 4,
+    "transient_read_attempt_limit": 3,
+    "read_faults_isolated_per_market": true,
+    "incomplete_probe_exit_nonzero": true,
+    "focused_live_probe_passed": true,
+    "focused_live_probe_ssm": "c53187fd-269b-4d15-ba99-7a3cd1e9e367"
   },
   "first_live_run_limits": {
     "maximum_order_notional": "100",
@@ -820,6 +838,12 @@
     "user_selected": true,
     "include_positions_orders_and_reserved_costs": true,
     "launch_requires_passed_operating_checks": true,
-    "normal_live_limit_increase_authorized": false
+    "normal_live_limit_increase_authorized": false,
+    "minimum_cash": "99000",
+    "maximum_outstanding_orders": 1,
+    "policy_loading_grants_order_authority": false,
+    "policy_outstanding_limit_wired": false,
+    "opposite_inventory_admission_blocked": true,
+    "opposite_resting_admission_blocked": true
   }
 }

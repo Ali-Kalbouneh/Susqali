@@ -1945,3 +1945,51 @@ visible. No live orders, infrastructure deployment or resource creation occurred
 
 Next: live full-market acceptance, durable shared capture/reference feeds, then
 the connected risk/order/account path under explicit small spending limits.
+
+## 2026-10-01 — MICRO-EXEC-11: selected canary policy and netting admission boundary
+
+Encode the user-selected 100 SUSQies per order / 1,000 combined cap in strict,
+immutable config/canary.toml policy loading. Enforce a policy ceiling against
+those approved amounts and at least 99,000 cash. The policy specifies BUY limits,
+one outstanding order and no position netting; its checker grants no send
+authority. The runtime outstanding-order gate and complete trading path remain
+unfinished. Existing research/shadow config retains zero submission authority.
+
+Cash admission now rejects complementary purchases against positive inventory or
+possibly executable opposite-side orders, because venue netting would enter an
+unsupported economic ledger path. Empty positions and correctly proved terminal
+history retain supported behavior. Also redact realtime bootstrap failures at
+the CLI boundary.
+
+Verification: 1,774 tests PASS, 95.52% branch-aware coverage, strict mypy on 190
+files, Ruff, secret/config/mapping checks and frozen replay. Targeted policy,
+netting and admission tests: 42 PASS. Canary config coverage 100%; cash admission
+93.07%. The full-competition 68b2af0 release separately passed fresh-wheel smoke,
+both cc56354 CI runs and remote manifest/dependency/replay validation.
+
+Actual AWS full-catalogue/stream probe: all 237 open markets exactly match the
+registry and all 237 subscriptions were acknowledged; 251 updates observed. Only
+11 markets initialized over REST before all ten shards failed. This is not full
+book acceptance. SSM 0bf3b7bd-43f2-4332-bd4e-8b95e0d1bb21; read-only release staged
+at /opt/susqali/releases/68b2af0, active capture still 253148f. Diagnose live stream
+and REST failures; do not equate subscription count with usable market coverage.
+No order endpoint, resource creation or infrastructure stack deployment occurred.
+
+## 2026-10-01 — MICRO-DATA-10: bounded shared REST recovery
+
+Recover transient market reads independently, with four concurrent reads and at
+most three attempts per failure sequence. Keep gap invalidation latched until a
+clean REST recovery. Permanently reject invalid schema/identity for that market;
+socket/message faults invalidate the shard. Add redacted fault categories and
+nonzero CLI exits for incomplete stream or catalogue acceptance.
+
+Verification: 1,780 tests PASS, 95.61% branch-aware coverage, strict mypy on 191
+files, Ruff, secret/config/mapping checks and unchanged frozen replay. Offline
+sdist/wheel build and fresh installed-wheel smoke PASS, including canary policy
+validation. Regression cases cover transient retry exhaustion, unrelated market
+survival, invalidation during reads and CLI acceptance failures.
+
+Live evidence: SSM c53187fd-269b-4d15-ba99-7a3cd1e9e367, a 30-second one-market
+probe initialized/subscribed one market and received two updates, with three
+successful REST reads and no failures. Full 237-market acceptance remains pending
+on this tested follow-up. No live orders were placed.
