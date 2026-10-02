@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Full Susquehanna competition coverage and fastest tested path to first live run",
+  "active_workstream": "Connect canary decisions, durable submission claims and account recovery; full-market continuity probe pending",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -101,19 +101,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1857,
-    "coverage_percent": "95.67",
+    "tests_passed": 1872,
+    "coverage_percent": "95.66",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 197,
+    "type_checked_files": 199,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #22 exact abec4b7 both CI runs passed; merged ad4be70",
-    "build": "Whole-market continuity offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "Submission coordinator local checks passed; remote CI pending",
+    "build": "Submission coordinator offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "ad4be70",
-    "working_tree": "codex/competition-stream-continuity"
+    "base_commit": "29bef94",
+    "working_tree": "codex/execution-integration"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -168,7 +168,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T00:37:56.581021+00:00",
+  "updated_at": "2026-10-02T03:04:18.053601+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -826,7 +826,7 @@
     "live_updates": 6171,
     "live_failed_shards": 0,
     "live_whole_stream_acceptance": false,
-    "staged_release": "006297f",
+    "staged_release": "043ce30",
     "active_capture_release": "253148f",
     "maximum_concurrent_rest_reads": 4,
     "transient_read_attempt_limit": 3,
@@ -841,7 +841,9 @@
     "live_rest_transport_failures": 46,
     "diagnostic_completed": true,
     "maximum_observation_seconds": 1800,
-    "rest_superseded_counter_available": true
+    "rest_superseded_counter_available": true,
+    "pending_continuity_probe_ssm": "976e43de-7364-4092-a2e3-dc537cde9cd7",
+    "pending_observation_seconds": 1200
   },
   "first_live_run_limits": {
     "maximum_order_notional": "100",
@@ -879,5 +881,16 @@
     "bounded_monitor_started": true,
     "monitor_unit": "susqali-leaderboard-monitor",
     "maximum_monitor_readings": 12
+  },
+  "submission_integration": {
+    "cash_reserved_before_send": true,
+    "unique_atomic_submission_claim": true,
+    "fresh_account_checked_at_claim_and_before_transport": true,
+    "injected_dispatch_transport_tested": true,
+    "receipt_requires_order_fill_reconciliation": true,
+    "production_transport_connected": false,
+    "production_gate_connected": false,
+    "orders_submitted": 0,
+    "live_ready": false
   }
 }

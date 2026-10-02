@@ -931,3 +931,22 @@ restarting every five minutes would repeatedly discard bootstrap progress.
 Longer observation is not trading approval or proof of continuous unattended
 operation. Count REST snapshots superseded by invalidations to distinguish race
 repair from transport failures; preserve the existing fail-closed discard.
+
+## 2026-10-01 — D072: uniquely claim each submission before transport
+
+Add an injected submission coordinator, with no network implementation or CLI
+entry point. Require an existing durable cash reservation and a caller-supplied
+execution gate; the gate must enforce live-stage authority, approved strategy,
+fresh mappings/feeds, scenario risk and kill switch. Cash admission does not
+prove those facts. Every submission claim gets a unique source identifier and
+uses the expected journal revision under the SQLite write lock. Replaying an
+idempotent event source cannot grant two callers permission to send.
+
+At claim time, reject changed account revisions and account evidence older than
+five seconds. Recheck the gate, current journal and account freshness before
+transport. Any post-claim exception or non-success/invalid response stays UNKNOWN
+with its cash hold; never blindly retry or infer rejection from HTTP status.
+A valid receipt binds the venue identity but still requires scoped order/fill
+reads and subsequent account reconciliation. A process death leaves SUBMITTED
+for existing startup recovery. Production gate and transport integration remain
+unfinished; this change does not enable live trading.
