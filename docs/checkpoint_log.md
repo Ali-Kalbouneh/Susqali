@@ -2428,3 +2428,35 @@ Remaining: production operating/model/mapping authority and feed/account wiring,
 actual fresh remote proof, complete capture and connected shadow acceptance,
 post-trade portfolio planning. No live order/cancellation or new AWS resource was
 created. AWS connector tool lookup still fails; no new server probe was launched.
+
+Post-integration: PR #34 merged c40c511 after both exact f035d90 CI checks passed
+(37050384506 and 37050419951). Continuous production orchestration, actual fresh
+account/books, approved live strategy/mappings and connected acceptance remain
+incomplete. No live orders or cancellations were sent.
+
+## MICRO-EXEC-CANARY-RUNTIME — 2026-10-02
+
+Add bounded asynchronous first-order orchestration. Each cycle refreshes the
+linked account proof, binds actual cash and first-run limits, evaluates current
+canonical sources and records the decision before reserving/sending. Default
+shadow mode cannot reserve or invoke a send factory. Live operation requires
+explicit stage authority and a transport factory whose final authorization edge
+rechecks sources, controls, deadline, account revision/freshness and journal state.
+Polling unchanged source evidence does not accumulate persistence confirmations.
+Blocking account/dispatch I/O runs outside the WebSocket event loop. Claimed or
+traded accounts enter recovery/monitoring only; unresolved reservations halt.
+
+Verification: full local check PASS: 2,068 tests, strict mypy on 220 files, Ruff,
+secret/config/mapping checks and frozen replay; coverage 95.71%. Offline build and
+clean installed-wheel smoke PASS. Twenty-two new cases cover actual read-only
+startup, default shadow boundaries, distinct source persistence, one simulated
+send, final-edge account/source/deadline changes, failed audit recording, missing
+account proof, invalid controls and feed-loop responsiveness during slow reads.
+Test field/type errors were corrected before the passing full gate. No live order
+or cancellation was sent. Remote CI pending.
+
+Remaining: production feed/candidate/recorder/transport wiring, reviewed operating
+and model/mapping authority, fresh actual server account/books, complete capture,
+connected shadow acceptance and post-trade portfolio planning. Halt preserves
+existing order holds; automatic cancellation on halt is not connected. Last AWS
+startup probe remains failed; connector tool lookup prevents another server check.

@@ -1062,3 +1062,16 @@ the never-used notional and fee reserve, and require new linked account evidence
 before replanning. The one-attempt coordinator explicitly resolves a pre-claim
 failure; every changed or post-claim record remains reserved for recovery. No
 automatic network retry or live authority is introduced.
+
+## 2026-10-02 — D083: bounded first-order orchestration defaults to shadow
+
+Refresh linked account proof before each evaluation, bind actual cash and the
+approved first-run caps, and require the decision recorder to succeed before
+reserving funds. Derive persistence observation identities from source evidence
+rather than polling time. Run blocking account and dispatch I/O outside the feed
+event loop. Recheck deadline, kill switch, financial evidence and durable account
+revision at the transport authorization edge. After a submission claim, monitor
+and recover only; do not plan against a traded portfolio. Keep stage/model/mapping
+authority and transport construction explicit caller dependencies. This assembly
+does not approve a model, connect production feeds, implement automatic cancellation
+on halt, or grant live order authority.

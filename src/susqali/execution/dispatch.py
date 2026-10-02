@@ -32,6 +32,22 @@ SubmissionGate = Callable[[DurableIntent, datetime], None]
 SubmissionTransport = Callable[[PreparedHttpRequest], SubmissionResponse]
 
 
+def check_claimed_submission_state(
+    store: SQLiteIntentStore, claimed: DurableIntent, *, at: datetime
+) -> None:
+    """Recheck durable cash/journal evidence, including at the HTTP authorization edge."""
+    account = SQLiteStateStore(store.path).latest()
+    if (
+        claimed.state.status is not OrderStatus.SUBMITTED
+        or claimed.cash_admission is None
+        or account is None
+        or account.revision != claimed.cash_admission.account_revision
+        or not timedelta(0) <= utc(at) - account.snapshot.captured_at <= timedelta(seconds=5)
+        or store.latest(claimed.state.order_id) != claimed
+    ):
+        raise SubmissionError("submission_state_changed_or_stale")
+
+
 def dispatch_reserved_submission(
     store: SQLiteIntentStore,
     local_id: Identifier,
@@ -65,16 +81,7 @@ def dispatch_reserved_submission(
     claimed = store.claim_submission(local_id, at=prepared_at, expected_revision=prior.revision)
     try:
         gate(claimed, utc(clock()))
-        account = SQLiteStateStore(store.path).latest()
-        if (
-            account is None
-            or account.revision != prior.cash_admission.account_revision
-            or not timedelta(0)
-            <= utc(clock()) - account.snapshot.captured_at
-            <= timedelta(seconds=5)
-            or store.latest(local_id) != claimed
-        ):
-            raise SubmissionError("submission_state_changed_or_stale")
+        check_claimed_submission_state(store, claimed, at=utc(clock()))
         response = send(request)
         if (
             not isinstance(response, SubmissionResponse)
