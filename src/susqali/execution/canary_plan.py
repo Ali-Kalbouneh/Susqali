@@ -36,6 +36,35 @@ class FirstCanaryPlan:
     submission_authorized: bool = field(default=False, init=False)
 
 
+def bind_first_canary_inputs(
+    inputs: FinancialDecisionRequest,
+    account: StoredSnapshot,
+    policy: CanaryPolicy,
+    *,
+    at: datetime,
+) -> FinancialDecisionRequest:
+    """Apply actual flat-account cash and immutable first-run limits; no authority."""
+    return replace(
+        inputs,
+        evaluated_at=utc(at),
+        account_as_of=account.snapshot.captured_at,
+        account_reconciled=True,
+        risk_snapshot=RiskSnapshot(account.snapshot.balance),
+        risk_limits=RiskLimits(
+            min(inputs.risk_limits.maximum_order_notional, policy.cash.maximum_order_notional),
+            min(inputs.risk_limits.maximum_contract_notional, policy.cash.maximum_gross_exposure),
+            max(inputs.risk_limits.minimum_free_balance, policy.cash.minimum_cash),
+        ),
+        portfolio_snapshot=PortfolioSnapshot(
+            (),
+            account.snapshot.balance,
+            account.snapshot.balance,
+            Decimal(0),
+            inputs.portfolio_snapshot.kill_switch_active,
+        ),
+    )
+
+
 def prepare_first_canary(
     store: SQLiteIntentStore,
     inputs: FinancialDecisionRequest,
@@ -77,25 +106,7 @@ def prepare_first_canary(
     # Reconciliation here describes only this flat, linked purchase-budget scope.
     # The subsequent reserve validates that proof; it is not a global lifecycle
     # reconciliation claim or permission to place the research proposal.
-    current = replace(
-        inputs,
-        evaluated_at=at,
-        account_as_of=account.snapshot.captured_at,
-        account_reconciled=True,
-        risk_snapshot=RiskSnapshot(account.snapshot.balance),
-        risk_limits=RiskLimits(
-            min(inputs.risk_limits.maximum_order_notional, policy.cash.maximum_order_notional),
-            min(inputs.risk_limits.maximum_contract_notional, policy.cash.maximum_gross_exposure),
-            max(inputs.risk_limits.minimum_free_balance, policy.cash.minimum_cash),
-        ),
-        portfolio_snapshot=PortfolioSnapshot(
-            (),
-            account.snapshot.balance,
-            account.snapshot.balance,
-            Decimal(0),
-            inputs.portfolio_snapshot.kill_switch_active,
-        ),
-    )
+    current = bind_first_canary_inputs(inputs, account, policy, at=at)
     decision = evaluate_financial_decision(current)
     if decision.disposition is not FinanceDisposition.PROPOSE or decision.intent is None:
         raise CanaryPlanError("first_canary_financial_gates_not_ready")
