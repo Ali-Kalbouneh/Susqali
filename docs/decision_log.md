@@ -856,3 +856,34 @@ REST recovery; later broadcasts cannot clear it. Discard a REST result when a ne
 gap arrives during that read. Preserve engine timestamps and never treat a quiet
 book's new receipt time as a fresh engine observation. A bounded successful
 subscription probe does not establish continuous capture or trading readiness.
+
+## 2026-10-01 — D066: encode first-run caps and prohibit unsupported netting
+
+Persist the user's 100/order and 1,000/combined SUSQie limits in a separate
+immutable canary policy; retain at least 99,000 cash and propose one outstanding
+order at a time. Loading this policy does not enable the phase-zero CLI or grant
+order authority. Runtime enforcement of the outstanding-order limit still needs
+to be connected. Reductions are allowed; larger limits or scope changes require
+new approval. Include fees and remaining resting notional in spending checks.
+
+The current account proof supports opening and accumulating one side through BUY
+orders. A complementary BUY can close earlier lots through venue FIFO netting,
+which that proof cannot reconcile. Therefore reject purchases opposite existing
+positive inventory or a possibly executable opposite-side command before
+registering them. Empty opposite inventory is harmless; terminal command history
+alone does not block a new side after its account proof establishes zero exposure.
+Do not trade first and discover unsupported accounting afterwards.
+
+## 2026-10-01 — D067: isolate market read failures and report failed acceptance
+
+Limit shared bootstrap/recovery REST concurrency to four. Retry transient read
+failures at most three times with bounded backoff; invalidate the affected market
+and preserve unrelated subscriptions. Schema/identity failures are permanent for
+that invocation. Socket/message failures still invalidate their whole shard.
+Report only fixed fault categories, never private exception messages. An incomplete
+stream or mismatched catalogue must return a nonzero CLI exit status.
+
+A fresh 30-second authenticated single-market probe initialized one book and
+received two updates with no failures. Its message fields match the adapter.
+This supports testing read recovery next; it does not establish full-market
+acceptance or prove the cause of every earlier shard failure.

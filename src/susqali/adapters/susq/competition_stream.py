@@ -3,11 +3,13 @@
 import asyncio
 import json
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from websockets.exceptions import WebSocketException
 
+from susqali.adapters.public_http import PublicReadError
 from susqali.adapters.streaming import (
     ConnectFactory,
     StreamError,
@@ -41,14 +43,17 @@ async def run_competition_stream(
     on_invalidate: MarketInvalidation = lambda identifier: None,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> dict[str, object]:
     """Join bounded socket shards and bootstrap books through one read budget.
 
     Receiver/heartbeat tasks run while REST requests wait. Quiet markets are
     refreshed every five minutes, not falsely marked fresh at receipt. Trading
     callers still need a fresh authoritative book before submitting an order.
-    This bounded acceptance probe deliberately has no reconnect promotion or
-    financial authority; a failed shard stays invalid until the next invocation.
+    Four concurrent REST reads share the budget. Transient failures receive at
+    most three attempts; an invalid market cannot stop unrelated REST recovery.
+    Socket/message failures invalidate the shard. This bounded probe has no
+    reconnect promotion or financial authority.
     """
     validate_duration(duration_seconds)
     mux = TournamentMultiplexer(catalog, tournament_id)
@@ -64,6 +69,8 @@ async def run_competition_stream(
     initialized: set[str] = set()
     subscribed: set[str] = set()
     failed: set[str] = set()
+    faults: Counter[str] = Counter()
+    read_slots = asyncio.Semaphore(4)
     updates = 0
 
     async def shard(ids: tuple[str, ...]) -> None:
@@ -71,11 +78,13 @@ async def run_competition_stream(
         joined: set[str] = set()
         generations = dict.fromkeys(ids, 0)
         refresh_at = dict.fromkeys(ids, 0.0)
+        read_failures = dict.fromkeys(ids, 0)
         pending: dict[str, str] = {}
         heartbeat_ref: str | None = None
 
         def invalidate(identifier: str) -> None:
             generations[identifier] += 1
+            mux.invalidate_market(identifier)
             on_invalidate(identifier)
 
         try:
@@ -89,8 +98,8 @@ async def run_competition_stream(
                             pending[str(index)] = identifier
                             await ws.send(json.dumps(join))
                             await sleeper(0.1)
-                        until = time.monotonic() + 10
-                        while pending and time.monotonic() < until:
+                        until = monotonic() + 10
+                        while pending and monotonic() < until:
                             await sleeper(0.1)
                         if pending:
                             raise StreamError("competition_subscription_timeout")
@@ -134,7 +143,7 @@ async def run_competition_stream(
                                 raise StreamError("competition_message_before_subscription")
                             state = mux.broadcast(topic, payload)
                             updates += 1
-                            if state is None or state.resync_required:
+                            if state is None or state.resync_required or identifier in failed:
                                 invalidate(identifier)
                             else:
                                 on_book(state, clock())
@@ -143,19 +152,47 @@ async def run_competition_stream(
                         while True:
                             for identifier in ids:
                                 state = mux.states.get(identifier)
-                                if identifier not in joined or (
-                                    state is not None
-                                    and not state.resync_required
-                                    and time.monotonic() < refresh_at[identifier]
+                                if (
+                                    identifier in failed
+                                    or identifier not in joined
+                                    or (
+                                        read_failures[identifier]
+                                        and monotonic() < refresh_at[identifier]
+                                    )
+                                    or (
+                                        state is not None
+                                        and not state.resync_required
+                                        and monotonic() < refresh_at[identifier]
+                                    )
                                 ):
                                     continue
                                 generation = generations[identifier]
-                                detail = await asyncio.to_thread(read_detail, identifier)
+                                try:
+                                    async with read_slots:
+                                        detail = await asyncio.to_thread(read_detail, identifier)
+                                    state = mux.snapshot(detail)
+                                except (PublicReadError, OSError):
+                                    invalidate(identifier)
+                                    read_failures[identifier] += 1
+                                    faults["rest_transport_unavailable"] += 1
+                                    refresh_at[identifier] = monotonic() + 2 ** (
+                                        read_failures[identifier] - 1
+                                    )
+                                    if read_failures[identifier] >= 3:
+                                        failed.add(identifier)
+                                    continue
+                                except ValueError:
+                                    invalidate(identifier)
+                                    faults["rest_schema_or_identity_invalid"] += 1
+                                    failed.add(identifier)
+                                    continue
                                 if generation != generations[identifier]:
+                                    # Do not clear a gap that arrived during this request.
+                                    mux.invalidate_market(identifier)
                                     continue  # A newer gap arrived during this REST read.
-                                state = mux.snapshot(detail)
+                                read_failures[identifier] = 0
                                 initialized.add(identifier)
-                                refresh_at[identifier] = time.monotonic() + 300
+                                refresh_at[identifier] = monotonic() + 300
                                 on_book(state, clock())
                             await sleeper(0.1)
 
@@ -186,10 +223,12 @@ async def run_competition_stream(
                             group.create_task(refresh())
                             group.create_task(heartbeat())
                     except* (ValueError, OSError, WebSocketException):
+                        faults["socket_or_message_invalid"] += 1
                         failed.update(ids)
         except TimeoutError:
             pass
         except (ValueError, OSError, WebSocketException):
+            faults["socket_unavailable"] += 1
             failed.update(ids)
         finally:
             for identifier in ids:
@@ -205,8 +244,11 @@ async def run_competition_stream(
         "subscribed_markets": len(subscribed),
         "initialized_markets": len(initialized),
         "failed_market_ids": sorted(failed),
+        "fault_counts": dict(sorted(faults.items())),
         "updates": updates,
-        "initialization_complete": len(initialized) == len(catalog.markets) and not failed,
+        "initialization_complete": len(initialized) == len(catalog.markets)
+        and not failed
+        and all(not state.resync_required for state in mux.states.values()),
         "mapping_approved": False,
         "order_submission_available": False,
         "shadow_ready": False,

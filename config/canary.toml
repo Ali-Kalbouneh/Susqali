@@ -1,0 +1,10 @@
+# User-selected first-run caps; this policy alone cannot enable order submission.
+schema_version = 1
+tournament_slug = "midterm-elections"
+maximum_order_notional = "100"
+maximum_gross_exposure = "1000"
+minimum_cash = "99000"
+maximum_outstanding_orders = 1
+buy_only = true
+limit_orders_only = true
+allow_position_netting = false

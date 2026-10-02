@@ -82,6 +82,12 @@ class TournamentMultiplexer:
             for identifier, state in self.states.items()
         }
 
+    def invalidate_market(self, identifier: str) -> None:
+        if identifier not in self.markets:
+            raise StreamError("competition_market_scope_mismatch")
+        if identifier in self.states:
+            self.states[identifier] = replace(self.states[identifier], resync_required=True)
+
     def shards(self, maximum_topics: int = 25) -> tuple[tuple[str, ...], ...]:
         """Bound channels per socket without multiplying credentials or polling."""
         if type(maximum_topics) is not int or not 1 <= maximum_topics <= 50:

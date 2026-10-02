@@ -6,11 +6,11 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
-from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
+from susqali.adapters.public_http import PublicReadError
 from susqali.adapters.streaming import StreamError
 from susqali.adapters.susq.catalog import TournamentCatalog
 from susqali.adapters.susq.competition_stream import run_competition_stream
@@ -275,9 +275,7 @@ def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) 
     assert asyncio.run(run())["initialization_complete"]
 
 
-def test_subscription_timeout_fails_closed(
-    repo_root: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_subscription_timeout_fails_closed(repo_root: Path) -> None:
     counter = 0
 
     def monotonic() -> float:
@@ -285,11 +283,10 @@ def test_subscription_timeout_fails_closed(
         counter += 1
         return float(counter)
 
-    monkeypatch.setattr(
-        "susqali.adapters.susq.competition_stream.time", SimpleNamespace(monotonic=monotonic)
-    )
     result = asyncio.run(
-        run_competition_stream(**arguments(repo_root), connector=Connector("no_reply"))
+        run_competition_stream(
+            **arguments(repo_root), connector=Connector("no_reply"), monotonic=monotonic
+        )
     )
     assert result["failed_market_ids"] == ["318", "319"]
 
@@ -309,3 +306,34 @@ def test_default_detail_reader_uses_scoped_rest(
     result = asyncio.run(run_competition_stream(**options, connector=Connector()))
     assert result["initialization_complete"]
     assert calls == [("midterm-elections", "318"), ("midterm-elections", "319")]
+
+
+@pytest.mark.parametrize("always_fail", [False, True])
+def test_transient_read_retry_is_bounded_and_does_not_disable_other_market(
+    repo_root: Path, always_fail: bool
+) -> None:
+    options = arguments(repo_root)
+    original = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+    attempts: list[str] = []
+    counter = 0.0
+
+    def monotonic() -> float:
+        nonlocal counter
+        counter += 0.1
+        return counter
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        attempts.append(identifier)
+        if identifier == "318" and (always_fail or attempts.count(identifier) == 1):
+            raise PublicReadError("private-transport-body")
+        return original(identifier)
+
+    options["detail_loader"] = detail
+    result = asyncio.run(
+        run_competition_stream(**options, connector=Connector(), monotonic=monotonic)
+    )
+    assert result["initialized_markets"] == (1 if always_fail else 2)
+    assert result["failed_market_ids"] == (["318"] if always_fail else [])
+    assert attempts.count("318") == (3 if always_fail else 2)
+    assert result["fault_counts"] == {"rest_transport_unavailable": 3 if always_fail else 1}
+    assert "private" not in json.dumps(result)

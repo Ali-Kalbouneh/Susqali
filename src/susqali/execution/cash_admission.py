@@ -79,6 +79,15 @@ def assess_cash_admission(
     )
     if expected.orders != account.snapshot.orders:
         raise CashAdmissionError("cash_admission_journal_changed")
+    if any(
+        position.exchange_id == command.exchange_id
+        and position.quantity > 0
+        and position.side is not command.side
+        for position in account.snapshot.positions
+    ):
+        # Opposite-side purchases can close existing lots through venue netting.
+        # The purchase-only account proof cannot reconcile that economic path.
+        raise CashAdmissionError("cash_admission_position_netting_unsupported")
     with localcontext(Context(prec=80)):
         held = Decimal(0)
         for item in intents:
@@ -101,6 +110,8 @@ def assess_cash_admission(
                 if item.cash_admission is not None:
                     held += item.cash_admission.fee_reserve
                 continue
+            if prior.exchange_id == command.exchange_id and prior.side is not command.side:
+                raise CashAdmissionError("cash_admission_opposite_resting_order")
             if item.cash_admission is None:
                 raise CashAdmissionError("cash_admission_prior_reservation_missing")
             remaining = state.requested_quantity.units
