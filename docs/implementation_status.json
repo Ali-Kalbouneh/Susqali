@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Traded-account reconciliation and canary recovery; deployed continuous AWS shadow capture",
+  "active_workstream": "Full Susquehanna competition coverage and fastest tested path to first live run",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -48,7 +48,8 @@
     "MICRO-EXEC-08",
     "MICRO-EXEC-09",
     "MICRO-EXEC-10",
-    "MICRO-AWS-04"
+    "MICRO-AWS-04",
+    "MICRO-DATA-09"
   ],
   "completed_macro_checkpoints": [
     {
@@ -94,19 +95,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1701,
-    "coverage_percent": "95.49",
+    "tests_passed": 1751,
+    "coverage_percent": "95.53",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 180,
+    "type_checked_files": 187,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #17 ea70c48: push CI 36931667285 failed on an address-dependent privacy assertion; PR CI 36931700619 PASS. Deterministic assertion/supervision follow-up pending.",
-    "build": "Offline sdist/wheel build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #17 dafa75f exact-head push/PR CI passed; squash merged e7037bf. Full-competition follow-up CI pending.",
+    "build": "Offline sdist/wheel PASS; fresh-wheel dependency fetch failed on network access; retry running"
   },
   "current_code_revision": {
-    "base_commit": "5718510",
-    "working_tree": "codex/atomic-cash-admission"
+    "base_commit": "e7037bf",
+    "working_tree": "codex/full-competition-market-data"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -148,9 +149,11 @@
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
     "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; initial flat account reconciliation is verified; closed one-side purchase proof is locally tested; full traded-account ledger and integrated order lifecycle proof remain incomplete",
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
-    "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible"
+    "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible",
+    "Current tournament catalogue adds documented thumbnailUrl; parser follow-up validated locally. Live full-catalog GET timed out; synthetic 237-market stream proof is not live coverage acceptance."
   ],
   "next_independent_tasks": [
+    "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
     "Integrate production startup recovery, risk/scenario controls and final dispatch gates using atomic cash admission",
     "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
     "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
@@ -158,7 +161,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-01T21:57:31.572000+00:00",
+  "updated_at": "2026-10-02T00:26:30.267190+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -174,7 +177,8 @@
       "polymarket": 403
     },
     "shadow_ready": false,
-    "policy": "synthetic validation policy; mappings hard disabled"
+    "policy": "synthetic validation policy; mappings hard disabled",
+    "maintenance_scheduled_runs_verified": true
   },
   "live_stream_evidence": {
     "date": "2026-10-01",
@@ -791,5 +795,31 @@
       "susq_quote_present": false
     },
     "scheduled_rate_window_acceptance_pending": true
+  },
+  "full_competition_market_data": {
+    "registry_markets": 237,
+    "registry_canonical_keys": 233,
+    "missing_election_date_keys": 4,
+    "catalog_page_limit": 100,
+    "socket_topics_per_shard": 25,
+    "synthetic_full_catalog_initialized": true,
+    "credential_loads_per_probe": 1,
+    "live_catalog_reported_total": 237,
+    "live_full_catalog_acceptance": false,
+    "current_schema_thumbnail_verified": true,
+    "gap_requires_rest_recovery": true,
+    "network_order_authority": false,
+    "continuous_capture_integrated": false,
+    "live_api_observation": "Authenticated first page reports total 237; thumbnailUrl is in current official schema. Subsequent full-catalog diagnostic timed out. Existing worker remains prior release."
+  },
+  "first_live_run_limits": {
+    "maximum_order_notional": "100",
+    "maximum_gross_exposure": "1000",
+    "currency": "SUSQies",
+    "scope": "all Susquehanna competition markets combined",
+    "user_selected": true,
+    "include_positions_orders_and_reserved_costs": true,
+    "launch_requires_passed_operating_checks": true,
+    "normal_live_limit_increase_authorized": false
   }
 }

@@ -1,0 +1,311 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+
+from susqali.adapters.streaming import StreamError
+from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.adapters.susq.competition_stream import run_competition_stream
+from susqali.adapters.susq.readonly import TournamentMarketDetail
+from susqali.adapters.susq.realtime import RealtimeSession
+from susqali.operations.secrets import ApiCredential
+from tests.unit.test_susq_multiplex import mux
+from tests.unit.test_susq_realtime import session_payload
+from tests.unit.test_susq_stream import TID, batch, state
+
+
+async def fast_sleep(duration: float) -> None:
+    await asyncio.sleep(0.02 if duration == 20 else 0.001)
+
+
+class Socket:
+    def __init__(self, fault: str | None = None) -> None:
+        self.queue: asyncio.Queue[str] = asyncio.Queue()
+        self.fault = fault
+        self.sent: list[dict[str, Any]] = []
+
+    async def send(self, raw: str) -> None:
+        item = json.loads(raw)
+        self.sent.append(item)
+        if item["event"] == "heartbeat" and self.fault == "heartbeat":
+            return
+        reply = {
+            "topic": item["topic"],
+            "ref": item["ref"],
+            "event": "phx_reply",
+            "payload": {"status": "ok"},
+        }
+        if item["event"] == "phx_join":
+            if self.fault == "rejected":
+                reply["payload"] = {"status": "error", "reason": "private-server-body"}
+            elif self.fault == "wrong_scope":
+                reply["topic"] = "realtime:tournament:wrong:market:318"
+            elif self.fault == "unknown_ref":
+                reply["ref"] = "unknown"
+            elif self.fault == "no_reply":
+                return
+            elif self.fault == "message":
+                reply["event"] = "account_batch"
+            elif self.fault == "early":
+                reply = {
+                    "event": "broadcast",
+                    "topic": item["topic"],
+                    "payload": {"event": "market_batch", "payload": batch()},
+                }
+            elif self.fault == "bad_topic":
+                self.queue.put_nowait(json.dumps(reply))
+                reply = {
+                    "event": "broadcast",
+                    "topic": "realtime:other:318",
+                    "payload": {"event": "market_batch", "payload": batch()},
+                }
+        self.queue.put_nowait(json.dumps(reply, default=float))
+
+    async def recv(self) -> str:
+        return await self.queue.get()
+
+
+class Connector:
+    def __init__(self, fault: str | None = None) -> None:
+        self.fault = fault
+        self.sockets: list[Socket] = []
+
+    @asynccontextmanager
+    async def __call__(self, url: str, headers: dict[str, str]) -> AsyncIterator[Socket]:
+        assert headers == {} and url.startswith("wss://")
+        if self.fault == "connect":
+            raise OSError("private-connect-error")
+        socket = Socket(self.fault)
+        self.sockets.append(socket)
+        yield socket
+
+
+def arguments(repo_root: Path) -> dict[str, Any]:
+    subject = mux(repo_root)
+    catalog = TournamentCatalog("midterm-elections", tuple(subject.markets.values()), 1)
+    first = state(repo_root).detail
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        row = subject.markets[identifier]
+        return replace(
+            first,
+            market_id=row.market_id,
+            exchanges=(replace(first.exchanges[0], exchange_id=row.exchanges[0].exchange_id),),
+        )
+
+    return dict(
+        credential=ApiCredential("synthetic"),
+        catalog=catalog,
+        tournament_id=TID,
+        session_loader=lambda c: RealtimeSession.parse(json.dumps(session_payload()).encode()),
+        detail_loader=detail,
+        clock=lambda: datetime(2026, 10, 1, 12, tzinfo=UTC),
+        duration_seconds=1,
+        sleeper=fast_sleep,
+    )
+
+
+def test_two_markets_share_socket_token_and_keep_receiving_while_refreshing(
+    repo_root: Path,
+) -> None:
+    options = arguments(repo_root)
+    connector = Connector()
+    observations: list[TournamentMarketDetail] = []
+    invalid: list[str] = []
+    sent = False
+
+    def observe(book: Any, at: datetime) -> None:
+        nonlocal sent
+        observations.append(book.detail)
+        if not sent and book.detail.market_id.value == "318":
+            sent = True
+            raw = batch()
+            connector.sockets[0].queue.put_nowait(
+                json.dumps(
+                    {
+                        "topic": f"realtime:tournament:{TID}:market:318",
+                        "event": "broadcast",
+                        "payload": {"event": "market_batch", "payload": raw},
+                    },
+                    default=float,
+                )
+            )
+
+    result = asyncio.run(
+        run_competition_stream(
+            **options, connector=connector, on_book=observe, on_invalidate=invalid.append
+        )
+    )
+    assert result["initialization_complete"] and result["subscribed_markets"] == 2
+    assert result["updates"] == 1 and not result["failed_market_ids"]
+    assert len(connector.sockets) == 1
+    assert {b.market_id.value for b in observations} == {"318", "319"}
+    assert set(invalid) == {"318", "319"}
+    assert any(m["event"] == "heartbeat" for m in connector.sockets[0].sent)
+    assert not result["order_submission_available"] and not result["shadow_ready"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "rejected",
+        "wrong_scope",
+        "unknown_ref",
+        "message",
+        "early",
+        "bad_topic",
+        "heartbeat",
+        "connect",
+        "detail",
+    ],
+)
+def test_faults_invalidate_shard_and_never_leak_private_errors(repo_root: Path, fault: str) -> None:
+    options = arguments(repo_root)
+    if fault == "detail":
+
+        def fail(identifier: str) -> TournamentMarketDetail:
+            raise ValueError("private-detail-body")
+
+        options["detail_loader"] = fail
+    invalid: list[str] = []
+    result = asyncio.run(
+        run_competition_stream(**options, connector=Connector(fault), on_invalidate=invalid.append)
+    )
+    assert result["failed_market_ids"] == ["318", "319"]
+    assert set(invalid) == {"318", "319"}
+    assert "private" not in json.dumps(result)
+
+
+def test_near_expiry_token_is_rejected_before_opening_socket(repo_root: Path) -> None:
+    options = arguments(repo_root)
+    options["clock"] = lambda: datetime(2026, 10, 1, 15, tzinfo=UTC)
+    connector = Connector()
+    with pytest.raises(StreamError, match="near_expiry"):
+        asyncio.run(run_competition_stream(**options, connector=connector))
+    assert not connector.sockets
+
+
+def test_full_237_market_catalog_is_initialized_with_bounded_shared_sockets(
+    repo_root: Path,
+) -> None:
+    options = arguments(repo_root)
+    template = options["catalog"].markets[0]
+    rows = tuple(
+        replace(
+            template,
+            market_id=type(template.market_id)(str(i)),
+            exchanges=(
+                replace(template.exchanges[0], exchange_id=type(template.market_id)(str(1000 + i))),
+            ),
+        )
+        for i in range(1, 238)
+    )
+    options["catalog"] = TournamentCatalog("midterm-elections", rows, 3)
+    prototype = state(repo_root).detail
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        row = rows[int(identifier) - 1]
+        return replace(
+            prototype,
+            market_id=row.market_id,
+            exchanges=(replace(prototype.exchanges[0], exchange_id=row.exchanges[0].exchange_id),),
+        )
+
+    options["detail_loader"] = detail
+    calls: list[ApiCredential] = []
+    original = cast(Callable[[ApiCredential], RealtimeSession], options["session_loader"])
+
+    def token(credential: ApiCredential) -> RealtimeSession:
+        calls.append(credential)
+        return original(credential)
+
+    options["session_loader"] = token
+    connector = Connector()
+    result = asyncio.run(run_competition_stream(**options, connector=connector))
+    assert result["initialization_complete"] and result["initialized_markets"] == 237
+    assert result["subscribed_markets"] == 237 and len(connector.sockets) == 10
+    assert len(calls) == 1
+    assert all(sum(m["event"] == "phx_join" for m in s.sent) <= 25 for s in connector.sockets)
+
+
+def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) -> None:
+    async def run() -> dict[str, object]:
+        options = arguments(repo_root)
+        loader = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+        connector = Connector()
+        loop = asyncio.get_running_loop()
+        released = Event()
+        reads: list[str] = []
+
+        def detail(identifier: str) -> TournamentMarketDetail:
+            reads.append(identifier)
+            if identifier == "318" and reads.count(identifier) == 1:
+                raw = json.dumps(
+                    {
+                        "topic": f"realtime:tournament:{TID}:market:318",
+                        "event": "broadcast",
+                        "payload": {
+                            "event": "market_batch",
+                            "payload": {
+                                "delivery": {"revision": 2, "previousRevision": 1},
+                                "resyncRequired": True,
+                            },
+                        },
+                    }
+                )
+                loop.call_soon_threadsafe(connector.sockets[0].queue.put_nowait, raw)
+                assert released.wait(1)
+            return loader(identifier)
+
+        options["detail_loader"] = detail
+        result = await run_competition_stream(
+            **options, connector=connector, on_invalidate=lambda identifier: released.set()
+        )
+        assert reads.count("318") == 2
+        return result
+
+    assert asyncio.run(run())["initialization_complete"]
+
+
+def test_subscription_timeout_fails_closed(
+    repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counter = 0
+
+    def monotonic() -> float:
+        nonlocal counter
+        counter += 1
+        return float(counter)
+
+    monkeypatch.setattr(
+        "susqali.adapters.susq.competition_stream.time", SimpleNamespace(monotonic=monotonic)
+    )
+    result = asyncio.run(
+        run_competition_stream(**arguments(repo_root), connector=Connector("no_reply"))
+    )
+    assert result["failed_market_ids"] == ["318", "319"]
+
+
+def test_default_detail_reader_uses_scoped_rest(
+    repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    options = arguments(repo_root)
+    loader = cast(Callable[[str], TournamentMarketDetail], options.pop("detail_loader"))
+    calls: list[tuple[str, str]] = []
+
+    def scoped(transport: Any, slug: str, identifier: str, title: str) -> TournamentMarketDetail:
+        calls.append((slug, identifier))
+        return loader(identifier)
+
+    monkeypatch.setattr("susqali.adapters.susq.competition_stream.scoped_detail", scoped)
+    result = asyncio.run(run_competition_stream(**options, connector=Connector()))
+    assert result["initialization_complete"]
+    assert calls == [("midterm-elections", "318"), ("midterm-elections", "319")]

@@ -1,0 +1,213 @@
+"""Bounded, shared-credential whole-tournament stream; no trading transport."""
+
+import asyncio
+import json
+import time
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+
+from websockets.exceptions import WebSocketException
+
+from susqali.adapters.streaming import (
+    ConnectFactory,
+    StreamError,
+    connect_readonly,
+    message_object,
+    utc_now,
+    validate_duration,
+)
+from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.adapters.susq.http import TournamentReadTransport
+from susqali.adapters.susq.multiplex import TournamentMultiplexer
+from susqali.adapters.susq.readonly import TournamentMarketDetail
+from susqali.adapters.susq.realtime import RealtimeSession, mint_realtime_session
+from susqali.adapters.susq.stream import TournamentStreamState, scoped_detail
+from susqali.operations.secrets import ApiCredential
+
+BookObserver = Callable[[TournamentStreamState, datetime], None]
+MarketInvalidation = Callable[[str], None]
+
+
+async def run_competition_stream(
+    credential: ApiCredential,
+    catalog: TournamentCatalog,
+    tournament_id: str,
+    *,
+    duration_seconds: int = 300,
+    connector: ConnectFactory = connect_readonly,
+    session_loader: Callable[[ApiCredential], RealtimeSession] = mint_realtime_session,
+    detail_loader: Callable[[str], TournamentMarketDetail] | None = None,
+    on_book: BookObserver = lambda state, at: None,
+    on_invalidate: MarketInvalidation = lambda identifier: None,
+    clock: Callable[[], datetime] = utc_now,
+    sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> dict[str, object]:
+    """Join bounded socket shards and bootstrap books through one read budget.
+
+    Receiver/heartbeat tasks run while REST requests wait. Quiet markets are
+    refreshed every five minutes, not falsely marked fresh at receipt. Trading
+    callers still need a fresh authoritative book before submitting an order.
+    This bounded acceptance probe deliberately has no reconnect promotion or
+    financial authority; a failed shard stays invalid until the next invocation.
+    """
+    validate_duration(duration_seconds)
+    mux = TournamentMultiplexer(catalog, tournament_id)
+    session = await asyncio.to_thread(session_loader, credential)
+    if (session.expires_at - clock()).total_seconds() <= duration_seconds + 60:
+        raise StreamError("competition_token_near_expiry")
+    transport = TournamentReadTransport(credential)
+    read_detail = detail_loader or (
+        lambda identifier: scoped_detail(
+            transport, catalog.slug, identifier, mux.markets[identifier].title
+        )
+    )
+    initialized: set[str] = set()
+    subscribed: set[str] = set()
+    failed: set[str] = set()
+    updates = 0
+
+    async def shard(ids: tuple[str, ...]) -> None:
+        nonlocal updates
+        joined: set[str] = set()
+        generations = dict.fromkeys(ids, 0)
+        refresh_at = dict.fromkeys(ids, 0.0)
+        pending: dict[str, str] = {}
+        heartbeat_ref: str | None = None
+
+        def invalidate(identifier: str) -> None:
+            generations[identifier] += 1
+            on_invalidate(identifier)
+
+        try:
+            async with asyncio.timeout(duration_seconds):
+                async with connector(session.websocket_url(), {}) as ws:
+
+                    async def subscribe() -> None:
+                        for index, identifier in enumerate(ids, 1):
+                            join = session.join(tournament_id, identifier)
+                            join["ref"] = join["join_ref"] = str(index)
+                            pending[str(index)] = identifier
+                            await ws.send(json.dumps(join))
+                            await sleeper(0.1)
+                        until = time.monotonic() + 10
+                        while pending and time.monotonic() < until:
+                            await sleeper(0.1)
+                        if pending:
+                            raise StreamError("competition_subscription_timeout")
+
+                    async def receive() -> None:
+                        nonlocal heartbeat_ref, updates
+                        while True:
+                            item = message_object(await ws.recv())
+                            topic, ref, payload = (
+                                item.get("topic"),
+                                item.get("ref"),
+                                item.get("payload"),
+                            )
+                            if item.get("event") == "phx_reply":
+                                if not isinstance(payload, dict) or payload.get("status") != "ok":
+                                    raise StreamError("competition_subscription_rejected")
+                                if (
+                                    heartbeat_ref is not None
+                                    and topic == "phoenix"
+                                    and ref == heartbeat_ref
+                                ):
+                                    heartbeat_ref = None
+                                    continue
+                                if not isinstance(ref, str) or ref not in pending:
+                                    raise StreamError("competition_reply_unexpected")
+                                identifier = pending[ref]
+                                if topic != session.join(tournament_id, identifier)["topic"]:
+                                    raise StreamError("competition_reply_scope_mismatch")
+                                del pending[ref]
+                                joined.add(identifier)
+                                subscribed.add(identifier)
+                                continue
+                            if (
+                                item.get("event") != "broadcast"
+                                or not isinstance(topic, str)
+                                or not isinstance(payload, dict)
+                            ):
+                                raise StreamError("competition_message_unexpected")
+                            identifier = topic.rsplit(":", 1)[-1]
+                            if identifier not in joined:
+                                raise StreamError("competition_message_before_subscription")
+                            state = mux.broadcast(topic, payload)
+                            updates += 1
+                            if state is None or state.resync_required:
+                                invalidate(identifier)
+                            else:
+                                on_book(state, clock())
+
+                    async def refresh() -> None:
+                        while True:
+                            for identifier in ids:
+                                state = mux.states.get(identifier)
+                                if identifier not in joined or (
+                                    state is not None
+                                    and not state.resync_required
+                                    and time.monotonic() < refresh_at[identifier]
+                                ):
+                                    continue
+                                generation = generations[identifier]
+                                detail = await asyncio.to_thread(read_detail, identifier)
+                                if generation != generations[identifier]:
+                                    continue  # A newer gap arrived during this REST read.
+                                state = mux.snapshot(detail)
+                                initialized.add(identifier)
+                                refresh_at[identifier] = time.monotonic() + 300
+                                on_book(state, clock())
+                            await sleeper(0.1)
+
+                    async def heartbeat() -> None:
+                        nonlocal heartbeat_ref
+                        reference = len(ids)
+                        while True:
+                            await sleeper(20)
+                            if heartbeat_ref is not None:
+                                raise StreamError("competition_heartbeat_unacknowledged")
+                            reference += 1
+                            heartbeat_ref = str(reference)
+                            await ws.send(
+                                json.dumps(
+                                    {
+                                        "topic": "phoenix",
+                                        "event": "heartbeat",
+                                        "payload": {},
+                                        "ref": heartbeat_ref,
+                                    }
+                                )
+                            )
+
+                    try:
+                        async with asyncio.TaskGroup() as group:
+                            group.create_task(subscribe())
+                            group.create_task(receive())
+                            group.create_task(refresh())
+                            group.create_task(heartbeat())
+                    except* (ValueError, OSError, WebSocketException):
+                        failed.update(ids)
+        except TimeoutError:
+            pass
+        except (ValueError, OSError, WebSocketException):
+            failed.update(ids)
+        finally:
+            for identifier in ids:
+                on_invalidate(identifier)
+
+    async with asyncio.TaskGroup() as group:
+        for ids in mux.shards():
+            group.create_task(shard(ids))
+    return {
+        "event": "competition_stream_probe_completed",
+        "catalog_markets": len(catalog.markets),
+        "socket_shards": len(mux.shards()),
+        "subscribed_markets": len(subscribed),
+        "initialized_markets": len(initialized),
+        "failed_market_ids": sorted(failed),
+        "updates": updates,
+        "initialization_complete": len(initialized) == len(catalog.markets) and not failed,
+        "mapping_approved": False,
+        "order_submission_available": False,
+        "shadow_ready": False,
+    }

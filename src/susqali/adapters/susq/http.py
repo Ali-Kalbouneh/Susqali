@@ -128,6 +128,24 @@ def tournament_url(
         if cursor is not None:
             query["cursor"] = cursor
         return base + "?" + urlencode(query)
+    if endpoint is TournamentEndpoint.MARKETS:
+        if (
+            market_id is not None
+            or tournament_id is not None
+            or (
+                cursor is not None
+                and (
+                    not isinstance(cursor, str)
+                    or not 1 <= len(cursor) <= 2048
+                    or any(ord(c) < 32 or ord(c) > 126 for c in cursor)
+                )
+            )
+        ):
+            raise PublicReadError("invalid_catalog_request")
+        query = {"limit": "100"}
+        if cursor is not None:
+            query["cursor"] = cursor
+        return base + "/markets?" + urlencode(query)
     if tournament_id is not None or cursor is not None:
         raise PublicReadError("unexpected_history_parameters")
     if endpoint is TournamentEndpoint.MARKET_DETAIL:
@@ -138,9 +156,7 @@ def tournament_url(
         raise PublicReadError("unexpected_tournament_market")
     if endpoint is TournamentEndpoint.INFO:
         return base
-    return base + (
-        "/markets?limit=100" if endpoint is TournamentEndpoint.MARKETS else "/portfolio/positions"
-    )
+    return base + "/portfolio/positions"
 
 
 @dataclass(frozen=True, slots=True)

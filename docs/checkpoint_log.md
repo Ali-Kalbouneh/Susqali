@@ -1905,3 +1905,43 @@ restarts; that does not imply healthy feeds or shadow readiness. Continue source
 gap/control diagnosis and production startup/dispatch gating.
 
 Official source: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.unit.xml
+
+## 2026-10-01 — MICRO-DATA-09: full competition discovery and shared stream probe
+
+Implement complete bounded tournament catalogue reads and a read-only
+probe-competition CLI, optionally probing all discovered market topics. Validate
+all pages and reject duplicate IDs/exchanges, cursor cycles, changing totals,
+oversized catalogues and incomplete termination. The competition watchlist covers
+all 237 registry entries without approving reference exceptions; four rows retain
+unavailable canonical keys because their election date is absent.
+
+Add independent per-topic state and a shared-credential 25-topic socket probe.
+REST bootstrap/recovery runs alongside receiving and heartbeats. Gaps remain
+latched until a valid REST recovery, including when another gap arrives while a
+read is in flight. Subscription, heartbeat, scope, malformed message and REST
+failures invalidate the affected shard. Token expiry is checked before connecting.
+No order transport, financial authority, production capture or model promotion
+is introduced.
+
+Fix current live catalogue parsing: thumbnailUrl is present in the official
+schema and authenticated response. Validate/discard it, retaining legacy replay
+compatibility and rejecting arbitrary new fields. An authenticated first page
+reports 237 contracts. A later full catalogue diagnostic hit a 10-second read
+timeout; live full-catalog/stream acceptance remains incomplete. A diagnostic
+used the previous installed release, not this new artifact.
+
+Verification: scripts/check.py PASS, 1,751 tests, 95.53% branch-aware aggregate
+coverage, strict mypy on 187 files, Ruff, secret/config/mapping checks and unchanged
+frozen replay. Catalogue and multiplexer modules 100%; shared stream 99.38%.
+Simulated 237-market initialization uses ten sockets and one token load. Failure
+tests include a gap during a REST read and shard invalidation. Offline sdist/wheel
+build PASS; fresh-wheel dependency installation failed on network access and
+requires retry/CI verification before deployment.
+
+PR #17 merged e7037bf after both exact dafa75f CI checks passed. Existing AWS
+maintenance now reports successful repeated timer runs with the corrected rate
+window. Capture remains on 253148f; unhealthy feeds and zero live authority remain
+visible. No live orders, infrastructure deployment or resource creation occurred.
+
+Next: live full-market acceptance, durable shared capture/reference feeds, then
+the connected risk/order/account path under explicit small spending limits.

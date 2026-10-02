@@ -13,8 +13,11 @@ from susqali.adapters.kalshi.discovery import KalshiDiscoveryError
 from susqali.adapters.polymarket.discovery import PolymarketDiscoveryError
 from susqali.adapters.public_http import PublicHttpTransport, PublicReadError
 from susqali.adapters.streaming import StreamError, utc_now
+from susqali.adapters.susq.catalog import read_tournament_catalog
+from susqali.adapters.susq.competition_stream import run_competition_stream
 from susqali.adapters.susq.http import TournamentReadTransport
 from susqali.adapters.susq.readonly import SusqContractError
+from susqali.adapters.susq.realtime import tournament_identity
 from susqali.app.account_probe import probe_account
 from susqali.app.capture import capture_live
 from susqali.app.captured_shadow import replay_captured
@@ -25,6 +28,7 @@ from susqali.app.streams import probe_streams
 from susqali.execution.intent_store import IntentStoreError, SQLiteIntentStore
 from susqali.execution.state_store import SQLiteStateStore, StateStoreError
 from susqali.operations.capture_markets import load_capture_markets
+from susqali.operations.competition_markets import competition_coverage, load_competition_markets
 from susqali.operations.config import ConfigurationError, load_config
 from susqali.operations.health import check_health
 from susqali.operations.research_config import load_research_config
@@ -68,6 +72,15 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--verify-purchases", action="store_true")
     account.add_argument("--intents", type=Path, help="Join purchases to a private intent journal")
     account.add_argument("--state", type=Path)
+    catalog = commands.add_parser(
+        "probe-competition", help="Check every Susquehanna competition market"
+    )
+    catalog.add_argument("--secret-name", default="proj/Susqali")
+    catalog.add_argument("--profile", default="Susqali")
+    catalog.add_argument("--region", default="us-east-2")
+    catalog.add_argument("--instance-role", action="store_true")
+    catalog.add_argument("--stream", action="store_true")
+    catalog.add_argument("--duration", type=int, default=300)
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
     rules.add_argument("--secret-name", default="proj/Susqali")
@@ -164,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             result.update(check_health(args.directory, at=utc_now()))
             print(json.dumps(result, sort_keys=True))
             return 0 if result["healthy"] else 2
-        elif args.command in ("probe-account", "probe-rules"):
+        elif args.command in ("probe-account", "probe-rules", "probe-competition"):
             if args.command == "probe-account" and (
                 (
                     (args.reconcile_initial or args.verify_purchases)
@@ -184,7 +197,24 @@ def main(argv: list[str] | None = None) -> int:
                 field_name="Susquehanna_API_KEY_ID",
             )
             reader = TournamentReadTransport(credential)
-            if args.command == "probe-account":
+            if args.command == "probe-competition":
+                competition_catalog = read_tournament_catalog(reader, "midterm-elections")
+                result.update(
+                    competition_coverage(
+                        competition_catalog,
+                        load_competition_markets(),
+                    )
+                )
+                if args.stream:
+                    result["stream"] = asyncio.run(
+                        run_competition_stream(
+                            credential,
+                            competition_catalog,
+                            tournament_identity(credential, "midterm-elections"),
+                            duration_seconds=args.duration,
+                        )
+                    )
+            elif args.command == "probe-account":
                 result.update(
                     probe_account(
                         reader,
