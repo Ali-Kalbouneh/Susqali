@@ -2106,3 +2106,28 @@ yet connected. This module has no network implementation or CLI entry point.
 Whole-market continuity observation remains pending. No live orders were sent.
 Next: complete production gate and transport wiring, supported account lifecycle
 and connected shadow acceptance before the canary gate.
+
+## MICRO-EXEC-HTTP-TRANSPORT — 2026-10-01
+
+Implement a fixed-host, single-attempt POST transport bound to one original
+tournament BUY limit command under the 100-SUSQie order cap. Require an explicit
+just-before-send authorization callback, reject modified request bytes and
+redirects, and bound timeout/response size. Reserve request capacity without
+waiting for a rate window or another reader lock, avoiding stale queued sends.
+HTTP errors discard private bodies; 429 applies cooldown; no automatic retry.
+No production CLI or live runtime is wired to this transport.
+
+Current official public /orders schema and bearer auth were rechecked through
+SSM a8eb14f0-ff39-4e4b-b60a-3ee69551999e. No authenticated order endpoint was
+called. PR #24 merged 9a0ba0e after both exact eb66f6c CI checks passed.
+
+Verification: 1,897 tests PASS; strict mypy on 201 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.67%. Offline build and fresh
+installed-wheel smoke PASS. Twenty-five added cases cover byte/scope binding,
+preflight refusal, locked/saturated/cooling budgets, HTTP/network/size failures
+and coordinator-to-HTTP receipt handling with a synthetic opener.
+
+Leaderboard monitoring remains active (SSM e67c6688-d833-46cb-a407-97b30d2e9137),
+628 ranked participants and this account unranked at 03:06 UTC. Whole-market
+continuity observation is pending. Production strategy/feed/mapping/account
+gates and connected shadow acceptance remain unfinished. No orders were sent.

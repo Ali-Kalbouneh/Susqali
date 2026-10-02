@@ -42,6 +42,25 @@ class ReadBudget:
         with self.lock:
             self.blocked_until = max(self.blocked_until, self.clock() + 60)
 
+    def try_reserve(self) -> bool:
+        """Reserve immediately or refuse; order sends must not wait until stale.
+
+        A GET may hold this lock while waiting for its next window. Do not block
+        behind it. Count writes conservatively in this same process-local budget.
+        """
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            now = self.clock()
+            while self.requests and self.requests[0] <= now - 60:
+                self.requests.popleft()
+            if now < self.blocked_until or len(self.requests) >= 80:
+                return False
+            self.requests.append(now)
+            return True
+        finally:
+            self.lock.release()
+
 
 _LOCK = threading.Lock()
 _BUDGETS: dict[str, ReadBudget] = {}

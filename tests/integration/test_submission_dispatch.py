@@ -2,11 +2,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 from threading import Barrier
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from susqali.adapters.public_http import PublicResponse
+from susqali.adapters.susq.budget import ReadBudget
+from susqali.adapters.susq.order_transport import TournamentOrderTransport
 from susqali.adapters.susq.readonly import _load
 from susqali.domain.values import Identifier
 from susqali.execution.dispatch import (
@@ -19,15 +22,51 @@ from susqali.execution.orders import OrderStatus
 from susqali.execution.recovery import recover_known_order
 from susqali.execution.state_store import AccountSnapshot, SQLiteStateStore
 from susqali.execution.susq_orders import PreparedHttpRequest
+from susqali.operations.secrets import ApiCredential
 from susqali.storage.source import exact_json
 from tests.contract.test_susq_receipts import response
 from tests.integration.test_atomic_cash_admission import AT, admit, prepare
 from tests.integration.test_durable_order_recovery import CHECKED, WitnessReader
 from tests.unit.test_purchase_ledger import OBSERVED, seed
+from tests.unit.test_tournament_transport import Reply
 
 
 def allow(*args: object) -> None:
     """Simulation only; no production authorization is implied."""
+
+
+def test_coordinator_uses_bound_http_transport_after_durable_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, account = prepare(tmp_path / "shared.sqlite3")
+    saved = admit(store, account)
+    monkeypatch.setattr(
+        "susqali.adapters.susq.order_transport.read_budget", lambda _: ReadBudget(clock=lambda: 1)
+    )
+    calls = 0
+
+    def authorize() -> bool:
+        current = store.latest(saved.state.order_id)
+        return current is not None and current.state.status is OrderStatus.SUBMITTED
+
+    def open_request(request: Any, *, timeout: int) -> Reply:
+        nonlocal calls
+        assert authorize() and request.get_method() == "POST"
+        assert request.full_url == "https://sig.thesuper.market/api/v1/orders"
+        calls += 1
+        return Reply(exact_json(response()).encode())
+
+    monkeypatch.setattr(
+        "urllib.request.build_opener", lambda *_: SimpleNamespace(open=open_request)
+    )
+    transport = TournamentOrderTransport(
+        ApiCredential("synthetic-http"), saved.command, authorize, clock=lambda: AT
+    )
+    result = dispatch_reserved_submission(
+        store, saved.state.order_id, gate=allow, send=transport, clock=lambda: AT
+    )
+    assert calls == 1 and result.state.status is OrderStatus.UNKNOWN
+    assert result.placement_receipt is not None and result.cash_admission == saved.cash_admission
 
 
 def test_claim_is_committed_before_transport_and_receipt_requires_reconciliation(
