@@ -18,6 +18,7 @@ from susqali.adapters.susq.account_retry import RetryingAccountReads
 from susqali.adapters.susq.catalog import read_tournament_catalog
 from susqali.adapters.susq.competition_stream import run_competition_stream
 from susqali.adapters.susq.http import TournamentReadTransport
+from susqali.adapters.susq.prices import read_competition_prices
 from susqali.adapters.susq.readonly import SusqContractError
 from susqali.adapters.susq.realtime import SusqRealtimeError, tournament_identity
 from susqali.app.account_probe import probe_account
@@ -109,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     catalog.add_argument("--region", default="us-east-2")
     catalog.add_argument("--instance-role", action="store_true")
     catalog.add_argument("--stream", action="store_true")
+    catalog.add_argument(
+        "--prices", action="store_true", help="Check tournament-scoped bulk prices"
+    )
     catalog.add_argument("--duration", type=int, default=300)
     rules = commands.add_parser("probe-rules", help="Fresh identity/rule checks without approval")
     rules.add_argument("--market-id", action="append", dest="market_ids")
@@ -269,6 +273,19 @@ def main(argv: list[str] | None = None) -> int:
                         load_competition_markets(),
                     )
                 )
+                if args.prices:
+                    prices = read_competition_prices(
+                        reader,
+                        competition_catalog,
+                        tournament_identity(credential, "midterm-elections"),
+                    )
+                    result["discovery_prices"] = {
+                        "exchanges": len(prices),
+                        "batches": (len(prices) + 99) // 100,
+                        "two_sided": sum(p.bid is not None and p.ask is not None for p in prices),
+                        "execution_depth_verified": False,
+                        "source_freshness_verified": False,
+                    }
                 if args.stream:
                     stream_result = asyncio.run(
                         run_competition_stream(

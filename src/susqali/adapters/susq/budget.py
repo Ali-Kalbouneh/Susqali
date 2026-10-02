@@ -1,6 +1,5 @@
 """Shared process-local read budget with documented 60-second 429 cooldown."""
 
-import hashlib
 import threading
 import time
 from collections import deque
@@ -18,25 +17,29 @@ class ReadBudget:
     requests: deque[float] = field(default_factory=deque, repr=False)
     blocked_until: float = 0
 
-    def wait(self) -> None:
+    def wait(self, *, market_data: bool = False) -> None:
         # Reserve headroom beneath the documented 100-read/minute standard-key budget.
-        with self.lock:
-            now = self.clock()
-            while self.requests and self.requests[0] <= now - 60:
-                self.requests.popleft()
-            delay = max(
-                0,
-                self.blocked_until - now,
-                self.requests[0] + 60 - now if len(self.requests) >= 80 else 0,
-            )
-            if delay:
-                self.sleeper(min(60, delay))
+        if type(market_data) is not bool:
+            raise RuntimeError("read_budget_policy_invalid")
+        limit = 64 if market_data else 80
+        while True:
+            with self.lock:
                 now = self.clock()
                 while self.requests and self.requests[0] <= now - 60:
                     self.requests.popleft()
-                if now < self.blocked_until or len(self.requests) >= 80:
-                    raise RuntimeError("read_budget_clock_or_wait_failure")
-            self.requests.append(now)
+                delay = max(
+                    0,
+                    self.blocked_until - now,
+                    self.requests[0] + 60 - now if len(self.requests) >= limit else 0,
+                )
+                if not delay:
+                    self.requests.append(now)
+                    return
+            # Never hold the reservation lock across a sleep. Account reads can
+            # use the reserved headroom; send gates can promptly refuse capacity.
+            self.sleeper(min(60, delay))
+            if self.clock() <= now:
+                raise RuntimeError("read_budget_clock_or_wait_failure")
 
     def cooldown(self) -> None:
         with self.lock:
@@ -45,8 +48,8 @@ class ReadBudget:
     def try_reserve(self) -> bool:
         """Reserve immediately or refuse; order sends must not wait until stale.
 
-        A GET may hold this lock while waiting for its next window. Do not block
-        behind it. Count writes conservatively in this same process-local budget.
+        Do not block behind another reservation. Count writes conservatively in
+        this same process-local budget.
         """
         if not self.lock.acquire(blocking=False):
             return False
@@ -62,14 +65,13 @@ class ReadBudget:
             self.lock.release()
 
 
-_LOCK = threading.Lock()
-_BUDGETS: dict[str, ReadBudget] = {}
+_SHARED_BUDGET = ReadBudget()
 
 
 def read_budget(credential: ApiCredential) -> ReadBudget:
-    # No credential values are retained as dictionary keys or emitted to logs.
-    identity = hashlib.sha256(credential.value.encode()).hexdigest()
-    with _LOCK:
-        if identity not in _BUDGETS:
-            _BUDGETS[identity] = ReadBudget()
-        return _BUDGETS[identity]
+    # The venue limits the account, not each key. Conservatively share one
+    # process budget even when different keys are used; retain no key material.
+    # Separate processes still require an external shared limiter.
+    if not isinstance(credential, ApiCredential):
+        raise RuntimeError("read_budget_credential_invalid")
+    return _SHARED_BUDGET

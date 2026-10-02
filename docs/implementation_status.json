@@ -63,7 +63,8 @@
     "MICRO-EXEC-CANARY-FINANCIAL-RECHECK",
     "MICRO-EXEC-UNSENT-RESOLUTION",
     "MICRO-EXEC-CANARY-RUNTIME",
-    "MICRO-EXEC-DECISION-RECORDING"
+    "MICRO-EXEC-DECISION-RECORDING",
+    "MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES"
   ],
   "completed_macro_checkpoints": [
     {
@@ -109,20 +110,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2095,
-    "coverage_percent": "95.50",
+    "tests_passed": 2121,
+    "coverage_percent": "95.53",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 223,
+    "type_checked_files": 225,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Decision-recording CI pending; PR #35 exact ce79165 both CI runs passed (37057283669, 37057317900); merged 6c6ebc4",
-    "build": "Decision-recording offline build and clean installed-wheel smoke PASS"
+    "remote_ci": "Current production-input changes not committed or remotely checked",
+    "build": "Offline build and clean installed-wheel smoke PASS; locked runtime dependencies installed"
   },
   "current_code_revision": {
-    "base_commit": "6c6ebc4",
-    "working_tree": "codex/canary-audit-wiring",
-    "integrated_commit": "6c6ebc4bf6c897728c5f9a9b863fa513ec1c8cc5"
+    "base_commit": "cc9f09d",
+    "working_tree": "codex/canary-production-inputs",
+    "integrated_commit": "cc9f09df6c0dd4715e7b550dc7f3fd7b1cab3d4f"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -158,15 +159,15 @@
     "Optional Polymarket feature broadcasts produced a condition mismatch in a later pilot and were disabled; unknown condition/token events remain fail-closed",
     "Canonical journals and sanitized source books/batches have verified local archive/restore and adapter replay tests; five-kind source capture passed actual S3 download/restore and process-prefix recovery; control/gap source frames are not yet fully covered",
     "One worker supports at most four selected contracts; no sustained 237-contract feed coverage or multiplexed shared subscription service",
-    "Shared Susquehanna budget is process-local (80 reads per rolling minute); operate one worker per credential; concurrent processes require a shared limiter",
     "Fresh metadata and public rules were checked for two AL-02 party contracts only; scoped Susquehanna rule text and semantic equivalence remain unverified, all registry approvals stay zero",
     "15-minute single-market and three-minute two-market captures restored/replayed identically with no connection failures, but frequent Polymarket resnapshot gaps prevent shadow readiness",
     "Kalshi deltas often have source timestamps slightly ahead of receipt; periodic real-clock evaluation preserves timestamps rather than asserting freshness at receipt",
     "Account reads parse cash, enrollment, positions, orders and fills with exact arithmetic and strict history coverage; initial flat account reconciliation is verified; closed one-side purchase proof is locally tested; full traded-account ledger and integrated order lifecycle proof remain incomplete",
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible",
-    "Current tournament catalogue adds documented thumbnailUrl; parser follow-up validated locally. Live full-catalog GET timed out; synthetic 237-market stream proof is not live coverage acceptance.",
-    "All 237 registry-topic subscriptions acknowledged with 518 updates and zero socket faults in isolated diagnosis. REST bootstrap was disabled there; real full-catalogue/REST startup still times out, and continuous full-market capture is unfinished."
+    "Whole-catalog REST and all 237 socket subscriptions now verified remotely for 180 seconds; zero updates observed, so sustained/reconnect/live trading acceptance remains incomplete",
+    "Susquehanna budget conservatively shares every credential in one process, reserves 16 of 80 rolling-minute slots for account operations; independent processes still require an external shared account limiter",
+    "Bulk discovery prices have neither authoritative freshness nor depth; candidate books still require fresh engine-versioned validation"
   ],
   "next_independent_tasks": [
     "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
@@ -177,7 +178,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T18:55:36.926217+00:00",
+  "updated_at": "2026-10-02T21:04:11.296126+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1032,7 +1033,7 @@
       "whole_system_accepted": false
     }
   },
-  "aws_session_status": "Last read-only startup command completed; subsequent MCP run_script tool lookup failed repeatedly, so no new server check launched",
+  "aws_session_status": "AWS CLI login renewed with user participation; Susqali identity verified in us-east-2; existing worker read-only probes succeeded",
   "safe_socket_reason_counters": {
     "fixed_allowlist_only": true,
     "arbitrary_exception_messages_suppressed": true,
@@ -1058,7 +1059,7 @@
     "remote_acceptance": false,
     "order_submission_available": false,
     "remote_command_id": "f5facc60-468d-40da-a37f-d75753c53ba1",
-    "remote_status": "startup_recovery_or_account_unavailable",
+    "remote_status": "linked_account_fresh; linked_budget_verified_other_live_gates_required",
     "remote_exit_code": 2,
     "staged_revision": "7d88e479036dbc5babb2d0ba794463089bc0250d",
     "active_capture_changed": false
@@ -1090,7 +1091,8 @@
     "public_capture_archival_enabled": false,
     "production_worker_connected": false,
     "rotation_and_long_run_acceptance": false,
-    "live_authority": false
+    "live_authority": false,
+    "integrated_pull_request": 36
   },
   "canary_runtime": {
     "bounded_async_session": true,
@@ -1119,5 +1121,23 @@
     "production_cli_connected": false,
     "live_orders_sent": 0,
     "integrated_pull_request": 34
+  },
+  "production_input_verification": {
+    "region": "us-east-2",
+    "instance": "i-01a732b665c6c4eec",
+    "startup_command": "4f863db0-e59a-4f6f-93aa-4dc1ec93a25a",
+    "feed_command": "80b2b161-3794-48df-be0c-75d63fd1628f",
+    "feed_release": "4c85a34",
+    "duration_seconds": 180,
+    "markets_initialized": 237,
+    "markets_subscribed": 237,
+    "socket_shards": 10,
+    "fault_counts": {},
+    "updates": 0,
+    "sustained_acceptance": false,
+    "bulk_price_execution_authority": false,
+    "budget_scope": "one process, all credentials",
+    "market_read_limit_per_minute": 64,
+    "combined_budget_per_minute": 80
   }
 }

@@ -176,8 +176,11 @@ def tournament_url(
 class TournamentReadTransport:
     credential: ApiCredential = field(repr=False)
 
+    def get_prices(self, exchange_ids: tuple[str, ...], tournament_id: str) -> PublicResponse:
+        return self._get(bulk_prices_url(exchange_ids, tournament_id), market_data=True)
+
     def get_leaderboard(self, slug: str, *, offset: int = 0) -> PublicResponse:
-        return self._get(leaderboard_url(slug, offset=offset))
+        return self._get(leaderboard_url(slug, offset=offset), market_data=True)
 
     def get(
         self,
@@ -189,7 +192,10 @@ class TournamentReadTransport:
         cursor: str | None = None,
     ) -> PublicResponse:
         url = tournament_url(endpoint, slug, market_id, tournament_id=tournament_id, cursor=cursor)
-        return self._get(url)
+        return self._get(
+            url,
+            market_data=endpoint in (TournamentEndpoint.MARKETS, TournamentEndpoint.MARKET_DETAIL),
+        )
 
     def get_order(
         self, order_id: int, *, fills: bool = False, cursor: str | None = None
@@ -207,12 +213,12 @@ class TournamentReadTransport:
     ) -> PublicResponse:
         return self._get(expired_orders_url(tournament_id, exchange_id, cursor))
 
-    def _get(self, url: str) -> PublicResponse:
+    def _get(self, url: str, *, market_data: bool = False) -> PublicResponse:
         if not isinstance(self.credential, ApiCredential):
             raise PublicReadError("invalid_tournament_credential")
         budget = read_budget(self.credential)
         try:
-            budget.wait()
+            budget.wait(market_data=market_data)
         except RuntimeError:
             raise PublicReadError("read_budget_unavailable") from None
         opener = urllib.request.build_opener(_NoRedirect())
@@ -238,3 +244,23 @@ class TournamentReadTransport:
             return PublicResponse(status, b"")
         except (OSError, urllib.error.URLError):
             raise PublicReadError("network_unavailable") from None
+
+
+def bulk_prices_url(exchange_ids: tuple[str, ...], tournament_id: str) -> str:
+    if (
+        not isinstance(exchange_ids, tuple)
+        or not 1 <= len(exchange_ids) <= 100
+        or any(
+            not isinstance(identifier, str)
+            or re.fullmatch(r"[1-9][0-9]{0,18}", identifier) is None
+            or int(identifier) >= 2**63
+            for identifier in exchange_ids
+        )
+        or len(set(exchange_ids)) != len(exchange_ids)
+        or not isinstance(tournament_id, str)
+        or re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", tournament_id) is None
+    ):
+        raise PublicReadError("invalid_bulk_prices_scope")
+    return "https://sig.thesuper.market/api/v1/exchanges/prices?" + urlencode(
+        {"ids": ",".join(exchange_ids), "tournamentId": tournament_id}
+    )

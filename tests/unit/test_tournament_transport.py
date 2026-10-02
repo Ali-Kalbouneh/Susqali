@@ -55,7 +55,7 @@ def test_rate_limit_closes_private_error_body_and_applies_cooldown(
 ) -> None:
     calls: list[str] = []
     budget = SimpleNamespace(
-        wait=lambda: calls.append("wait"), cooldown=lambda: calls.append("cooldown")
+        wait=lambda **_: calls.append("wait"), cooldown=lambda: calls.append("cooldown")
     )
     monkeypatch.setattr("susqali.adapters.susq.http.read_budget", lambda _: budget)
     private = io.BytesIO(b"private account error")
@@ -82,7 +82,7 @@ def test_network_and_budget_failures_emit_fixed_errors(monkeypatch: pytest.Monke
     with pytest.raises(PublicReadError, match="network_unavailable"):
         client.get(TournamentEndpoint.INFO, "midterm-elections")
 
-    def failed() -> None:
+    def failed(**_: Any) -> None:
         raise RuntimeError("sensitive wait error")
 
     monkeypatch.setattr(
