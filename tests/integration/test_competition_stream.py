@@ -277,6 +277,60 @@ def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) 
     assert result["rest_snapshots_superseded"] == 1
 
 
+def test_busy_market_initializes_by_replaying_complete_batches_during_rest(repo_root: Path) -> None:
+    async def run() -> dict[str, object]:
+        options = arguments(repo_root)
+        loader = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+        connector = Connector()
+        loop = asyncio.get_running_loop()
+        received = Event()
+        invalidations = 0
+        reads: list[str] = []
+        observations: list[TournamentMarketDetail] = []
+
+        def invalid(identifier: str) -> None:
+            nonlocal invalidations
+            invalidations += 1
+            if invalidations == 2:
+                received.set()
+
+        def detail(identifier: str) -> TournamentMarketDetail:
+            reads.append(identifier)
+            if identifier == "318" and reads.count(identifier) == 1:
+                for revision in (6, 7):
+                    raw = batch()
+                    raw["delivery"] = {"revision": revision, "previousRevision": revision - 1}
+                    raw["books"][0]["asOf"]["sequence"] = revision + 5
+                    message = json.dumps(
+                        {
+                            "topic": f"realtime:tournament:{TID}:market:318",
+                            "event": "broadcast",
+                            "payload": {"event": "market_batch", "payload": raw},
+                        },
+                        default=float,
+                    )
+                    loop.call_soon_threadsafe(connector.sockets[0].queue.put_nowait, message)
+                assert received.wait(1)
+            return loader(identifier)
+
+        options["detail_loader"] = detail
+        result = await run_competition_stream(
+            **options,
+            connector=connector,
+            on_invalidate=invalid,
+            on_book=lambda book, at: observations.append(book.detail),
+        )
+        assert reads.count("318") == 1
+        current = next(row for row in observations if row.market_id.value == "318")
+        assert current.exchanges[0].as_of is not None
+        assert current.exchanges[0].as_of.sequence == 12
+        return result
+
+    result = asyncio.run(run())
+    assert result["initialization_complete"]
+    assert result["rest_snapshots_replayed"] == 1 and result["rest_snapshots_superseded"] == 0
+
+
 @pytest.mark.parametrize("duration", [301, 1200, 1800])
 def test_longer_whole_tournament_observation_keeps_socket_failures_closed(
     repo_root: Path, duration: int

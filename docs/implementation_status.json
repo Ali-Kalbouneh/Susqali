@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Connect canary decisions, durable submission claims and account recovery; full-market continuity probe pending",
+  "active_workstream": "Repair busy-market REST bootstrap with bounded stream replay, then finish connected canary decisions and account recovery",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -101,19 +101,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1897,
-    "coverage_percent": "95.67",
+    "tests_passed": 1911,
+    "coverage_percent": "95.64",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 201,
+    "type_checked_files": 203,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #24 exact eb66f6c both CI runs passed; merged 9a0ba0e; order transport CI pending",
-    "build": "Order transport offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #25 exact 0363569 both CI runs passed; merged 5ab0575; bootstrap replay CI pending",
+    "build": "Bootstrap replay offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "9a0ba0e",
-    "working_tree": "codex/canary-order-transport"
+    "base_commit": "5ab0575",
+    "working_tree": "codex/competition-bootstrap-buffer"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -168,7 +168,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T03:09:51.257348+00:00",
+  "updated_at": "2026-10-02T03:15:44.968619+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -896,5 +896,13 @@
     "bounded_http_transport_implemented": true,
     "just_before_send_authorization_required": true,
     "order_api_verified_ssm": "a8eb14f0-ff39-4e4b-b60a-3ee69551999e"
+  },
+  "bootstrap_stream_replay": {
+    "maximum_packets_per_active_read": 64,
+    "maximum_wire_bytes_per_active_read": 262144,
+    "first_cursor_requires_full_exchange_book_coverage": true,
+    "gaps_dirty_expiry_settlement_require_rest": true,
+    "live_api_acceptance": false,
+    "order_submission_available": false
   }
 }

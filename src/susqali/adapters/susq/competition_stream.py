@@ -18,6 +18,7 @@ from susqali.adapters.streaming import (
     utc_now,
     validate_duration,
 )
+from susqali.adapters.susq.bootstrap import BootstrapWindow
 from susqali.adapters.susq.catalog import TournamentCatalog
 from susqali.adapters.susq.http import TournamentReadTransport
 from susqali.adapters.susq.multiplex import TournamentMultiplexer
@@ -77,6 +78,7 @@ async def run_competition_stream(
     read_slots = asyncio.Semaphore(4)
     updates = 0
     superseded_rest_reads = 0
+    replayed_rest_reads = 0
 
     async def shard(ids: tuple[str, ...]) -> None:
         nonlocal updates
@@ -86,6 +88,7 @@ async def run_competition_stream(
         read_failures = dict.fromkeys(ids, 0)
         pending: dict[str, str] = {}
         heartbeat_ref: str | None = None
+        windows: dict[str, BootstrapWindow] = {}
 
         def invalidate(identifier: str) -> None:
             generations[identifier] += 1
@@ -112,7 +115,8 @@ async def run_competition_stream(
                     async def receive() -> None:
                         nonlocal heartbeat_ref, updates
                         while True:
-                            item = message_object(await ws.recv())
+                            raw = await ws.recv()
+                            item = message_object(raw)
                             topic, ref, payload = (
                                 item.get("topic"),
                                 item.get("ref"),
@@ -146,6 +150,11 @@ async def run_competition_stream(
                             identifier = topic.rsplit(":", 1)[-1]
                             if identifier not in joined:
                                 raise StreamError("competition_message_before_subscription")
+                            if identifier in windows:
+                                windows[identifier].capture(
+                                    payload,
+                                    wire_bytes=len(raw.encode() if isinstance(raw, str) else raw),
+                                )
                             state = mux.broadcast(topic, payload)
                             updates += 1
                             if state is None or state.resync_required or identifier in failed:
@@ -154,7 +163,7 @@ async def run_competition_stream(
                                 on_book(state, clock())
 
                     async def refresh() -> None:
-                        nonlocal superseded_rest_reads
+                        nonlocal superseded_rest_reads, replayed_rest_reads
                         while True:
                             for identifier in ids:
                                 state = mux.states.get(identifier)
@@ -173,6 +182,8 @@ async def run_competition_stream(
                                 ):
                                     continue
                                 generation = generations[identifier]
+                                window = BootstrapWindow(state.revision if state else None)
+                                windows[identifier] = window
                                 try:
                                     async with read_slots:
                                         detail = await asyncio.to_thread(read_detail, identifier)
@@ -192,11 +203,25 @@ async def run_competition_stream(
                                     faults["rest_schema_or_identity_invalid"] += 1
                                     failed.add(identifier)
                                     continue
+                                finally:
+                                    windows.pop(identifier, None)
                                 if generation != generations[identifier]:
-                                    superseded_rest_reads += 1
-                                    # Do not clear a gap that arrived during this request.
-                                    mux.invalidate_market(identifier)
-                                    continue  # A newer gap arrived during this REST read.
+                                    try:
+                                        replayed = window.replay(state)
+                                    except ValueError:
+                                        faults["rest_schema_or_identity_invalid"] += 1
+                                        failed.add(identifier)
+                                        mux.invalidate_market(identifier)
+                                        continue
+                                    if replayed is None:
+                                        superseded_rest_reads += 1
+                                        if window.overflow:
+                                            faults["rest_stream_buffer_overflow"] += 1
+                                        mux.invalidate_market(identifier)
+                                        continue
+                                    state = replayed
+                                    mux.states[identifier] = state
+                                    replayed_rest_reads += 1
                                 read_failures[identifier] = 0
                                 initialized.add(identifier)
                                 refresh_at[identifier] = monotonic() + 300
@@ -254,6 +279,7 @@ async def run_competition_stream(
         "fault_counts": dict(sorted(faults.items())),
         "updates": updates,
         "rest_snapshots_superseded": superseded_rest_reads,
+        "rest_snapshots_replayed": replayed_rest_reads,
         "initialization_complete": len(initialized) == len(catalog.markets)
         and not failed
         and all(not state.resync_required for state in mux.states.values()),

@@ -962,3 +962,15 @@ could otherwise delay a send for a minute. Keep one HTTP attempt, no redirects,
 exact Decimal-built bytes, fixed errors, and UNKNOWN recovery in the coordinator.
 Current official idempotency semantics permit identical-key replay, but this
 first transport does not retry automatically or infer account proof from it.
+
+## 2026-10-01 — D074: replay bounded complete batches during REST bootstrap
+
+A busy market previously invalidated every initial REST request on any packet,
+even a complete healthy book update. Keep a bounded subscribe-before-snapshot
+window and replay it against the authoritative REST book using the pre-request
+delivery cursor. Book versions prevent regression. With no initial cursor,
+require full pushed books for all exchanges; trade-only batches cannot prove
+coverage. Uncertain hints, gaps and overflow retain the stale latch and demand
+another REST read. This repairs bootstrap without approving mappings, risk or
+trading authority. Preserve existing expiry conservatism and five-minute quiet
+refresh cadence.
