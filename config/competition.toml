@@ -1,0 +1,6 @@
+# Official tournament cutoff, expressed as noon Eastern after DST ends.
+schema_version = 1
+tournament_slug = "midterm-elections"
+trading_closes_at = "2026-11-04T17:00:00+00:00"
+maximum_observation_seconds = 30
+poll_interval_seconds = 300

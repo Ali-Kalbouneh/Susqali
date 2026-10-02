@@ -25,6 +25,19 @@ class TournamentEndpoint(StrEnum):
     COLLATERAL = "collateral"
 
 
+def leaderboard_url(slug: str, *, offset: int = 0) -> str:
+    if (
+        not isinstance(slug, str)
+        or re.fullmatch(r"[a-z0-9-]{1,100}", slug) is None
+        or type(offset) is not int
+        or not 0 <= offset <= 1_000_000
+    ):
+        raise PublicReadError("invalid_leaderboard_request")
+    return f"https://sig.thesuper.market/api/v1/tournaments/{slug}/leaderboard?" + urlencode(
+        {"period": "all", "sort": "pnl", "limit": "100", "offset": str(offset)}
+    )
+
+
 def order_read_url(order_id: int, *, fills: bool = False, cursor: str | None = None) -> str:
     if type(order_id) is not int or not 0 < order_id < 2**63 or type(fills) is not bool:
         raise PublicReadError("invalid_order_read_request")
@@ -162,6 +175,9 @@ def tournament_url(
 @dataclass(frozen=True, slots=True)
 class TournamentReadTransport:
     credential: ApiCredential = field(repr=False)
+
+    def get_leaderboard(self, slug: str, *, offset: int = 0) -> PublicResponse:
+        return self._get(leaderboard_url(slug, offset=offset))
 
     def get(
         self,

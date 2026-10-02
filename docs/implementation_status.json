@@ -50,7 +50,11 @@
     "MICRO-EXEC-10",
     "MICRO-AWS-04",
     "MICRO-DATA-09",
-    "MICRO-EXEC-11"
+    "MICRO-EXEC-11",
+    "MICRO-DATA-10",
+    "MICRO-EXEC-12",
+    "MICRO-DATA-11",
+    "MICRO-DATA-12"
   ],
   "completed_macro_checkpoints": [
     {
@@ -96,19 +100,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1798,
-    "coverage_percent": "95.62",
+    "tests_passed": 1850,
+    "coverage_percent": "95.66",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 192,
+    "type_checked_files": 197,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #20 exact f804c6e both CI runs passed; merged 3aefa41",
-    "build": "Catalogue retry offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #21 exact 537f20d both CI runs passed; merged 22eaf07",
+    "build": "Leaderboard monitoring offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "3aefa41",
-    "working_tree": "codex/full-market-bootstrap-retry"
+    "base_commit": "22eaf07",
+    "working_tree": "codex/leaderboard-monitoring"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -817,9 +821,9 @@
     "live_catalog_pages": 3,
     "live_open_markets": 237,
     "live_subscribed_markets": 237,
-    "live_initialized_markets": 11,
-    "live_updates": 251,
-    "live_failed_shards": 10,
+    "live_initialized_markets": 85,
+    "live_updates": 6171,
+    "live_failed_shards": 0,
     "live_whole_stream_acceptance": false,
     "staged_release": "006297f",
     "active_capture_release": "253148f",
@@ -832,7 +836,9 @@
     "latest_cli_probe_failure": "Catalogue PublicReadError before socket startup",
     "diagnostic_ssm": "e4d1883a-a7f3-461f-b58c-1e02fc1f7b92",
     "catalogue_transient_attempt_limit": 3,
-    "catalogue_retry_preserves_cursor": true
+    "catalogue_retry_preserves_cursor": true,
+    "live_rest_transport_failures": 46,
+    "diagnostic_completed": true
   },
   "first_live_run_limits": {
     "maximum_order_notional": "100",
@@ -850,5 +856,21 @@
     "opposite_inventory_admission_blocked": true,
     "opposite_resting_admission_blocked": true,
     "outstanding_limit_replayed_and_atomic": true
+  },
+  "leaderboard_monitoring": {
+    "implemented": true,
+    "scope": "midterm-elections/all/pnl/unfiltered/current",
+    "rank_based_sizing_enabled": false,
+    "risk_limits_changed": false,
+    "maximum_pages": 2,
+    "maximum_samples": 12,
+    "default_poll_interval_seconds": 300,
+    "private_immutable_recordings": true,
+    "live_schema_verified": true,
+    "live_ranked_participants": 593,
+    "live_account_unranked": true,
+    "source_timestamp_available": false,
+    "atomic_snapshot_available": false,
+    "production_monitor_verified": false
   }
 }
