@@ -59,7 +59,8 @@
     "MICRO-DATA-BOUNDED-CHANNEL-JOINS",
     "MICRO-DATA-SAFE-SOCKET-REASONS",
     "MICRO-EXEC-CANCELLATION-DISPATCH",
-    "MICRO-EXEC-CANARY-STARTUP"
+    "MICRO-EXEC-CANARY-STARTUP",
+    "MICRO-EXEC-CANARY-FINANCIAL-RECHECK"
   ],
   "completed_macro_checkpoints": [
     {
@@ -105,19 +106,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1980,
-    "coverage_percent": "95.71",
+    "tests_passed": 2019,
+    "coverage_percent": "95.73",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 213,
+    "type_checked_files": 215,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #31 exact b509e08 both CI runs passed; merged a8c2fc2; startup CI pending",
-    "build": "Startup recovery offline build and clean installed-wheel smoke PASS"
+    "remote_ci": "PR #32 exact 7d88e47 both CI runs passed; merged a8b1e75; financial recheck CI pending",
+    "build": "Financial recheck offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "a8c2fc2",
-    "working_tree": "codex/canary-startup-recovery"
+    "base_commit": "a8b1e75",
+    "working_tree": "codex/canary-send-revalidation"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -172,7 +173,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T05:00:38.629936+00:00",
+  "updated_at": "2026-10-02T17:43:07.605782+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1051,6 +1052,22 @@
     "new_revision_and_unchanged_journal_required": true,
     "maximum_account_capture_age_seconds": 5,
     "remote_acceptance": false,
-    "order_submission_available": false
+    "order_submission_available": false,
+    "remote_command_id": "f5facc60-468d-40da-a37f-d75753c53ba1",
+    "remote_status": "startup_recovery_or_account_unavailable",
+    "remote_exit_code": 2,
+    "staged_revision": "7d88e479036dbc5babb2d0ba794463089bc0250d",
+    "active_capture_changed": false
+  },
+  "first_canary_financial_gate": {
+    "exact_execution_quote_identity_required": true,
+    "frozen_applied_inputs": true,
+    "required_sources_rechecked_before_and_after_claim": true,
+    "financial_engine_rechecks_actual_send_time": true,
+    "repeated_checks_do_not_add_persistence": true,
+    "explicit_current_kill_switch_required": true,
+    "mandatory_separate_authority_gate": true,
+    "production_stage_connected": false,
+    "live_order_requests_sent": 0
   }
 }

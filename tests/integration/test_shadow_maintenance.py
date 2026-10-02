@@ -288,6 +288,8 @@ def test_remote_context_restores_original_policy_and_pruning_requires_it(tmp_pat
     summary = with_context(tmp_path, journal)
     remote = Remote(tmp_path)
     backup_latest(tmp_path, BUCKET, runner=remote)
+    receipt = tmp_path / f"upload-{SEGMENT}.json"
+    os.utime(receipt, (event().at.timestamp(), event().at.timestamp()))
     with zipfile.ZipFile(tmp_path / "remote.zip") as z:
         assert "context.json" in z.namelist()
         assert b"private-sentinel" not in z.read("context.json")
@@ -302,6 +304,8 @@ def test_preexisting_archive_cannot_claim_added_context_and_prune_it(tmp_path: P
     journal = captured(tmp_path)
     remote = Remote(tmp_path)
     backup_latest(tmp_path, BUCKET, runner=remote)
+    receipt = tmp_path / f"upload-{SEGMENT}.json"
+    os.utime(receipt, (event().at.timestamp(), event().at.timestamp()))
     summary = with_context(tmp_path, journal)
     with pytest.raises(JournalError, match="remote_context_conflict"):
         backup_latest(tmp_path, BUCKET, runner=remote)

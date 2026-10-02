@@ -1040,3 +1040,14 @@ or implicit release. Freshness requires a new persisted revision, unchanged
 journal and zero-to-five-second capture age. An older successful observation is
 never a fallback for failed new reads. Keep the startup command strictly read-only
 at the venue and preserve all other production authorization gates.
+
+## 2026-10-02 — D081: bind first-order evidence and recheck finance at send time
+
+Require the execution exchange ID to match the actual normalized quote used by
+the proposal. Preserve the applied model/risk inputs in the first-plan envelope;
+recheck their decision binding and run the same financial engine at actual send
+time. A required quote change or disconnect invalidates that plan, including a
+change that reuses an event ID. Do not count a repeated check as a new persistence
+snapshot. Require current explicit kill-switch clearance and a separate mandatory
+stage/model/mapping authority gate before and after the durable send claim. This
+composition supplies financial checks, not production approval or a live CLI.

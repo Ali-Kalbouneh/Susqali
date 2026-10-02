@@ -5,7 +5,7 @@ grants submission authority. Production callers still need the reviewed mapping,
 model and live-stage controls required by the submission coordinator.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Context, Decimal, localcontext
 
@@ -32,7 +32,8 @@ class CanaryPlanError(ValueError):
 class FirstCanaryPlan:
     decision: FinancialDecision
     reserved: DurableIntent
-    submission_authorized: bool = False
+    inputs: FinancialDecisionRequest
+    submission_authorized: bool = field(default=False, init=False)
 
 
 def prepare_first_canary(
@@ -97,6 +98,11 @@ def prepare_first_canary(
     if decision.disposition is not FinanceDisposition.PROPOSE or decision.intent is None:
         raise CanaryPlanError("first_canary_financial_gates_not_ready")
     candidate = decision.intent
+    if (
+        len(candidate.opportunity.required_legs) != 1
+        or candidate.opportunity.required_legs[0].venue_market_id != exchange_id
+    ):
+        raise CanaryPlanError("first_canary_execution_quote_identity_mismatch")
     with localcontext(Context(prec=80)):
         if candidate.risk_decision.order_worst_case_loss < (
             candidate.limit_price.cost(candidate.quantity) + fee_reserve
@@ -123,4 +129,4 @@ def prepare_first_canary(
         fee_reserve=fee_reserve,
         at=at,
     )
-    return FirstCanaryPlan(decision, reserved)
+    return FirstCanaryPlan(decision, reserved, current)

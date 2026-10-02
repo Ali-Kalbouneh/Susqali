@@ -2349,3 +2349,40 @@ revisions, stale/future capture, changed economic history, old proof rejection,
 private errors, journal races, unused holds, lost identities, open-order downtime,
 cancel recovery ordering and read-only CLI exit codes. Remote startup acceptance
 is pending. No order, cancellation or infrastructure request was made.
+
+Post-integration: PR #32 merged a8b1e75 after both exact 7d88e47 CI checks passed
+(36967045568 and 36967262397). That immutable artifact was uploaded to the existing
+private archive and staged on the existing server; manifest, configuration and
+frozen replay passed. The read-only startup check failed closed with
+`startup_recovery_or_account_unavailable`, fresh linked account false, zero
+recovered orders and no submission authority (SSM
+f5facc60-468d-40da-a37f-d75753c53ba1, exit 2). Active capture was not switched.
+
+## MICRO-EXEC-CANARY-FINANCIAL-RECHECK — 2026-10-02
+
+Bind the first-canary order's execution exchange ID to its actual normalized
+Susquehanna quote, closing an identity gap in the planner. Keep the exact applied
+financial inputs in the immutable in-memory plan; restart cannot reuse it as send
+authority. A composed gate requires an explicit stage/approval callback and
+rechecks the current kill switch and exact required source evidence before and
+after the dispatch claim. Reevaluate the frozen financial policy at actual send
+time without adding duplicate persistence observations or changing the command.
+Unrelated market updates are allowed. Changed, disconnected or expired required
+quotes need a new plan. Existing dispatch account/CAS checks and uncertainty holds
+remain in force. No CLI or production strategy approval is added.
+
+Verification: `uv run --offline python scripts/check.py` PASS: 2,019 tests, strict
+mypy on 215 files, Ruff, secret/config/mapping checks and frozen replay; coverage
+95.73%. Offline build and clean installed-wheel smoke PASS. Thirty-eight new gate
+cases and one planner case cover source changes on all three venues, reused IDs,
+post-claim kill/stage changes, non-boolean controls, source expiry while the account
+is fresh, exact plan/model/command provenance binding and one simulated send.
+Two existing retention tests failed because they used current file timestamps
+against a fixed historical clock; fixed receipt timestamps make them deterministic.
+An initial new test used incorrect timestamp field names; corrected before the
+passing full gate. No live order or cancellation was sent.
+
+Remaining: reviewed production stage/model/mapping authority, continuous full-market
+capture, fresh actual account and book evidence, connected shadow acceptance and
+traded-account planning. The gate's mandatory callback is not an authentication
+mechanism or completed operating-stage implementation. Remote CI pending.
