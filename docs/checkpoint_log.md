@@ -2460,3 +2460,44 @@ and model/mapping authority, fresh actual server account/books, complete capture
 connected shadow acceptance and post-trade portfolio planning. Halt preserves
 existing order holds; automatic cancellation on halt is not connected. Last AWS
 startup probe remains failed; connector tool lookup prevents another server check.
+
+Post-integration: PR #35 merged 6c6ebc4 after both exact ce79165 CI runs passed
+(37057283669 and 37057317900), including dependency audit and clean-wheel smoke.
+AWS MCP lookup failed again before any API execution. Plugin-management discovery
+returned no available AWS repair option; no replacement connection, authentication
+or server check is claimed. Next: durable decision recording and production input
+wiring. No live order/cancellation or infrastructure deployment occurred.
+
+## MICRO-EXEC-DECISION-RECORDING — 2026-10-02
+
+Add exact typed decision serialization/replay and a private, bounded SQLite
+decision journal. Persist source/receipt clocks, canonical books, financial policy,
+account/timing state, the complete decision and configuration/mapping/model hashes.
+Pin the code revision and reject schema drift or changed replay results. Duplicate
+JSON fields, floats in financial data, extra/missing fields and malformed provenance
+fail closed. Stored payloads cannot select a Python type or import. Hash chaining
+and SQLite integrity checks detect corruption; they do not authenticate approvals.
+
+Connect the journal's recorder callback to the runtime in integration tests. Save
+before reservation and run the blocking write outside the feed event loop. Keep
+only the evaluated market's streams; an unrelated book changes neither its
+decision nor its saved evidence. FULL-synchronous WAL, restrictive file permissions,
+record/byte limits and verified new-file backups protect private account evidence.
+Restart and backup replay every calculation with the pinned engine. Appends verify
+the full chain and replay the tail rather than all previous financial decisions.
+
+Verification: full local gate PASS: 2,095 tests, strict mypy on 223 files, Ruff,
+secret/config/mapping checks and frozen replay; coverage 95.50%. Offline build and
+clean installed-wheel smoke PASS. Twenty-seven new cases cover exact proposal and
+rejection replay, fresh-process restart, backup, corruption, false decisions,
+invalid schema/provenance, capacity, time regression, runtime recording, database
+failure and interruption immediately before/after commit. Initial fixtures used
+unsupported helper arguments and did not close test database connections; fixed
+before the passing gate. Remote CI pending.
+
+Remaining: production feed/candidate/transport connection, reviewed operating and
+model/mapping controls, actual fresh remote account/books and connected shadow
+acceptance. The private journal is not added to public S3 capture archives; rotation
+and long-run performance acceptance remain future operating work. Old engine
+journals require the old revision for replay. No live order, cancellation or AWS
+deployment occurred, and no new server probe is claimed.

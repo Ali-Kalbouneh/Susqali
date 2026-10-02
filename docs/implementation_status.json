@@ -62,7 +62,8 @@
     "MICRO-EXEC-CANARY-STARTUP",
     "MICRO-EXEC-CANARY-FINANCIAL-RECHECK",
     "MICRO-EXEC-UNSENT-RESOLUTION",
-    "MICRO-EXEC-CANARY-RUNTIME"
+    "MICRO-EXEC-CANARY-RUNTIME",
+    "MICRO-EXEC-DECISION-RECORDING"
   ],
   "completed_macro_checkpoints": [
     {
@@ -108,20 +109,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2068,
-    "coverage_percent": "95.71",
+    "tests_passed": 2095,
+    "coverage_percent": "95.50",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 220,
+    "type_checked_files": 223,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Runtime-loop remote CI pending; PR #34 exact f035d90 both CI runs passed (37050384506, 37050419951); merged c40c511",
-    "build": "Runtime-loop offline build and clean installed-wheel smoke PASS"
+    "remote_ci": "Decision-recording CI pending; PR #35 exact ce79165 both CI runs passed (37057283669, 37057317900); merged 6c6ebc4",
+    "build": "Decision-recording offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "c40c511",
-    "working_tree": "codex/canary-runtime-loop",
-    "integrated_commit": "c40c511b386f5a750988d176cf1ad1f55bc5d990"
+    "base_commit": "6c6ebc4",
+    "working_tree": "codex/canary-audit-wiring",
+    "integrated_commit": "6c6ebc4bf6c897728c5f9a9b863fa513ec1c8cc5"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -1074,6 +1075,23 @@
     "live_order_requests_sent": 0,
     "integrated_pull_request": 33
   },
+  "private_decision_recording": {
+    "typed_exact_input_snapshots": true,
+    "full_financial_result_recomputed_on_replay": true,
+    "pinned_code_revision_required": true,
+    "strict_schema_and_canonical_encoding": true,
+    "payload_cannot_select_python_types": true,
+    "private_full_synchronous_wal": true,
+    "verified_new_file_backup": true,
+    "fresh_process_replay_tested": true,
+    "before_and_after_commit_failure_tested": true,
+    "recording_off_feed_event_loop": true,
+    "runtime_recorder_connected_in_tests": true,
+    "public_capture_archival_enabled": false,
+    "production_worker_connected": false,
+    "rotation_and_long_run_acceptance": false,
+    "live_authority": false
+  },
   "canary_runtime": {
     "bounded_async_session": true,
     "default_shadow_no_reservations": true,
@@ -1086,7 +1104,8 @@
     "production_dependencies_connected": false,
     "automatic_cancel_on_halt_connected": false,
     "live_ready": false,
-    "live_orders_sent": 0
+    "live_orders_sent": 0,
+    "integrated_pull_request": 35
   },
   "unsent_resolution": {
     "dedicated_replayed_cas_event": true,

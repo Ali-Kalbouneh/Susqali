@@ -36,10 +36,10 @@ from susqali.execution.state_store import StoredSnapshot
 from susqali.execution.susq_orders import IdempotencyKey
 from susqali.finance.decision import (
     FinanceDisposition,
-    FinancialDecision,
     FinancialDecisionRequest,
     evaluate_financial_decision,
 )
+from susqali.finance.recording import RuntimeEvaluation as RuntimeEvaluation
 from susqali.operations.canary_config import CanaryPolicy
 from susqali.strategy.timing import DecisionHistory
 
@@ -76,16 +76,6 @@ class CanaryCandidate:
             Identifier("candidate-validation"), "0" * 64, self.mapping_hash, self.model_hash, 1
         )
         object.__setattr__(self, "expiration_at", utc(self.expiration_at))
-
-
-@dataclass(frozen=True, slots=True, repr=False)
-class RuntimeEvaluation:
-    inputs: FinancialDecisionRequest
-    decision: FinancialDecision
-    account_revision: int
-    configuration_hash: str
-    mapping_hash: str
-    model_hash: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,7 +203,14 @@ async def run_first_canary_session(
                 at = utc(clock())
                 candidate = candidate_factory(checked.account, at)
                 if candidate is not None:
-                    state = read_state()
+                    current = read_state()
+                    state = CanonicalMarketState(
+                        tuple(
+                            stream
+                            for stream in current.streams
+                            if stream.market == candidate.inputs.market
+                        )
+                    )
                     key = (candidate.inputs.market, candidate.inputs.strategy_id)
                     if key not in histories and len(histories) >= 1000:
                         raise ValueError("canary_session_history_limit")
@@ -229,7 +226,8 @@ async def run_first_canary_session(
                         at=at,
                     )
                     decision = evaluate_financial_decision(inputs)
-                    record_evaluation(
+                    await asyncio.to_thread(
+                        record_evaluation,
                         RuntimeEvaluation(
                             inputs,
                             decision,
@@ -237,7 +235,7 @@ async def run_first_canary_session(
                             policy.configuration_hash,
                             candidate.mapping_hash,
                             candidate.model_hash,
-                        )
+                        ),
                     )
                     histories[key] = decision.history
                     evaluations += 1

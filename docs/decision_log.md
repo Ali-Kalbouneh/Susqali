@@ -1075,3 +1075,21 @@ and recover only; do not plan against a traded portfolio. Keep stage/model/mappi
 authority and transport construction explicit caller dependencies. This assembly
 does not approve a model, connect production feeds, implement automatic cancellation
 on halt, or grant live order authority.
+
+## 2026-10-02 — D084: persist and replay exact private financial decisions
+
+Save typed inputs and the complete financial result before reserving funds. Use
+canonical JSON with exact Decimal strings, timestamps, tuple/set reconstruction,
+strict field sets and a pinned code revision. Recompute the decision during
+encoding and replay; reject changed results, unknown schema or a different engine
+revision. Decode only types from trusted request annotations; payloads cannot name
+imports or callables. The checksum chain detects corruption, not forged approval.
+
+Keep this actual-account journal private and outside public market-data archives.
+Use FULL-synchronous WAL commits, bounded records/bytes and verified new-file
+backups. A write failure, including uncertain commit acknowledgement, stops before
+reservation. Run recording off the feed event loop and retain only the evaluated
+market's canonical streams. Startup/replay checks every saved calculation; append
+checks the complete checksum chain and its tail without recalculating the whole
+history. New code revisions require a new journal; old journals need their pinned
+engine for replay. This is decision evidence, not strategy/model/mapping approval.
