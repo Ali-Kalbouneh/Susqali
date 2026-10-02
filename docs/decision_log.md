@@ -1051,3 +1051,14 @@ change that reuses an event ID. Do not count a repeated check as a new persisten
 snapshot. Require current explicit kill-switch clearance and a separate mandatory
 stage/model/mapping authority gate before and after the durable send claim. This
 composition supplies financial checks, not production approval or a live CLI.
+
+## 2026-10-02 — D082: release only durable proof that a plan was never sent
+
+Use a distinct abandonment event that can only follow the unchanged RISK_APPROVED
+cash reservation. Compare-and-swap under the submission lock makes withdrawal and
+send mutually exclusive. Ordinary rejection, timeout, not-found responses and
+receipts never establish this proof. Retain original command/key history, release
+the never-used notional and fee reserve, and require new linked account evidence
+before replanning. The one-attempt coordinator explicitly resolves a pre-claim
+failure; every changed or post-claim record remains reserved for recovery. No
+automatic network retry or live authority is introduced.

@@ -99,6 +99,22 @@ class DurableIntent:
     cancellation_receipt: CancellationReceipt | None = None
     expiry_witness: ExpiryWitness | None = None
     cash_admission: CashAdmission | None = None
+    abandoned_before_submission: bool = False
+
+    @property
+    def unsent_abandonment_verified(self) -> bool:
+        """Structural check; durable authority comes from replay of the CAS event."""
+        return (
+            self.abandoned_before_submission is True
+            and self.state.status is OrderStatus.REJECTED
+            and self.state.venue_order_id is None
+            and not self.state.fills
+            and self.state.accepted_quantity is None
+            and self.cash_admission is not None
+            and self.placement_receipt is None
+            and self.cancellation_receipt is None
+            and self.expiry_witness is None
+        )
 
 
 def _read_cash_admission(
@@ -555,6 +571,24 @@ class SQLiteIntentStore:
                 current = DurableIntent(
                     seq, command, provenance, at, at, state, cash_admission=cash
                 )
+            elif prior is not None and value["kind"] == "abandon_unsent":
+                if (
+                    data != {}
+                    or prior.cash_admission is None
+                    or prior.state.status is not OrderStatus.RISK_APPROVED
+                    or prior.state.venue_order_id is not None
+                    or prior.placement_receipt is not None
+                    or prior.cancellation_receipt is not None
+                    or prior.expiry_witness is not None
+                ):
+                    raise IntentStoreError("intent_abandon_unsent_required")
+                current = replace(
+                    prior,
+                    revision=seq,
+                    updated_at=at,
+                    state=transition_order(prior.state, OrderEvent(OrderEventKind.REJECT)),
+                    abandoned_before_submission=True,
+                )
             elif prior is not None and value["kind"] in ("event", "submission_claim"):
                 event = _read_event(data)
                 if value["kind"] == "submission_claim":
@@ -929,6 +963,25 @@ class SQLiteIntentStore:
             expected=expected_revision,
             kind="submission_claim",
             data=_event(OrderEvent(OrderEventKind.SUBMIT)),
+        )
+
+    def abandon_unsent(
+        self, local_id: Identifier, *, at: datetime, expected_revision: int
+    ) -> DurableIntent:
+        """Close one never-claimed reservation under the same lock as submission.
+
+        This is a local planning withdrawal, not a venue rejection. An ordinary
+        REJECTED status cannot prove absence of a send. The dedicated replayed
+        event can only follow RISK_APPROVED, and loses any race with a send claim.
+        No stale account proof is needed to stop an order that was never sent.
+        """
+        return self._append(
+            local_id,
+            Identifier("abandon-" + uuid.uuid4().hex),
+            at=at,
+            expected=expected_revision,
+            kind="abandon_unsent",
+            data={},
         )
 
     def claim_cancellation(

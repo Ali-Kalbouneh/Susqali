@@ -117,6 +117,10 @@ def purchase_account_budget(
             or intent.prepared_at > intent.updated_at
         ):
             raise AccountBudgetError("account_budget_command_unsupported")
+        if type(intent.abandoned_before_submission) is not bool or (
+            intent.abandoned_before_submission and not intent.unsent_abandonment_verified
+        ):
+            raise AccountBudgetError("account_budget_abandonment_invalid")
         if state.venue_order_id is not None:
             identity = state.venue_order_id.value
             if not identity.isascii() or not identity.isdecimal() or str(int(identity)) != identity:
@@ -186,6 +190,9 @@ def purchase_account_budget(
         for intent in intents:
             state, command = intent.state, intent.command
             assert command.limit_price is not None
+            if intent.abandoned_before_submission:
+                reservations.append(CashReservation(state.order_id, Decimal(0)))
+                continue
             remaining = state.requested_quantity.units
             if state.status in _TERMINAL:
                 remaining = 0

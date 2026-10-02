@@ -2386,3 +2386,45 @@ Remaining: reviewed production stage/model/mapping authority, continuous full-ma
 capture, fresh actual account and book evidence, connected shadow acceptance and
 traded-account planning. The gate's mandatory callback is not an authentication
 mechanism or completed operating-stage implementation. Remote CI pending.
+
+Post-integration: PR #33 merged eda4016 after both exact 8de5872 CI checks passed
+(37042812040 and 37042854186). Repeated subsequent AWS MCP run_script calls failed
+at tool lookup with `Unknown tool`; no new command was launched and no new account
+or feed acceptance is claimed. Last completed startup check remains failed closed.
+Next implementation: resolve never-sent reservations safely, then wire the
+production trading loop and reviewed operating/model/mapping controls.
+
+## MICRO-EXEC-UNSENT-RESOLUTION — 2026-10-02
+
+Add a dedicated durable never-sent abandonment event. It can only close the exact
+RISK_APPROVED reservation under the same write lock/CAS as the send claim. A claim
+that wins the race prevents release. Replay proves the distinction from ordinary
+REJECTED orders, which still retain their full holds. Release both notional and
+fee reserve only for this proven local withdrawal. Preserve all commands, source
+history and used idempotency keys. Require a fresh account proof containing that
+history before another first-order plan; previously sent/traded orders remain
+outside the first-order planner's scope.
+
+Compose the first-plan financial gate with one dispatch attempt. Pre-claim failure
+can explicitly withdraw the unchanged reservation; changed/claimed/uncertain
+records retain funds and require recovery. An unreadable journal never releases
+cash. Process death still leaves the durable claim for startup recovery. There is
+no permissive default authority gate, live CLI, automatic resend or strategy
+promotion. Startup still refuses unresolved unused reservations until this explicit
+resolution has occurred. Older releases fail closed on the new event kind;
+existing journals remain readable by the new release. Do not downgrade a writer
+over new records or delete history to make an older release accept them.
+
+Verification: shared full check PASS: 2,046 tests, strict mypy on 218 files, Ruff,
+secret/config/mapping checks and frozen replay; coverage 95.77%. Offline build and
+fresh installed-wheel smoke PASS. Twenty-seven new cases cover claim/release races,
+restart, old rejection holds, false abandonment markers, new account startup,
+pre/post-claim control changes, receipt/timeout uncertainty, process death,
+unreadable journal, replacement planning and preservation of idempotency keys.
+New fixtures initially mixed tournament IDs and reused a timestamp for a changed
+account snapshot; corrected without weakening either invariant. Remote CI pending.
+
+Remaining: production operating/model/mapping authority and feed/account wiring,
+actual fresh remote proof, complete capture and connected shadow acceptance,
+post-trade portfolio planning. No live order/cancellation or new AWS resource was
+created. AWS connector tool lookup still fails; no new server probe was launched.
