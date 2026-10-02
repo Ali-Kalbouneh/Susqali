@@ -2079,3 +2079,30 @@ unranked. Bounded twelve-reading monitoring was started on the existing worker
 at five-minute intervals, transient unit susqali-leaderboard-monitor; SSM
 3e3a8a5e-58d2-4104-b41b-f47445b9ed1d reported active/running. Spending and order
 authority remain unchanged. Resume the main live-data/execution integration.
+
+Post-integration: PR #23 merged 29bef94 after both exact 043ce30 CI checks passed.
+The exact archived release passed remote installation/config/replay validation
+(SSM 457fd2ac-0145-4ef9-9a57-19155b3eb838). A 1,200-second whole-market read-only
+continuity probe was started as SSM 976e43de-7364-4092-a2e3-dc537cde9cd7; its result
+is pending, not whole-stream acceptance. Next work is connected execution/account
+integration while that bounded probe runs. No orders or infrastructure creation.
+
+## MICRO-EXEC-SUBMISSION-CLAIM — 2026-10-01
+
+Connect durable cash reservation to a write-ahead submission coordinator using
+an injected transport and mandatory caller gate. Claim uniquely under the SQLite
+write lock; reject stale/changed account evidence before send. Competing callers
+cannot reuse an idempotent ingestion event as permission to send twice. All
+ambiguous outcomes retain holds and require order/fill/account recovery.
+
+Verification: 1,872 tests PASS; strict mypy on 199 files, Ruff, secret scan,
+config/mapping checks and frozen replay PASS. Offline build and fresh
+installed-wheel smoke PASS. Fifteen new integration cases cover simultaneous
+dispatch, no resend, pre-claim refusal, post-claim halt/delay, process death,
+transport/HTTP/schema faults, and receipt-to-scoped-fill recovery. Coverage 95.66%.
+
+Production transport and strategy/mapping/feed/scenario/live-stage gate are not
+yet connected. This module has no network implementation or CLI entry point.
+Whole-market continuity observation remains pending. No live orders were sent.
+Next: complete production gate and transport wiring, supported account lifecycle
+and connected shadow acceptance before the canary gate.

@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import sqlite3
+import uuid
 from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -554,8 +555,19 @@ class SQLiteIntentStore:
                 current = DurableIntent(
                     seq, command, provenance, at, at, state, cash_admission=cash
                 )
-            elif prior is not None and value["kind"] == "event":
+            elif prior is not None and value["kind"] in ("event", "submission_claim"):
                 event = _read_event(data)
+                if value["kind"] == "submission_claim":
+                    if prior.cash_admission is None or event.kind is not OrderEventKind.SUBMIT:
+                        raise IntentStoreError("intent_submission_reservation_required")
+                    row = connection.execute(
+                        "SELECT payload FROM account_snapshots WHERE revision=?",
+                        (prior.cash_admission.account_revision,),
+                    ).fetchone()
+                    if row is None or not timedelta(0) <= at - _decode(
+                        bytes(row[0])
+                    ).captured_at <= timedelta(seconds=5):
+                        raise IntentStoreError("intent_submission_account_stale")
                 if event.kind is OrderEventKind.SUBMIT:
                     if any(
                         item.state.order_id != prior.state.order_id
@@ -770,6 +782,14 @@ class SQLiteIntentStore:
                     ).fetchone()[0]
                     if latest_account != data["cash"]["account_revision"]:
                         raise IntentStoreError("intent_cash_account_revision_changed")
+                if kind == "submission_claim":
+                    if prior is None or prior.cash_admission is None:
+                        raise IntentStoreError("intent_submission_reservation_required")
+                    latest_account = connection.execute(
+                        "SELECT MAX(revision) FROM account_snapshots"
+                    ).fetchone()[0]
+                    if latest_account != prior.cash_admission.account_revision:
+                        raise IntentStoreError("intent_submission_account_revision_changed")
                 connection.execute(
                     "INSERT INTO order_intent_events VALUES (?,?,?,?)",
                     (revision + 1, previous, _digest(revision + 1, previous, payload), payload),
@@ -891,6 +911,24 @@ class SQLiteIntentStore:
     ) -> DurableIntent:
         return self._append(
             local_id, source, at=at, expected=expected_revision, kind="event", data=_event(event)
+        )
+
+    def claim_submission(
+        self, local_id: Identifier, *, at: datetime, expected_revision: int
+    ) -> DurableIntent:
+        """Commit a unique send attempt before I/O; a competing claim must fail.
+
+        Unlike idempotent event ingestion, every caller gets a distinct source.
+        Account revision and age are checked under the same database write lock.
+        This proves reservation ownership, not strategy or live authorization.
+        """
+        return self._append(
+            local_id,
+            Identifier("submission-" + uuid.uuid4().hex),
+            at=at,
+            expected=expected_revision,
+            kind="submission_claim",
+            data=_event(OrderEvent(OrderEventKind.SUBMIT)),
         )
 
     def recover_inflight(
