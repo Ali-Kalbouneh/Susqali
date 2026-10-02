@@ -950,3 +950,15 @@ A valid receipt binds the venue identity but still requires scoped order/fill
 reads and subsequent account reconciliation. A process death leaves SUBMITTED
 for existing startup recovery. Production gate and transport integration remain
 unfinished; this change does not enable live trading.
+
+## 2026-10-01 — D073: bounded order I/O must not queue stale sends
+
+Bind the canary HTTP transport to the exact original command and fixed SIG API
+POST path. Require a caller-supplied just-before-send authority check; there is
+no default authorizer and no live CLI hookup. Count the request conservatively
+against the shared process-local budget but refuse immediately if its lock,
+capacity or cooldown is unavailable. A budget wait after fresh-account checks
+could otherwise delay a send for a minute. Keep one HTTP attempt, no redirects,
+exact Decimal-built bytes, fixed errors, and UNKNOWN recovery in the coordinator.
+Current official idempotency semantics permit identical-key replay, but this
+first transport does not retry automatically or infer account proof from it.
