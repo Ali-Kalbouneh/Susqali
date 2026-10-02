@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import NoReturn
@@ -32,6 +33,7 @@ from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.competition_markets import competition_coverage, load_competition_markets
 from susqali.operations.config import ConfigurationError, load_config
 from susqali.operations.health import check_health
+from susqali.operations.leaderboard import load_monitor_config, observe_leaderboard
 from susqali.operations.research_config import load_research_config
 from susqali.operations.secrets import SecretReadError, load_aws_api_credential
 from susqali.research.artifacts import ResearchArtifactError, ResearchArtifactStore
@@ -77,6 +79,18 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--verify-purchases", action="store_true")
     account.add_argument("--intents", type=Path, help="Join purchases to a private intent journal")
     account.add_argument("--state", type=Path)
+    standings = commands.add_parser(
+        "monitor-leaderboard", help="Read-only tournament rank and P&L gaps"
+    )
+    standings.add_argument("--secret-name", default="proj/Susqali")
+    standings.add_argument("--profile", default="Susqali")
+    standings.add_argument("--region", default="us-east-2")
+    standings.add_argument("--instance-role", action="store_true")
+    standings.add_argument("--policy", type=Path, default=Path("config/competition.toml"))
+    standings.add_argument("--directory", type=Path, default=Path("data/runtime/leaderboard"))
+    standings.add_argument(
+        "--samples", type=int, default=1, help="Bounded repeated readings (1-12)"
+    )
     catalog = commands.add_parser(
         "probe-competition", help="Check every Susquehanna competition market"
     )
@@ -189,7 +203,12 @@ def main(argv: list[str] | None = None) -> int:
             result.update(check_health(args.directory, at=utc_now()))
             print(json.dumps(result, sort_keys=True))
             return 0 if result["healthy"] else 2
-        elif args.command in ("probe-account", "probe-rules", "probe-competition"):
+        elif args.command in (
+            "probe-account",
+            "probe-rules",
+            "probe-competition",
+            "monitor-leaderboard",
+        ):
             if args.command == "probe-account" and (
                 (
                     (args.reconcile_initial or args.verify_purchases)
@@ -209,7 +228,24 @@ def main(argv: list[str] | None = None) -> int:
                 field_name="Susquehanna_API_KEY_ID",
             )
             reader = TournamentReadTransport(credential)
-            if args.command == "probe-competition":
+            if args.command == "monitor-leaderboard":
+                monitor_policy = load_monitor_config(args.policy)
+                if (
+                    not 1 <= args.samples <= 12
+                    or (args.samples - 1) * monitor_policy.poll_interval_seconds > 3600
+                ):
+                    raise ConfigurationError("leaderboard_monitor_duration_invalid")
+                for index in range(args.samples):
+                    if index:
+                        time.sleep(monitor_policy.poll_interval_seconds)
+                    result.update(
+                        observe_leaderboard(
+                            reader, monitor_policy, clock=utc_now, directory=args.directory
+                        )
+                    )
+                    if index < args.samples - 1:
+                        print(json.dumps(result, sort_keys=True), flush=True)
+            elif args.command == "probe-competition":
                 competition_catalog = read_tournament_catalog(reader, "midterm-elections")
                 result.update(
                     competition_coverage(

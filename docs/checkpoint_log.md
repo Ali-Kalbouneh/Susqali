@@ -2030,3 +2030,30 @@ exhaustion, and immediate rejection of nontransient transport errors.
 PR #20 merged 3aefa41 after both exact f804c6e CI runs passed. The separate bounded
 live diagnostic e4d1883a-a7f3-461f-b58c-1e02fc1f7b92 remains pending; no full-market
 stream acceptance is claimed. No live orders or new infrastructure were created.
+
+## 2026-10-01 — MICRO-DATA-12: scoped read-only leaderboard monitoring
+
+Add documented GET leaderboard transport, strict current all-time P&L schema,
+tie-aware rank/cutoff reporting, one optional rank-targeted page, observation
+duration checks and immutable private recordings. Add monitor-leaderboard with
+one default reading or up to twelve bounded readings. Report API-unranked accounts
+with null P&L/gaps, never invented zero performance. Risk sizing/order authority
+remain disabled and existing spending limits are unchanged.
+
+Verification: 1,850 tests PASS, strict mypy on 197 files, Ruff, secret/config/mapping
+checks and frozen replay. Offline wheel/sdist build and fresh installed-wheel
+smoke PASS. New tests cover ties, Decimal P&L, pagination mutations, replay,
+permissions/conflicting recordings, HTTP failures, stale observations, unranked
+accounts, wrong filters and bounded CLI polling.
+
+Official OpenAPI verified via SSM 65840c13-965d-42d0-909d-45c39c230291. Authenticated
+live GET shape verified via 790bf7e8-5260-4952-9536-ee2640cd433f: HTTP 200, 593 ranked
+participants, 100 rows, correct all/pnl/unfiltered/current scope; this account is
+unranked. No raw profile data or authentication was printed.
+
+Prior full-market recovery diagnostic e4d1883a-a7f3-461f-b58c-1e02fc1f7b92 completed:
+237 acknowledged subscriptions, 85 initialized books, 6,171 updates, no failed
+market IDs/shards, and 46 REST transport failures. Full initialization remained
+false. PR #21 merged 22eaf07 after both exact 537f20d CI runs passed. Continue
+continuous full-market capture, verified valuation/account inputs and execution
+integration. No orders, resource creation or infrastructure deployment occurred.

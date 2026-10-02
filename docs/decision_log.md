@@ -907,3 +907,17 @@ cooldown. Backoff is one then two seconds. Other transport errors, authenticatio
 failures, malformed metadata and identity inconsistencies remain immediate
 failures. Exhaustion returns the fixed catalogue-unavailable classification.
 This is read-only recovery, not permission to continue on incomplete metadata.
+
+## 2026-10-01 — D070: leaderboard monitoring before rank-based sizing
+
+The user approved monitoring first after discussing competition-aware risk.
+Implement scoped all-time P&L standings, our API-provided rank, signed gaps to
+first/prize cutoff and the configured trading deadline. Handle ties and unranked
+accounts without invented performance. Retain private immutable replay inputs.
+Use at most two rank-targeted pages rather than crawling the full board.
+
+Current P&L standings, local receipt time and API rank do not establish final
+settled wealth, backend freshness or an atomic multi-page snapshot. No confidence,
+prize probability, risk multiplier, Kelly change or order authority is inferred.
+The user's 100/order and 1,000 combined caps remain unchanged. Live trading tonight
+remains the primary objective; this bounded monitoring addition is independent.
