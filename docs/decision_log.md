@@ -1093,3 +1093,21 @@ market's canonical streams. Startup/replay checks every saved calculation; appen
 checks the complete checksum chain and its tail without recalculating the whole
 history. New code revisions require a new journal; old journals need their pinned
 engine for replay. This is decision evidence, not strategy/model/mapping approval.
+
+## 2026-10-02 — D085: account-wide budget and discovery-only bulk quotes
+
+The current official API documentation limits reads per account, across keys.
+Conservatively share one process budget without retaining credential material;
+reserve account-read headroom and never hold the reservation lock while waiting.
+Independent processes are not covered, so production must use one coordinated
+worker or an external shared limiter.
+
+Use explicitly tournament-scoped `/exchanges/prices` batches of at most 100 IDs
+for cheap whole-market discovery. Require exact catalog identities and complete
+responses. Top prices lack depth and an engine capture clock, so they cannot
+establish executable freshness or clear feed gaps. Current official changelog
+describes best-effort streaming that can drop delayed batches; preserve received
+evidence and reconcile current state, without claiming a complete server history.
+Production needs periodic reconciliation and fresh candidate depth before sends.
+Sources: https://sig.thesuper.market/api/v1/docs and
+https://sig.thesuper.market/docs/changelog, checked 2026-10-02.

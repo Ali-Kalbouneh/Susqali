@@ -2501,3 +2501,44 @@ acceptance. The private journal is not added to public S3 capture archives; rota
 and long-run performance acceptance remain future operating work. Old engine
 journals require the old revision for replay. No live order, cancellation or AWS
 deployment occurred, and no new server probe is claimed.
+
+Post-integration: PR #36 merged cc9f09d after both exact 348d6c4 CI runs passed
+(37058848661 and 37058885534). The AWS documentation tool also returned an unknown
+tool lookup error before contacting AWS. The official Toolkit troubleshooting
+guide has no matching error; no speculative authentication/configuration change
+was made. An attempted browser fallback found the Ali Chrome profile; browser
+actions paused after the user said it was the wrong profile. No AWS Console action
+or new server command was completed. Continue production inputs independently.
+
+## MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES — 2026-10-02
+
+Share the Susquehanna rolling read budget across all credentials in the process,
+matching the current account-wide limit. Market reads stop at 64 requests per
+minute, leaving 16 slots beneath the conservative 80-request total for account
+reconciliation. Release the lock before waiting; final send gates can promptly
+refuse capacity and account reads can use headroom. Test workers use isolated
+budget instances so tests do not accidentally share rolling-window state.
+
+Add strictly scoped bulk discovery prices and `probe-competition --prices`.
+Read up to 100 exchange IDs per request with explicit tournament identity, exact
+Decimal parsing, complete requested coverage and catalog identity checks. Reject
+missing IDs, changed option/market identities and inconsistent spreads. Bulk
+prices never provide execution depth, engine freshness or mapping authority.
+
+Verification: full local gate PASS, 2,121 tests; Ruff and strict mypy on 225 files;
+coverage 95.53%; frozen replay unchanged. Offline build PASS. Initial offline
+clean-wheel dependency installation lacked cached cffi; subsequent locked online
+installation and clean installed-wheel smoke PASS. Current remote CI pending.
+
+AWS login renewed with direct user browser participation; CLI identity verified.
+Existing worker endpoint diagnostics returned in approximately 130–220 ms. Staged
+7d88e47 startup command 4f863db0-e59a-4f6f-93aa-4dc1ec93a25a verified fresh linked
+account budget. Staged 4c85a34 feed command 80b2b161-3794-48df-be0c-75d63fd1628f
+completed 180 seconds with all 237 books initialized and topics subscribed across
+10 sockets, no reported faults, and zero updates. This replaces the earlier
+startup timeout evidence; it does not prove sustained feed/reconnect acceptance.
+
+Review: implementor self-review; no MACRO readiness claimed. Remaining: durable
+whole-market production capture and reconnection, reference integration, approved
+model/mapping controls, traded-portfolio planning and connected operating/shadow/
+canary acceptance. No order, cancellation or infrastructure deployment occurred.
