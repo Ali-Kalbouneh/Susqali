@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Verify bounded private-channel startup; resolve venue HTTP latency and connect validated canary controls",
+  "active_workstream": "Wire production canary startup/control loop; obtain fresh account/books and complete connected shadow acceptance",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -58,7 +58,8 @@
     "MICRO-DATA-13",
     "MICRO-DATA-BOUNDED-CHANNEL-JOINS",
     "MICRO-DATA-SAFE-SOCKET-REASONS",
-    "MICRO-EXEC-CANCELLATION-DISPATCH"
+    "MICRO-EXEC-CANCELLATION-DISPATCH",
+    "MICRO-EXEC-CANARY-STARTUP"
   ],
   "completed_macro_checkpoints": [
     {
@@ -104,19 +105,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1967,
-    "coverage_percent": "95.69",
+    "tests_passed": 1980,
+    "coverage_percent": "95.71",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 211,
+    "type_checked_files": 213,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #30 exact a19ee7b both CI runs passed; merged 42b9ca6; cancellation CI pending",
-    "build": "Cancellation offline build and clean installed-wheel smoke PASS"
+    "remote_ci": "PR #31 exact b509e08 both CI runs passed; merged a8c2fc2; startup CI pending",
+    "build": "Startup recovery offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "42b9ca6",
-    "working_tree": "codex/canary-cancellation"
+    "base_commit": "a8c2fc2",
+    "working_tree": "codex/canary-startup-recovery"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -160,7 +161,7 @@
     "AWS shadow stack deployed in us-east-2; unprivileged supervision, retained-volume reboot, remote canonical archive restore, clock synchronization, CloudWatch metrics and internal alert delivery verified",
     "MICRO-AWS-03 and MACRO-AWS-01 remain incomplete: sanitized original source recording/retention and full operating acceptance are not yet established; unhealthy feed coverage remains visible",
     "Current tournament catalogue adds documented thumbnailUrl; parser follow-up validated locally. Live full-catalog GET timed out; synthetic 237-market stream proof is not live coverage acceptance.",
-    "Full competition live discovery and 237 subscription acknowledgements passed; only 11 REST books initialized before every shard failed. Failure diagnosis and continuous full-market capture remain unfinished."
+    "All 237 registry-topic subscriptions acknowledged with 518 updates and zero socket faults in isolated diagnosis. REST bootstrap was disabled there; real full-catalogue/REST startup still times out, and continuous full-market capture is unfinished."
   ],
   "next_independent_tasks": [
     "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
@@ -171,7 +172,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T04:04:09.146871+00:00",
+  "updated_at": "2026-10-02T05:00:38.629936+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1041,5 +1042,15 @@
     "receipt_does_not_release_holds": true,
     "production_cli_connected": false,
     "live_cancellation_requests_sent": 0
+  },
+  "canary_startup": {
+    "cli": "probe-startup --state PRIVATE_SHARED_DATABASE",
+    "interrupted_sends_marked_unknown_before_reads": true,
+    "prior_open_orders_revalidated": true,
+    "old_account_proof_not_reused": true,
+    "new_revision_and_unchanged_journal_required": true,
+    "maximum_account_capture_age_seconds": 5,
+    "remote_acceptance": false,
+    "order_submission_available": false
   }
 }

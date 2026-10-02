@@ -21,6 +21,7 @@ from susqali.adapters.susq.http import TournamentReadTransport
 from susqali.adapters.susq.readonly import SusqContractError
 from susqali.adapters.susq.realtime import SusqRealtimeError, tournament_identity
 from susqali.app.account_probe import probe_account
+from susqali.app.canary_startup import check_canary_startup
 from susqali.app.capture import capture_live
 from susqali.app.captured_shadow import replay_captured
 from susqali.app.polymarket_stream import probe_polymarket_stream
@@ -80,6 +81,14 @@ def main(argv: list[str] | None = None) -> int:
     account.add_argument("--verify-purchases", action="store_true")
     account.add_argument("--intents", type=Path, help="Join purchases to a private intent journal")
     account.add_argument("--state", type=Path)
+    startup = commands.add_parser(
+        "probe-startup", help="Recover orders and verify fresh linked cash; no trading"
+    )
+    startup.add_argument("--secret-name", default="proj/Susqali")
+    startup.add_argument("--profile", default="Susqali")
+    startup.add_argument("--region", default="us-east-2")
+    startup.add_argument("--instance-role", action="store_true")
+    startup.add_argument("--state", type=Path, required=True)
     standings = commands.add_parser(
         "monitor-leaderboard", help="Read-only tournament rank and P&L gaps"
     )
@@ -206,6 +215,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["healthy"] else 2
         elif args.command in (
             "probe-account",
+            "probe-startup",
             "probe-rules",
             "probe-competition",
             "monitor-leaderboard",
@@ -229,7 +239,12 @@ def main(argv: list[str] | None = None) -> int:
                 field_name="Susquehanna_API_KEY_ID",
             )
             reader = TournamentReadTransport(credential)
-            if args.command == "monitor-leaderboard":
+            if args.command == "probe-startup":
+                startup_result = check_canary_startup(reader, args.state, clock=utc_now)
+                result.update(startup_result.public_summary())
+                print(json.dumps(result, sort_keys=True))
+                return 0 if startup_result.linked_account_fresh else 2
+            elif args.command == "monitor-leaderboard":
                 monitor_policy = load_monitor_config(args.policy)
                 if (
                     not 1 <= args.samples <= 12
