@@ -987,5 +987,16 @@ For bounded market observation, replace lifetime disablement after three
 transport failures with three-attempt bursts separated by a minute. Keep that
 market stale and reserved from decisions until a validated REST/buffer recovery
 succeeds. Preserve permanent schema disablement and the global 80/minute budget.
-This change supersedes D069/D071 lifetime transient-failure handling where
+This change supersedes D067 lifetime transient-failure handling where
 applicable; it grants no trading authority or freshness from a failed request.
+
+## 2026-10-02 — D076: first canary planning uses real flat-account cash
+
+Reuse the deterministic financial engine at the current planning time, deriving
+first-order risk cash from retained account evidence rather than hypothetical
+research balances. Restrict this first-trial planner to no positions/orders and
+no prior intents; later traded-account planning remains separate work. Bind the
+financial proposal to its exact reserved command and require every held fee to
+be covered by financial worst-case risk. Loading a research model or producing
+a proposal does not promote it or authorize a POST. Production mapping/model/
+live-stage controls remain mandatory and unfinished.

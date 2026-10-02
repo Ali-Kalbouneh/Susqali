@@ -1,0 +1,126 @@
+"""Bind a freshly evaluated first-canary proposal to durable cash admission.
+
+This prepares one order from a flat account. It neither promotes a strategy nor
+grants submission authority. Production callers still need the reviewed mapping,
+model and live-stage controls required by the submission coordinator.
+"""
+
+from dataclasses import dataclass, replace
+from datetime import datetime
+from decimal import Context, Decimal, localcontext
+
+from susqali.domain.values import Identifier, MarketKey, utc
+from susqali.execution.intent_store import DurableIntent, IntentProvenance, SQLiteIntentStore
+from susqali.execution.state_store import StoredSnapshot
+from susqali.execution.susq_orders import IdempotencyKey, OrderAction, PlaceOrderCommand
+from susqali.finance.decision import (
+    FinanceDisposition,
+    FinancialDecision,
+    FinancialDecisionRequest,
+    evaluate_financial_decision,
+)
+from susqali.operations.canary_config import CanaryPolicy
+from susqali.risk.engine import RiskLimits, RiskSnapshot
+from susqali.risk.portfolio import ContractSide, PortfolioSnapshot
+
+
+class CanaryPlanError(ValueError):
+    """Fixed plan refusal classifications; no account amounts in errors."""
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class FirstCanaryPlan:
+    decision: FinancialDecision
+    reserved: DurableIntent
+    submission_authorized: bool = False
+
+
+def prepare_first_canary(
+    store: SQLiteIntentStore,
+    inputs: FinancialDecisionRequest,
+    account: StoredSnapshot,
+    policy: CanaryPolicy,
+    *,
+    execution_market: MarketKey,
+    exchange_id: Identifier,
+    tournament_id: Identifier,
+    local_id: Identifier,
+    idempotency_key: IdempotencyKey,
+    provenance: IntentProvenance,
+    fee_reserve: Decimal,
+    expiration_at: datetime,
+    at: datetime,
+) -> FirstCanaryPlan:
+    """Reevaluate at the actual planning time, then atomically reserve exact size.
+
+    Do not borrow hypothetical balances from a research template. First-canary
+    scope deliberately requires no positions/orders. Existing durable admission
+    verifies linked financial evidence, its checksum and latest revision under
+    the write lock before any reservation can commit. Market identifiers must
+    be supplied by the reviewed mapping; this function performs no matching.
+    """
+    at = utc(at)
+    if (
+        execution_market != inputs.market
+        or account.snapshot.positions
+        or account.snapshot.orders
+        or store.all()
+        or provenance.account_revision != account.revision
+        or provenance.configuration_hash != policy.configuration_hash
+        or inputs.portfolio_limits.maximum_gross_exposure > policy.cash.maximum_gross_exposure
+        or inputs.portfolio_limits.maximum_scenario_loss > policy.cash.maximum_gross_exposure
+    ):
+        raise CanaryPlanError("first_canary_scope_or_policy_mismatch")
+    # Reconciliation here describes only this flat, linked purchase-budget scope.
+    # The subsequent reserve validates that proof; it is not a global lifecycle
+    # reconciliation claim or permission to place the research proposal.
+    current = replace(
+        inputs,
+        evaluated_at=at,
+        account_as_of=account.snapshot.captured_at,
+        account_reconciled=True,
+        risk_snapshot=RiskSnapshot(account.snapshot.balance),
+        risk_limits=RiskLimits(
+            min(inputs.risk_limits.maximum_order_notional, policy.cash.maximum_order_notional),
+            min(inputs.risk_limits.maximum_contract_notional, policy.cash.maximum_gross_exposure),
+            max(inputs.risk_limits.minimum_free_balance, policy.cash.minimum_cash),
+        ),
+        portfolio_snapshot=PortfolioSnapshot(
+            (),
+            account.snapshot.balance,
+            account.snapshot.balance,
+            Decimal(0),
+            inputs.portfolio_snapshot.kill_switch_active,
+        ),
+    )
+    decision = evaluate_financial_decision(current)
+    if decision.disposition is not FinanceDisposition.PROPOSE or decision.intent is None:
+        raise CanaryPlanError("first_canary_financial_gates_not_ready")
+    candidate = decision.intent
+    with localcontext(Context(prec=80)):
+        if candidate.risk_decision.order_worst_case_loss < (
+            candidate.limit_price.cost(candidate.quantity) + fee_reserve
+        ):
+            raise CanaryPlanError("first_canary_fee_reserve_not_in_financial_risk")
+    if provenance.decision_id != candidate.timing_intent.intent_id:
+        raise CanaryPlanError("first_canary_decision_identity_mismatch")
+    command = PlaceOrderCommand(
+        idempotency_key,
+        exchange_id,
+        ContractSide(candidate.side.value),
+        OrderAction.BUY,
+        candidate.quantity,
+        candidate.limit_price,
+        expiration_at,
+        tournament_id,
+    )
+    reserved = store.reserve(
+        local_id,
+        command,
+        provenance,
+        account,
+        policy.cash,
+        fee_reserve=fee_reserve,
+        at=at,
+    )
+    return FirstCanaryPlan(decision, reserved)

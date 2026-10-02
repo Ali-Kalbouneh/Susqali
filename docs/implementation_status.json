@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Repair busy-market REST bootstrap with bounded stream replay, then finish connected canary decisions and account recovery",
+  "active_workstream": "Finish verified decision-to-execution wiring; diagnose account latency and whole-market socket failures",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -101,19 +101,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1931,
-    "coverage_percent": "95.64",
+    "tests_passed": 1942,
+    "coverage_percent": "95.65",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 206,
+    "type_checked_files": 208,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #26 exact c9a40ca both CI runs passed; merged 65a052b; read recovery CI pending",
-    "build": "Read recovery offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #27 exact 70c1d78 both CI runs passed; merged 1bf1cd6; first-canary planning CI pending",
+    "build": "First-canary plan offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "65a052b",
-    "working_tree": "codex/canary-runtime-integration"
+    "base_commit": "1bf1cd6",
+    "working_tree": "codex/canary-decision-wiring"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -168,7 +168,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T03:38:16.850066+00:00",
+  "updated_at": "2026-10-02T04:04:09.146871+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -922,15 +922,46 @@
     "new_buffer_release": "c9a40ca",
     "new_buffer_staging_ssm": "e9f1730d-35bf-401b-b632-345b050c826a",
     "new_buffer_staging_passed": true,
-    "new_buffer_live_acceptance": false
+    "new_buffer_live_acceptance": false,
+    "latest_staged_release": "70c1d78",
+    "latest_staging_ssm": "4593a6d8-e1b1-4f04-a235-714794de4c5a",
+    "latest_staging_passed": true,
+    "repair_probe_status": "startup_failed",
+    "repair_probe_observation_seconds": 300,
+    "repair_probe_ssm": "e39dfad1-5106-4abb-a9e5-92bb3384a6e4",
+    "repair_probe_reason": "invalid_or_unreadable_input",
+    "repair_live_acceptance": false,
+    "repair_diagnostic_ssm": "e0781d4c-d12f-48b8-8532-5c85db1066e8",
+    "repair_diagnostic_subscribed_markets": 181,
+    "repair_diagnostic_initialized_markets": 16,
+    "repair_diagnostic_socket_faults": 9,
+    "repair_diagnostic_transport_faults": 23,
+    "repair_diagnostic_accepted": false
   },
   "account_runtime_evidence": {
     "probe_ssm": "db6ff065-e663-4824-8892-1440fb3531ba",
     "diagnostic_ssm": "f7ccac23-cb8b-4eec-8f0b-50ac8ecaa8ad",
-    "reason": "network_unavailable",
+    "reason": "purchase_ledger_proof_incomplete",
     "fresh_linked_budget_verified": false,
     "state_path": "/var/lib/susqali/canary/account.sqlite3",
     "retry_change_live_acceptance": false,
-    "order_submission_available": false
+    "order_submission_available": false,
+    "retry_probe_ssm": "ef9a7a6f-e8ef-4b8a-8274-b508135a710b",
+    "retry_probe_completed": true,
+    "cash_and_views_unchanged": true,
+    "history_complete": true,
+    "within_30_second_window": false,
+    "orders": 0,
+    "fills": 0,
+    "positions": 0
+  },
+  "first_canary_planning": {
+    "financial_decision_recomputed_at_current_time": true,
+    "cash_from_persisted_account": true,
+    "first_flat_account_only": true,
+    "fee_hold_in_financial_risk_required": true,
+    "exact_price_and_quantity_reserved": true,
+    "submission_authorized": false,
+    "production_live_startup_connected": false
   }
 }
