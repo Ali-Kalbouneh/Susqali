@@ -78,6 +78,7 @@ async def run_competition_stream(
     permanent_failed: set[str] = set()
     faults: Counter[str] = Counter()
     read_slots = asyncio.Semaphore(4)
+    join_slots = asyncio.Semaphore(4)
     updates = 0
     superseded_rest_reads = 0
     replayed_rest_reads = 0
@@ -104,16 +105,20 @@ async def run_competition_stream(
 
                     async def subscribe() -> None:
                         for index, identifier in enumerate(ids, 1):
-                            join = session.join(tournament_id, identifier)
-                            join["ref"] = join["join_ref"] = str(index)
-                            pending[str(index)] = identifier
-                            await ws.send(json.dumps(join))
-                            await sleeper(0.1)
-                        until = monotonic() + 10
-                        while pending and monotonic() < until:
-                            await sleeper(0.1)
-                        if pending:
-                            raise StreamError("competition_subscription_timeout")
+                            # Private joins perform server authorization. Bound
+                            # outstanding work across every socket, rather than
+                            # queueing the whole tournament before awaiting ACKs.
+                            async with join_slots:
+                                join = session.join(tournament_id, identifier)
+                                join["ref"] = join["join_ref"] = str(index)
+                                pending[str(index)] = identifier
+                                await ws.send(json.dumps(join))
+                                until = monotonic() + 30
+                                while str(index) in pending and monotonic() < until:
+                                    await sleeper(0.1)
+                                if str(index) in pending:
+                                    raise StreamError("competition_subscription_timeout")
+                                await sleeper(0.1)
 
                     async def receive() -> None:
                         nonlocal heartbeat_ref, updates

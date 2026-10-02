@@ -1000,3 +1000,16 @@ financial proposal to its exact reserved command and require every held fee to
 be covered by financial worst-case risk. Loading a research model or producing
 a proposal does not promote it or authorize a POST. Production mapping/model/
 live-stage controls remain mandatory and unfinished.
+
+## 2026-10-02 — D077: bound pending private subscriptions across sockets
+
+The isolated 100-market diagnostic acknowledged 54 subscriptions before all four
+shards hit the ten-second acknowledgement deadline. Bound outstanding joins to
+four globally and one per socket instead of queueing every channel immediately.
+Allow each join up to 30 seconds within the run deadline, without changing book
+freshness, acknowledgement validation, heartbeat or live-authority requirements.
+Supabase documents authorization work for private joins:
+https://supabase.com/docs/guides/realtime/settings and
+https://supabase.com/docs/guides/realtime/protocol. This is a client-side workload
+bound, not a claim that venue latency is fixed or acceptance has passed. Preserve
+the account consistency window; repeated slow reads never become fresh evidence.

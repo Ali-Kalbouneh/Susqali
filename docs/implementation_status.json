@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Finish verified decision-to-execution wiring; diagnose account latency and whole-market socket failures",
+  "active_workstream": "Verify bounded private-channel startup; resolve venue HTTP latency and connect validated canary controls",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -55,7 +55,8 @@
     "MICRO-EXEC-12",
     "MICRO-DATA-11",
     "MICRO-DATA-12",
-    "MICRO-DATA-13"
+    "MICRO-DATA-13",
+    "MICRO-DATA-BOUNDED-CHANNEL-JOINS"
   ],
   "completed_macro_checkpoints": [
     {
@@ -108,12 +109,13 @@
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 208,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #27 exact 70c1d78 both CI runs passed; merged 1bf1cd6; first-canary planning CI pending",
-    "build": "First-canary plan offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #28 exact 30755f2 both CI runs passed; merged a50cd37; bounded-channel CI pending",
+    "build": "Bounded-channel offline build and fresh installed-wheel smoke PASS",
+    "tests": "1,943 passed"
   },
   "current_code_revision": {
-    "base_commit": "1bf1cd6",
-    "working_tree": "codex/canary-decision-wiring"
+    "base_commit": "a50cd37",
+    "working_tree": "codex/bounded-channel-joins"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -936,7 +938,23 @@
     "repair_diagnostic_initialized_markets": 16,
     "repair_diagnostic_socket_faults": 9,
     "repair_diagnostic_transport_faults": 23,
-    "repair_diagnostic_accepted": false
+    "repair_diagnostic_accepted": false,
+    "catalog_timeout_diagnostic": {
+      "ssm_command": "20afb170-d789-4882-9d8a-3e94265431cb",
+      "first_page_http_status": 200,
+      "first_page_ms": 1465,
+      "second_page_timeout_attempts": 3,
+      "schema_mutation_confirmed": false
+    },
+    "isolated_socket_diagnostic": {
+      "ssm_command": "385c6903-c222-4db3-84b2-b70be4c5818b",
+      "catalog_markets": 100,
+      "full_catalog_validated": false,
+      "rest_bootstrap_enabled": false,
+      "acknowledged_channels": 54,
+      "subscription_timeouts": 4,
+      "accepted": false
+    }
   },
   "account_runtime_evidence": {
     "probe_ssm": "db6ff065-e663-4824-8892-1440fb3531ba",
@@ -953,7 +971,10 @@
     "within_30_second_window": false,
     "orders": 0,
     "fills": 0,
-    "positions": 0
+    "positions": 0,
+    "endpoint_timing_ssm": "b491b0df-ff5b-40f8-97f2-64299bed4ac0",
+    "latency_failure_stage": "http_open_timeout",
+    "repeat_probe_ssm": "1932ff3e-bba3-4864-97ff-cfd67af9ba3f"
   },
   "first_canary_planning": {
     "financial_decision_recomputed_at_current_time": true,
@@ -963,5 +984,12 @@
     "exact_price_and_quantity_reserved": true,
     "submission_authorized": false,
     "production_live_startup_connected": false
+  },
+  "bounded_channel_startup": {
+    "maximum_pending_joins": 4,
+    "maximum_pending_per_socket": 1,
+    "acknowledgement_timeout_seconds": 30,
+    "live_acceptance": false,
+    "order_submission_available": false
   }
 }
