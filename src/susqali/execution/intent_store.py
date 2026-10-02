@@ -931,6 +931,18 @@ class SQLiteIntentStore:
             data=_event(OrderEvent(OrderEventKind.SUBMIT)),
         )
 
+    def claim_cancellation(
+        self, local_id: Identifier, *, at: datetime, expected_revision: int
+    ) -> DurableIntent:
+        """Commit a distinct cancellation claim; never give two callers one send."""
+        return self.event(
+            local_id,
+            Identifier("cancel-send-" + uuid.uuid4().hex),
+            OrderEvent(OrderEventKind.REQUEST_CANCEL),
+            at=at,
+            expected_revision=expected_revision,
+        )
+
     def recover_inflight(
         self, local_id: Identifier, source: Identifier, *, at: datetime
     ) -> DurableIntent:
