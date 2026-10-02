@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from susqali.domain.values import Identifier
+from susqali.domain.market_state import CanonicalMarketState
+from susqali.domain.values import Identifier, Venue
 from susqali.execution.canary_plan import CanaryPlanError, prepare_first_canary
 from susqali.execution.intent_store import IntentProvenance, IntentStoreError, SQLiteIntentStore
 from susqali.execution.state_store import AccountSnapshot, SQLiteStateStore
@@ -28,7 +29,20 @@ def setup(path: Path) -> tuple[SQLiteIntentStore, dict[str, Any]]:
         ),
     )
     inputs = replace(
-        inputs, edge_config=replace(inputs.edge_config, per_contract_cost=Decimal(".01"))
+        inputs,
+        state=CanonicalMarketState(
+            tuple(
+                replace(
+                    stream,
+                    key=replace(stream.key, venue_market_id=Identifier("36")),
+                    quote=replace(stream.quote, venue_market_id=Identifier("36")),
+                )
+                if stream.key.venue is Venue.SUSQ and stream.quote is not None
+                else stream
+                for stream in inputs.state.streams
+            )
+        ),
+        edge_config=replace(inputs.edge_config, per_contract_cost=Decimal(".01")),
     )
     decision = evaluate_financial_decision(inputs)
     assert decision.intent is not None
@@ -92,6 +106,7 @@ def test_financial_proposal_reserves_its_exact_reviewed_price_size_and_actual_ca
         "fees",
         "scenario",
         "proof",
+        "exchange",
     ],
 )
 def test_first_canary_rejects_bad_provenance_inputs_and_evidence(
@@ -127,6 +142,8 @@ def test_first_canary_rejects_bad_provenance_inputs_and_evidence(
                 Decimal(10000), Decimal(10000), Decimal(10000), Decimal(10000)
             ),
         )
+    elif fault == "exchange":
+        kwargs["exchange_id"] = Identifier("37")
     else:
         store = SQLiteIntentStore(tmp_path / "unlinked.sqlite3")
     with pytest.raises((CanaryPlanError, IntentStoreError)):
