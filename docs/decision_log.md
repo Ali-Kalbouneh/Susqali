@@ -974,3 +974,18 @@ coverage. Uncertain hints, gaps and overflow retain the stale latch and demand
 another REST read. This repairs bootstrap without approving mappings, risk or
 trading authority. Preserve existing expiry conservatism and five-minute quiet
 refresh cadence.
+
+## 2026-10-01 — D075: recover transient reads without weakening account proof
+
+A network timeout aborts a twelve-read account witness too often on the observed
+API. Retry each scoped read at most three times with one/two-second backoff,
+retaining identical parameters and all existing consistency/completeness checks.
+Do not retry authentication, identity, schema or rate-limit failures; a minute
+of 429 cooldown cannot fit inside the account consistency window.
+
+For bounded market observation, replace lifetime disablement after three
+transport failures with three-attempt bursts separated by a minute. Keep that
+market stale and reserved from decisions until a validated REST/buffer recovery
+succeeds. Preserve permanent schema disablement and the global 80/minute budget.
+This change supersedes D069/D071 lifetime transient-failure handling where
+applicable; it grants no trading authority or freshness from a failed request.

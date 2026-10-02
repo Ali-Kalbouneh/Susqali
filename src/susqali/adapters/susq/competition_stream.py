@@ -52,7 +52,8 @@ async def run_competition_stream(
     refreshed every five minutes, not falsely marked fresh at receipt. Trading
     callers still need a fresh authoritative book before submitting an order.
     Four concurrent REST reads share the budget. Transient failures receive at
-    most three attempts; an invalid market cannot stop unrelated REST recovery.
+    most three attempts per burst, then a minute of cooldown while stale. Schema
+    failures stay disabled; an invalid market cannot stop unrelated REST recovery.
     Socket/message failures invalidate the shard. This bounded probe has no
     reconnect promotion or financial authority.
     """
@@ -74,11 +75,13 @@ async def run_competition_stream(
     initialized: set[str] = set()
     subscribed: set[str] = set()
     failed: set[str] = set()
+    permanent_failed: set[str] = set()
     faults: Counter[str] = Counter()
     read_slots = asyncio.Semaphore(4)
     updates = 0
     superseded_rest_reads = 0
     replayed_rest_reads = 0
+    retry_cycles = 0
 
     async def shard(ids: tuple[str, ...]) -> None:
         nonlocal updates
@@ -163,12 +166,12 @@ async def run_competition_stream(
                                 on_book(state, clock())
 
                     async def refresh() -> None:
-                        nonlocal superseded_rest_reads, replayed_rest_reads
+                        nonlocal superseded_rest_reads, replayed_rest_reads, retry_cycles
                         while True:
                             for identifier in ids:
                                 state = mux.states.get(identifier)
                                 if (
-                                    identifier in failed
+                                    identifier in permanent_failed
                                     or identifier not in joined
                                     or (
                                         read_failures[identifier]
@@ -182,6 +185,11 @@ async def run_competition_stream(
                                 ):
                                     continue
                                 generation = generations[identifier]
+                                if read_failures[identifier] >= 3:
+                                    # Three transient failures keep this market
+                                    # stale for a minute, not for the whole run.
+                                    read_failures[identifier] = 0
+                                    retry_cycles += 1
                                 window = BootstrapWindow(state.revision if state else None)
                                 windows[identifier] = window
                                 try:
@@ -197,11 +205,13 @@ async def run_competition_stream(
                                     )
                                     if read_failures[identifier] >= 3:
                                         failed.add(identifier)
+                                        refresh_at[identifier] = monotonic() + 60
                                     continue
                                 except ValueError:
                                     invalidate(identifier)
                                     faults["rest_schema_or_identity_invalid"] += 1
                                     failed.add(identifier)
+                                    permanent_failed.add(identifier)
                                     continue
                                 finally:
                                     windows.pop(identifier, None)
@@ -211,6 +221,7 @@ async def run_competition_stream(
                                     except ValueError:
                                         faults["rest_schema_or_identity_invalid"] += 1
                                         failed.add(identifier)
+                                        permanent_failed.add(identifier)
                                         mux.invalidate_market(identifier)
                                         continue
                                     if replayed is None:
@@ -223,6 +234,7 @@ async def run_competition_stream(
                                     mux.states[identifier] = state
                                     replayed_rest_reads += 1
                                 read_failures[identifier] = 0
+                                failed.discard(identifier)
                                 initialized.add(identifier)
                                 refresh_at[identifier] = monotonic() + 300
                                 on_book(state, clock())
@@ -280,6 +292,7 @@ async def run_competition_stream(
         "updates": updates,
         "rest_snapshots_superseded": superseded_rest_reads,
         "rest_snapshots_replayed": replayed_rest_reads,
+        "rest_retry_cycles": retry_cycles,
         "initialization_complete": len(initialized) == len(catalog.markets)
         and not failed
         and all(not state.resync_required for state in mux.states.values()),

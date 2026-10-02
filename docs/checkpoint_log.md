@@ -2149,3 +2149,29 @@ updates, newer REST books, initial full-book coverage, memory bounds and every
 invalidating hint. The 237-market socket/retry/gap cases still pass. Live API
 acceptance is pending, not implied by synthetic tests. PR #25 merged 5ab0575
 after both exact 0363569 CI checks passed. No orders were sent.
+
+## MICRO-DATA-TRANSIENT-READ-RECOVERY — 2026-10-01
+
+The 1,200-second 043ce30 probe finished with 237 subscriptions, 174 initialized
+books, 21,287 updates, 381 superseded REST reads, 292 transport failures and 15
+failed markets (SSM 976e43de-7364-4092-a2e3-dc537cde9cd7). It did not pass whole-
+stream acceptance. PR #26 merged 65a052b after both exact c9a40ca CI checks passed;
+the immutable c9a40ca release passed worker installation/config/replay checks
+(SSM e9f1730d-35bf-401b-b632-345b050c826a), without switching the old capture worker.
+
+The real linked-account probe failed, and a fixed-classification diagnostic
+confirmed network_unavailable (SSM db6ff065-e663-4824-8892-1440fb3531ba and
+f7ccac23-cb8b-4eec-8f0b-50ac8ecaa8ad). No account proof is claimed. Add at most
+three attempts to scoped account GETs only, retrying network failures and
+HTTP 500/502/503/504 with one/two-second delay. Preserve cursor/scope, paired reads,
+complete history and the 30-second consistency boundary. Authentication/schema/
+scope errors and 429 do not retry. Market REST recovery now pauses a minute after
+three transient failures and tries again; schema failures stay disabled. Every
+market remains stale until validated recovery, under the same shared read budget.
+
+Verification: 1,931 tests PASS; strict mypy on 206 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.64%. Offline build and fresh
+installed-wheel smoke PASS. Twenty added cases cover bounded transient GET retry,
+identical scope/cursor, refusal of schema/auth/rate faults, recovery after market
+cooldown and account mismatch after retry. Remote acceptance remains pending.
+No orders or infrastructure resources were created.

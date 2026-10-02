@@ -396,7 +396,7 @@ def test_transient_read_retry_is_bounded_and_does_not_disable_other_market(
 
     def monotonic() -> float:
         nonlocal counter
-        counter += 0.1
+        counter = min(counter + 0.1, 10)
         return counter
 
     def detail(identifier: str) -> TournamentMarketDetail:
@@ -414,3 +414,30 @@ def test_transient_read_retry_is_bounded_and_does_not_disable_other_market(
     assert attempts.count("318") == (3 if always_fail else 2)
     assert result["fault_counts"] == {"rest_transport_unavailable": 3 if always_fail else 1}
     assert "private" not in json.dumps(result)
+
+
+def test_transient_market_recovers_after_three_failures_and_cooldown(repo_root: Path) -> None:
+    options = arguments(repo_root)
+    original = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+    attempts: list[str] = []
+    ticks = 0.0
+
+    def monotonic() -> float:
+        nonlocal ticks
+        ticks += 10
+        return ticks
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        attempts.append(identifier)
+        if identifier == "318" and attempts.count(identifier) <= 3:
+            raise PublicReadError("network_unavailable")
+        return original(identifier)
+
+    options["detail_loader"] = detail
+    result = asyncio.run(
+        run_competition_stream(**options, connector=Connector(), monotonic=monotonic)
+    )
+    assert result["initialization_complete"] and not result["failed_market_ids"]
+    assert result["rest_retry_cycles"] == 1
+    assert result["fault_counts"] == {"rest_transport_unavailable": 3}
+    assert attempts.count("318") >= 4 and "319" in attempts

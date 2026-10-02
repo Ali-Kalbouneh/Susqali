@@ -101,19 +101,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1911,
+    "tests_passed": 1931,
     "coverage_percent": "95.64",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 203,
+    "type_checked_files": 206,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #25 exact 0363569 both CI runs passed; merged 5ab0575; bootstrap replay CI pending",
-    "build": "Bootstrap replay offline build and fresh installed-wheel smoke PASS"
+    "remote_ci": "PR #26 exact c9a40ca both CI runs passed; merged 65a052b; read recovery CI pending",
+    "build": "Read recovery offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "5ab0575",
-    "working_tree": "codex/competition-bootstrap-buffer"
+    "base_commit": "65a052b",
+    "working_tree": "codex/canary-runtime-integration"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -168,7 +168,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T03:15:44.968619+00:00",
+  "updated_at": "2026-10-02T03:38:16.850066+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -903,6 +903,34 @@
     "first_cursor_requires_full_exchange_book_coverage": true,
     "gaps_dirty_expiry_settlement_require_rest": true,
     "live_api_acceptance": false,
+    "order_submission_available": false
+  },
+  "full_competition_stream_evidence": {
+    "ssm_command": "976e43de-7364-4092-a2e3-dc537cde9cd7",
+    "release": "043ce30",
+    "observation_seconds": 1200,
+    "catalog_markets": 237,
+    "catalog_matches_registry": true,
+    "subscribed_markets": 237,
+    "initialized_markets": 174,
+    "updates": 21287,
+    "rest_snapshots_superseded": 381,
+    "rest_transport_unavailable": 292,
+    "failed_markets": 15,
+    "initialization_complete": false,
+    "whole_stream_accepted": false,
+    "new_buffer_release": "c9a40ca",
+    "new_buffer_staging_ssm": "e9f1730d-35bf-401b-b632-345b050c826a",
+    "new_buffer_staging_passed": true,
+    "new_buffer_live_acceptance": false
+  },
+  "account_runtime_evidence": {
+    "probe_ssm": "db6ff065-e663-4824-8892-1440fb3531ba",
+    "diagnostic_ssm": "f7ccac23-cb8b-4eec-8f0b-50ac8ecaa8ad",
+    "reason": "network_unavailable",
+    "fresh_linked_budget_verified": false,
+    "state_path": "/var/lib/susqali/canary/account.sqlite3",
+    "retry_change_live_acceptance": false,
     "order_submission_available": false
   }
 }
