@@ -56,7 +56,8 @@
     "MICRO-DATA-11",
     "MICRO-DATA-12",
     "MICRO-DATA-13",
-    "MICRO-DATA-BOUNDED-CHANNEL-JOINS"
+    "MICRO-DATA-BOUNDED-CHANNEL-JOINS",
+    "MICRO-DATA-SAFE-SOCKET-REASONS"
   ],
   "completed_macro_checkpoints": [
     {
@@ -102,20 +103,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 1942,
+    "tests_passed": 1945,
     "coverage_percent": "95.65",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 208,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #28 exact 30755f2 both CI runs passed; merged a50cd37; bounded-channel CI pending",
-    "build": "Bounded-channel offline build and fresh installed-wheel smoke PASS",
-    "tests": "1,943 passed"
+    "remote_ci": "PR #29 exact 4c85a34 both CI runs passed; merged 5876860; safe reason counters CI pending",
+    "build": "Safe socket reasons offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "a50cd37",
-    "working_tree": "codex/bounded-channel-joins"
+    "base_commit": "5876860",
+    "working_tree": "codex/stream-fault-reasons"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -974,7 +974,15 @@
     "positions": 0,
     "endpoint_timing_ssm": "b491b0df-ff5b-40f8-97f2-64299bed4ac0",
     "latency_failure_stage": "http_open_timeout",
-    "repeat_probe_ssm": "1932ff3e-bba3-4864-97ff-cfd67af9ba3f"
+    "repeat_probe_ssm": "1932ff3e-bba3-4864-97ff-cfd67af9ba3f",
+    "bounded_repeat_ssm": "9c9e0b58-9679-4539-a411-0e72a83552f1",
+    "bounded_repeat_status": "three_attempts_no_valid_proof",
+    "bounded_repeat_elapsed_ms": [
+      53032,
+      72520,
+      75180
+    ],
+    "public_network_timing_ssm": "e347b612-2ba7-43e2-a3fc-c84ea53ca049"
   },
   "first_canary_planning": {
     "financial_decision_recomputed_at_current_time": true,
@@ -990,6 +998,24 @@
     "maximum_pending_per_socket": 1,
     "acknowledgement_timeout_seconds": 30,
     "live_acceptance": false,
-    "order_submission_available": false
+    "order_submission_available": false,
+    "release": "4c85a34",
+    "staging_ssm": "81468feb-b69b-4f78-a430-d4961b09f561",
+    "staging_passed": true,
+    "socket_verification_ssm": "3d46100d-c6d9-4be3-856a-4957ca6bace8",
+    "socket_verification_status": "startup_catalog_network_timeout",
+    "registry_socket_diagnostic": {
+      "ssm_command": "5e29c806-d411-49fc-a0a1-3eb2e7287958",
+      "status": "identity_bootstrap_failed",
+      "live_catalog_validated": false,
+      "rest_bootstrap_enabled": false
+    },
+    "latest_diagnostic_ssm": "1169e304-af12-47a0-99e2-733bd6df72be"
+  },
+  "aws_session_status": "renewed browser login; MCP read verified",
+  "safe_socket_reason_counters": {
+    "fixed_allowlist_only": true,
+    "arbitrary_exception_messages_suppressed": true,
+    "readiness_unchanged": true
   }
 }

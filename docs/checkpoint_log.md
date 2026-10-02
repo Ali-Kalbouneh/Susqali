@@ -2243,3 +2243,41 @@ installed-wheel smoke PASS. A delayed-acknowledgement 100-channel test verifies
 the global and per-socket bounds; 237-market initialization, acknowledgement
 scope, rejection, timeout, heartbeat and stale-book tests remain passing.
 Live acceptance pending. No orders or infrastructure resources were created.
+
+Post-integration: PR #29 merged 5876860 after both exact 4c85a34 CI checks passed
+(36963773971 and 36964300790). The immutable wheel release passed worker manifest,
+installation, configuration and replay checks (SSM
+81468feb-b69b-4f78-a430-d4961b09f561), without switching the capture worker.
+Its first socket verification failed on catalogue network availability before
+opening sockets (SSM 3d46100d-c6d9-4be3-856a-4957ca6bace8). A registry-topic-only
+diagnostic also failed at tournament identity bootstrap (SSM
+5e29c806-d411-49fc-a0a1-3eb2e7287958); it made no catalogue or book readiness claim.
+Three bounded fresh account attempts were launched (SSM
+9c9e0b58-9679-4539-a411-0e72a83552f1), along with credential-free public endpoint
+timing (SSM e347b612-2ba7-43e2-a3fc-c84ea53ca049). Their results are pending:
+the AWS MCP session expired at 04:27 UTC and requires browser login renewal.
+Do not infer successful acceptance or account persistence from job launch.
+
+AWS browser login renewed the existing Susqali profile; MCP reads succeeded again.
+All three fresh account attempts failed to establish a proof: attempt one failed
+after 53,032 ms, attempt two completed after 72,520 ms but exceeded the consistency
+window, and attempt three failed after 75,180 ms. None persisted a linked proof.
+Credential-free network timing returned public docs HTTP 200 in 249 ms and API
+HTTP 401 in 117 ms, with TCP/TLS under 20 ms. This narrows the investigation to
+the authenticated request path, without proving a venue-wide outage or its cause.
+A fixed-classification registry socket diagnostic is pending (SSM
+1169e304-af12-47a0-99e2-733bd6df72be); no current catalogue/book acceptance claimed.
+
+## MICRO-DATA-SAFE-SOCKET-REASONS — 2026-10-02
+
+Retain counters for an explicit allowlist of fixed subscription/protocol reasons
+alongside the existing shard-failure totals. Walk nested task-group exceptions;
+discard arbitrary exception messages. This makes timeout versus rejection/scope/
+heartbeat failures visible without diagnostic monkeypatches or private headers.
+Failure handling and invalidation remain unchanged.
+
+Verification: 1,945 tests PASS; strict mypy on 208 files, Ruff, secret/config/
+mapping checks, deterministic replay, offline build and fresh installed-wheel
+smoke PASS. Existing fault injections assert the precise labels, and two new
+cases verify known labels versus suppression of a private exception string.
+Live readiness remains false. No orders or infrastructure resources were created.
