@@ -182,6 +182,17 @@ def test_faults_invalidate_shard_and_never_leak_private_errors(repo_root: Path, 
     assert result["failed_market_ids"] == ["318", "319"]
     assert set(invalid) == {"318", "319"}
     assert "private" not in json.dumps(result)
+    expected = {
+        "rejected": "competition_subscription_rejected",
+        "wrong_scope": "competition_reply_scope_mismatch",
+        "unknown_ref": "competition_reply_unexpected",
+        "message": "competition_message_unexpected",
+        "early": "competition_message_before_subscription",
+        "bad_topic": "competition_topic_scope_mismatch",
+        "heartbeat": "competition_heartbeat_unacknowledged",
+    }.get(fault)
+    if expected is not None:
+        assert cast(dict[str, int], result["fault_counts"])[expected] == 1
 
 
 def test_near_expiry_token_is_rejected_before_opening_socket(repo_root: Path) -> None:
@@ -191,6 +202,24 @@ def test_near_expiry_token_is_rejected_before_opening_socket(repo_root: Path) ->
     with pytest.raises(StreamError, match="near_expiry"):
         asyncio.run(run_competition_stream(**options, connector=connector))
     assert not connector.sockets
+
+
+@pytest.mark.parametrize("reason", ["competition_broadcast_invalid", "private-server-secret"])
+def test_socket_reason_counters_only_export_fixed_labels(repo_root: Path, reason: str) -> None:
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[Socket]:
+        if url.startswith("wss://"):
+            raise StreamError(reason)
+        yield Socket()
+
+    result = asyncio.run(run_competition_stream(**arguments(repo_root), connector=connect))
+    faults = cast(dict[str, int], result["fault_counts"])
+    assert faults["socket_unavailable"] == 1
+    assert "private" not in json.dumps(result)
+    if reason == "competition_broadcast_invalid":
+        assert faults[reason] == 1
+    else:
+        assert faults == {"socket_unavailable": 1}
 
 
 def test_full_237_market_catalog_is_initialized_with_bounded_shared_sockets(
@@ -416,6 +445,7 @@ def test_subscription_timeout_fails_closed(repo_root: Path) -> None:
         )
     )
     assert result["failed_market_ids"] == ["318", "319"]
+    assert cast(dict[str, int], result["fault_counts"])["competition_subscription_timeout"] == 1
 
 
 def test_default_detail_reader_uses_scoped_rest(

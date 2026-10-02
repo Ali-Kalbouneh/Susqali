@@ -30,6 +30,29 @@ from susqali.operations.secrets import ApiCredential
 BookObserver = Callable[[TournamentStreamState, datetime], None]
 MarketInvalidation = Callable[[str], None]
 
+_SOCKET_REASONS = frozenset(
+    {
+        "competition_subscription_timeout",
+        "competition_subscription_rejected",
+        "competition_reply_unexpected",
+        "competition_reply_scope_mismatch",
+        "competition_message_unexpected",
+        "competition_message_before_subscription",
+        "competition_topic_scope_mismatch",
+        "competition_broadcast_invalid",
+        "competition_heartbeat_unacknowledged",
+    }
+)
+
+
+def _record_socket_reason(faults: Counter[str], exc: BaseException) -> None:
+    """Retain fixed protocol labels only; never arbitrary exception messages."""
+    if isinstance(exc, BaseExceptionGroup):
+        for nested in exc.exceptions:
+            _record_socket_reason(faults, nested)
+    elif isinstance(exc, StreamError) and str(exc) in _SOCKET_REASONS:
+        faults[str(exc)] += 1
+
 
 async def run_competition_stream(
     credential: ApiCredential,
@@ -271,13 +294,15 @@ async def run_competition_stream(
                             group.create_task(receive())
                             group.create_task(refresh())
                             group.create_task(heartbeat())
-                    except* (ValueError, OSError, WebSocketException):
+                    except* (ValueError, OSError, WebSocketException) as errors:
                         faults["socket_or_message_invalid"] += 1
+                        _record_socket_reason(faults, errors)
                         failed.update(ids)
         except TimeoutError:
             pass
-        except (ValueError, OSError, WebSocketException):
+        except (ValueError, OSError, WebSocketException) as exc:
             faults["socket_unavailable"] += 1
+            _record_socket_reason(faults, exc)
             failed.update(ids)
         finally:
             for identifier in ids:

@@ -1013,3 +1013,11 @@ https://supabase.com/docs/guides/realtime/settings and
 https://supabase.com/docs/guides/realtime/protocol. This is a client-side workload
 bound, not a claim that venue latency is fixed or acceptance has passed. Preserve
 the account consistency window; repeated slow reads never become fresh evidence.
+
+## 2026-10-02 — D078: export fixed protocol fault counters only
+
+Keep an explicit allowlist of safe protocol reason labels in whole-market probe
+results. Preserve aggregate failures and market invalidation. Traverse nested
+task exceptions without exporting arbitrary messages, response bodies, socket
+URLs, close reasons or credentials. Precise failure counters support diagnosis;
+they confer no feed health or trading authority.
