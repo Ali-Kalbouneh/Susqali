@@ -2131,3 +2131,21 @@ Leaderboard monitoring remains active (SSM e67c6688-d833-46cb-a407-97b30d2e9137)
 628 ranked participants and this account unranked at 03:06 UTC. Whole-market
 continuity observation is pending. Production strategy/feed/mapping/account
 gates and connected shadow acceptance remain unfinished. No orders were sent.
+
+## MICRO-DATA-BOOTSTRAP-REPLAY — 2026-10-01
+
+Buffer streaming packets while each REST read waits/runs, bounded to 64 packets
+and 256 KiB wire bytes per active read. Replay complete batches against the REST
+book starting from the delivery revision observed before the request. Preserve
+monotonic exchange book versions; first-cursor recovery requires full pushed
+books for every exchange. Gaps, compact/dirty, expiry, settlement, invalid scope
+and buffer overflow cannot initialize a usable market. Counters distinguish
+replayed snapshots from discarded snapshots and overflow.
+
+Verification: 1,911 tests PASS; strict mypy on 203 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.64%. Offline build and fresh
+installed-wheel smoke PASS. Fourteen new cases exercise contiguous in-flight
+updates, newer REST books, initial full-book coverage, memory bounds and every
+invalidating hint. The 237-market socket/retry/gap cases still pass. Live API
+acceptance is pending, not implied by synthetic tests. PR #25 merged 5ab0575
+after both exact 0363569 CI checks passed. No orders were sent.
