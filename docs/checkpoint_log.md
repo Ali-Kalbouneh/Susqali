@@ -2057,3 +2057,25 @@ market IDs/shards, and 46 REST transport failures. Full initialization remained
 false. PR #21 merged 22eaf07 after both exact 537f20d CI runs passed. Continue
 continuous full-market capture, verified valuation/account inputs and execution
 integration. No orders, resource creation or infrastructure deployment occurred.
+
+## 2026-10-01 — MICRO-DATA-13: bounded whole-market continuity observation
+
+Keep whole-tournament sockets open for a configurable bounded window up to 30
+minutes, retaining the existing five-minute default. Preserve shared REST budget,
+generation-race invalidation and token-expiry margin. Add the count of REST
+snapshots discarded after a concurrent invalidation. No reconnect promotion,
+account authority or order path is implied.
+
+Verification: 1,857 tests PASS, strict mypy on 197 files, Ruff, secret/config/mapping
+checks and frozen replay. Offline build and fresh installed-wheel smoke PASS.
+New cases cover 301/1,200/1,800-second observations, strict upper/type bounds and
+the invalidation-race counter. Existing 237-market/socket/retry cases still pass.
+
+PR #22 merged ad4be70 after both exact abec4b7 CI runs passed. The immutable
+abec4b7 release passed worker installation/config/replay checks. Installed
+monitor-leaderboard returned a valid private recording (SSM
+2631164f-38e0-4803-80b4-b0640cbbe0c5), 623 ranked participants, and this account
+unranked. Bounded twelve-reading monitoring was started on the existing worker
+at five-minute intervals, transient unit susqali-leaderboard-monitor; SSM
+3e3a8a5e-58d2-4104-b41b-f47445b9ed1d reported active/running. Spending and order
+authority remain unchanged. Resume the main live-data/execution integration.

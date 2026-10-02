@@ -272,7 +272,30 @@ def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) 
         assert reads.count("318") == 2
         return result
 
-    assert asyncio.run(run())["initialization_complete"]
+    result = asyncio.run(run())
+    assert result["initialization_complete"]
+    assert result["rest_snapshots_superseded"] == 1
+
+
+@pytest.mark.parametrize("duration", [301, 1200, 1800])
+def test_longer_whole_tournament_observation_keeps_socket_failures_closed(
+    repo_root: Path, duration: int
+) -> None:
+    options = arguments(repo_root)
+    options["duration_seconds"] = duration
+    result = asyncio.run(run_competition_stream(**options, connector=Connector("connect")))
+    assert result["failed_market_ids"] == ["318", "319"]
+    assert not result["initialization_complete"]
+
+
+@pytest.mark.parametrize("duration", [True, 0, 1801, 86401])
+def test_whole_tournament_observation_remains_strictly_bounded(
+    repo_root: Path, duration: int
+) -> None:
+    options = arguments(repo_root)
+    options["duration_seconds"] = duration
+    with pytest.raises(StreamError):
+        asyncio.run(run_competition_stream(**options, connector=Connector()))
 
 
 def test_subscription_timeout_fails_closed(repo_root: Path) -> None:

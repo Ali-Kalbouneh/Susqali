@@ -55,7 +55,11 @@ async def run_competition_stream(
     Socket/message failures invalidate the shard. This bounded probe has no
     reconnect promotion or financial authority.
     """
-    validate_duration(duration_seconds)
+    # Whole-tournament bootstrap needs longer than a small-market pilot when
+    # the shared read budget and transient failures delay hundreds of reads.
+    validate_duration(duration_seconds, continuous=True)
+    if duration_seconds > 1800:
+        raise StreamError("competition_duration_out_of_bounds")
     mux = TournamentMultiplexer(catalog, tournament_id)
     session = await asyncio.to_thread(session_loader, credential)
     if (session.expires_at - clock()).total_seconds() <= duration_seconds + 60:
@@ -72,6 +76,7 @@ async def run_competition_stream(
     faults: Counter[str] = Counter()
     read_slots = asyncio.Semaphore(4)
     updates = 0
+    superseded_rest_reads = 0
 
     async def shard(ids: tuple[str, ...]) -> None:
         nonlocal updates
@@ -149,6 +154,7 @@ async def run_competition_stream(
                                 on_book(state, clock())
 
                     async def refresh() -> None:
+                        nonlocal superseded_rest_reads
                         while True:
                             for identifier in ids:
                                 state = mux.states.get(identifier)
@@ -187,6 +193,7 @@ async def run_competition_stream(
                                     failed.add(identifier)
                                     continue
                                 if generation != generations[identifier]:
+                                    superseded_rest_reads += 1
                                     # Do not clear a gap that arrived during this request.
                                     mux.invalidate_market(identifier)
                                     continue  # A newer gap arrived during this REST read.
@@ -246,6 +253,7 @@ async def run_competition_stream(
         "failed_market_ids": sorted(failed),
         "fault_counts": dict(sorted(faults.items())),
         "updates": updates,
+        "rest_snapshots_superseded": superseded_rest_reads,
         "initialization_complete": len(initialized) == len(catalog.markets)
         and not failed
         and all(not state.resync_required for state in mux.states.values()),

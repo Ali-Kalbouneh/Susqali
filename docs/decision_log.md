@@ -921,3 +921,13 @@ settled wealth, backend freshness or an atomic multi-page snapshot. No confidenc
 prize probability, risk multiplier, Kelly change or order authority is inferred.
 The user's 100/order and 1,000 combined caps remain unchanged. Live trading tonight
 remains the primary objective; this bounded monitoring addition is independent.
+
+## 2026-10-01 — D071: maintain whole-market sockets through bounded bootstrap
+
+Allow a whole-tournament read-only observation for up to 1,800 seconds, retaining
+the 300-second default, shared read budget and token-expiry margin. A five-minute
+window initialized only 85 of 237 books while subscriptions stayed healthy;
+restarting every five minutes would repeatedly discard bootstrap progress.
+Longer observation is not trading approval or proof of continuous unattended
+operation. Count REST snapshots superseded by invalidations to distinguish race
+repair from transport failures; preserve the existing fail-closed discard.
