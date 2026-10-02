@@ -2321,3 +2321,31 @@ pre/post-claim denial, fill race, process death, incorrect receipt identity,
 oversized/malformed/HTTP/timeout responses, budget/scope/authorization boundaries
 and private-body suppression. Live startup and connected lifecycle acceptance
 remain unfinished. No live cancellation, order or infrastructure action occurred.
+
+Post-integration: PR #31 merged a8c2fc2 after both exact b509e08 CI checks passed
+(36966266779 and 36966282933).
+
+## MICRO-EXEC-CANARY-STARTUP — 2026-10-02
+
+Wire durable startup recovery to a new read-only `probe-startup --state PATH`
+command. Convert interrupted sends/cancellations to uncertainty before network
+reads. Previously open orders need fresh scoped lifecycle recovery after downtime.
+Stop on missing identities, failed recovery or unused reservations; never resend
+or silently release holds. Only then collect repeated economic/account views and
+persist a new linked purchase-budget proof in the same private database.
+
+Require a newly committed account revision, matching returned revision, unchanged
+intent journal, complete stable linked proof and capture age between zero and
+five seconds at return. An old successful proof cannot compensate for a failed
+new observation. Account contents and private exception messages stay out of the
+public report. Success establishes the narrow linked cash budget, not complete
+live authority; model, mappings, source freshness, portfolio risk, kill switch,
+stage controls and connected operating acceptance remain required.
+
+Verification: 1,980 tests PASS; strict mypy on 213 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.71%. Offline build and clean
+installed-wheel smoke PASS. Thirteen new cases cover fresh flat proof, new
+revisions, stale/future capture, changed economic history, old proof rejection,
+private errors, journal races, unused holds, lost identities, open-order downtime,
+cancel recovery ordering and read-only CLI exit codes. Remote startup acceptance
+is pending. No order, cancellation or infrastructure request was made.

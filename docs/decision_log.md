@@ -1030,3 +1030,13 @@ and order scope. Cancellation is risk reducing and may proceed without fresh
 account cash, but a receipt never releases funds by itself: scoped order/fill
 recovery must establish the terminal state. Do not retry uncertain DELETE results
 automatically, including 409/503. The first transport has no live startup wiring.
+
+## 2026-10-02 — D080: startup recovery precedes fresh linked account evidence
+
+At startup, invalidate old open-order lifecycle observations and recover known
+orders before rebuilding the account budget. Interrupted sends remain uncertain;
+missing identities and unused reservations require resolution rather than resend
+or implicit release. Freshness requires a new persisted revision, unchanged
+journal and zero-to-five-second capture age. An older successful observation is
+never a fallback for failed new reads. Keep the startup command strictly read-only
+at the venue and preserve all other production authorization gates.
