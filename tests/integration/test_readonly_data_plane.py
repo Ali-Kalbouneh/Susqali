@@ -24,6 +24,46 @@ MARKET = MarketKey(date(2026, 11, 3), Office.HOUSE, "AL", "02", Party.DEMOCRATIC
 RECEIVED = datetime(2026, 9, 29, 20, tzinfo=UTC)
 
 
+def test_susq_repeated_engine_capture_keeps_observation_identity(repo_root: Path) -> None:
+    from tests.unit.test_susq_stream import state
+
+    detail = state(repo_root).detail
+    first = from_susq_market_detail(
+        detail,
+        exchange_id=Identifier("36"),
+        expected_option="YES",
+        market=MARKET,
+        observed_at=RECEIVED,
+    )
+    repeated = from_susq_market_detail(
+        detail,
+        exchange_id=Identifier("36"),
+        expected_option="YES",
+        market=MARKET,
+        observed_at=RECEIVED + timedelta(seconds=1),
+    )
+    assert first.event_id == repeated.event_id
+    assert first.event_timestamp == repeated.event_timestamp
+    assert first.received_timestamp != repeated.received_timestamp
+    exchange = detail.exchanges[0]
+    assert exchange.as_of is not None
+    newer = replace(
+        detail,
+        exchanges=(
+            replace(exchange, as_of=replace(exchange.as_of, sequence=exchange.as_of.sequence + 1)),
+            *detail.exchanges[1:],
+        ),
+    )
+    changed = from_susq_market_detail(
+        newer,
+        exchange_id=Identifier("36"),
+        expected_option="YES",
+        market=MARKET,
+        observed_at=RECEIVED + timedelta(seconds=1),
+    )
+    assert changed.event_id != first.event_id
+
+
 def test_kalshi_recorded_snapshot_delta_normalize_fold_and_recover() -> None:
     snapshot_raw = (ROOT / "kalshi/orderbook_snapshot.json").read_bytes()
     delta_raw = (ROOT / "kalshi/orderbook_delta.json").read_bytes()

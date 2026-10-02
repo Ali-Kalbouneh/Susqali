@@ -23,6 +23,7 @@ from susqali.adapters.streaming import (
     SourceObserver,
     StreamError,
     StreamResult,
+    commit_source,
     connect_readonly,
     epoch_ms,
     ignore_invalidation,
@@ -107,7 +108,8 @@ async def run_kalshi_stream(
                             else state.accept_delta(raw)
                         )
                         observed = clock()
-                        on_source(
+                        await commit_source(
+                            on_source,
                             "kalshi_snapshot" if kind == "orderbook_snapshot" else "kalshi_delta",
                             raw,
                             observed,

@@ -199,3 +199,34 @@ def test_research_snapshot_cannot_smuggle_authority_or_inexact_fields(
     with pytest.raises(ConfigurationError) as error:
         research_config_from_snapshot(snapshot)
     assert "private-sentinel" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("code_revision", "wrong"),
+        ("code_revision", None),
+        ("registry_sha256", "wrong"),
+        ("tournament_id", "wrong"),
+        ("reference_market_ids", ["318", "318"]),
+        ("reference_market_ids", ["private-key"]),
+        ("reference_market_ids", "318"),
+        ("reference_market_ids", [True]),
+        ("reference_market_ids", []),
+    ],
+)
+def test_versioned_provenance_rejects_invalid_or_private_identifiers(
+    tmp_path: Path, repo_root: Path, field: str, value: object
+) -> None:
+    summary, _ = recorded(tmp_path, repo_root)
+    summary.update(
+        code_revision="a" * 40,
+        registry_sha256="b" * 64,
+        tournament_id="00000000-0000-0000-0000-000000000001",
+        reference_market_ids=["318"],
+    )
+    payload = json.loads(capture_context(summary))
+    assert payload["schema_version"] == 2
+    payload[field] = value
+    with pytest.raises(JournalError):
+        decode_context(json.dumps(payload).encode())

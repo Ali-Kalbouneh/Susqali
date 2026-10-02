@@ -134,6 +134,19 @@ async def run_competition_stream(
         pending: dict[str, str] = {}
         heartbeat_ref: str | None = None
         windows: dict[str, BootstrapWindow] = {}
+        pending_reads: set[asyncio.Task[TournamentMarketDetail]] = set()
+        recording_failed = False
+
+        def read_completed(task: asyncio.Task[TournamentMarketDetail]) -> None:
+            nonlocal recording_failed
+            pending_reads.discard(task)
+            if not task.cancelled():
+                error = task.exception()
+                if (
+                    type(error) is RuntimeError
+                    and str(error) == "competition_source_recording_failed"
+                ):
+                    recording_failed = True
 
         def source(kind: str, raw: str | bytes, at: datetime, identifier: str) -> None:
             try:
@@ -276,7 +289,12 @@ async def run_competition_stream(
                                 windows[identifier] = window
                                 try:
                                     async with read_slots:
-                                        detail = await asyncio.to_thread(read_detail, identifier)
+                                        read_task = asyncio.create_task(
+                                            asyncio.to_thread(read_detail, identifier)
+                                        )
+                                        pending_reads.add(read_task)
+                                        read_task.add_done_callback(read_completed)
+                                        detail = await asyncio.shield(read_task)
                                     state = mux.snapshot(detail)
                                 except (PublicReadError, OSError):
                                     invalidate(identifier)
@@ -359,6 +377,10 @@ async def run_competition_stream(
             _record_socket_reason(faults, exc)
             failed.update(ids)
         finally:
+            # A cancelled asyncio waiter does not stop its REST thread. Drain
+            # source callbacks before disconnect completion or journal closure.
+            if pending_reads:
+                await asyncio.gather(*tuple(pending_reads), return_exceptions=True)
             shard_verified[ids] = all(
                 identifier in mux.states
                 and not mux.states[identifier].resync_required
@@ -372,6 +394,8 @@ async def run_competition_stream(
                 await asyncio.to_thread(
                     source, "susq_connection", '{"state":"disconnected"}', clock(), identifier
                 )
+            if recording_failed:
+                raise RuntimeError("competition_source_recording_failed") from None
 
     async def shard(ids: tuple[str, ...]) -> None:
         nonlocal connections

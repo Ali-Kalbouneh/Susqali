@@ -42,6 +42,44 @@ def fake_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(f"susqali.app.capture.{name}", feed)
 
 
+def test_whole_competition_cli_passes_fresh_catalog_and_pinned_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_feeds(monkeypatch)
+    catalog = object()
+    watched = object()
+    monkeypatch.setenv("SUSQALI_RELEASE_REVISION", "a" * 40)
+    monkeypatch.setattr("susqali.app.capture.read_tournament_catalog", lambda *args: catalog)
+    monkeypatch.setattr("susqali.app.capture.tournament_identity", lambda *args: "tournament")
+    monkeypatch.setattr("susqali.app.capture.load_competition_markets", lambda: watched)
+
+    async def connected(*args: Any, **kwargs: Any) -> dict[str, object]:
+        assert args[2] is watched and args[4] is catalog
+        assert args[3][0].susq_market_id == "318"
+        assert args[5] == "tournament"
+        assert kwargs["code_revision"] == "a" * 40
+        return {"event": "competition_capture_completed", "order_submission_available": False}
+
+    monkeypatch.setattr("susqali.app.capture.capture_competition_connected", connected)
+    assert (
+        main(
+            [
+                "capture-live",
+                "--whole-competition",
+                "--continuous",
+                "--duration",
+                "1",
+                "--directory",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["order_submission_available"] is False
+    assert main(["capture-live", "--whole-competition", "--duration", "1"]) == 2
+    capsys.readouterr()
+
+
 def test_segmented_capture_backups_and_blocked_shadow(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

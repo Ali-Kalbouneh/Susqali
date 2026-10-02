@@ -671,3 +671,28 @@ def test_broadcast_is_durably_saved_before_book_callback(repo_root: Path, tmp_pa
     assert {
         json.loads(str(row["body"]))["state"] for row in records if row["kind"] == "susq_connection"
     } == {"connected", "disconnected"}
+
+
+def test_shutdown_waits_for_rest_source_callback_before_disconnection(
+    repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    options = arguments(repo_root)
+    loader = cast(Callable[[str], TournamentMarketDetail], options.pop("detail_loader"))
+    completed: list[str] = []
+
+    def scoped(
+        transport: Any, slug: str, identifier: str, title: str, **kwargs: Any
+    ) -> TournamentMarketDetail:
+        time.sleep(1.05)
+        kwargs["on_source"]("susq_rest", "{}", kwargs["clock"](), kwargs["connection"])
+        return loader(identifier)
+
+    def source(kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int) -> None:
+        completed.append(kind)
+
+    monkeypatch.setattr("susqali.adapters.susq.competition_stream.scoped_detail", scoped)
+    asyncio.run(run_competition_stream(**options, connector=Connector(), on_source=source))
+    assert "susq_rest" in completed
+    assert completed.index("susq_rest") < completed.index("susq_connection", 2)

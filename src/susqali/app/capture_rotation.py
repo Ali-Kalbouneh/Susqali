@@ -17,6 +17,7 @@ from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import Identifier, MarketKey, Venue
 from susqali.operations.health import write_health
 from susqali.operations.research_config import ResearchConfig
+from susqali.storage.capture_context import CaptureProvenance
 from susqali.storage.live import JournalSink, LiveJournal
 from susqali.storage.source import SourceJournal
 
@@ -32,8 +33,15 @@ class Segment:
 class CaptureRotation:
     """One locked writer target; REST source callbacks also run on worker threads."""
 
-    def __init__(self, directory: Path, research: ResearchConfig) -> None:
+    def __init__(
+        self,
+        directory: Path,
+        research: ResearchConfig,
+        *,
+        provenance: CaptureProvenance | None = None,
+    ) -> None:
         self.directory, self.research = directory, research
+        self.provenance = provenance
         self.lock = threading.RLock()
         self.latest: dict[tuple[MarketKey, Venue], MarketDataQuote] = {}
         self.identities: dict[tuple[MarketKey, Venue], Identifier] = {}
@@ -65,6 +73,12 @@ class CaptureRotation:
     ) -> None:
         with self.lock:
             self.current.source.append(kind, raw, at, market, connection)
+
+    def source_scoped(
+        self, kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int
+    ) -> None:
+        with self.lock:
+            self.current.source.append_scoped(kind, raw, at, identifier, connection)
 
     def invalidate(self, market: MarketKey, venue: Venue, at: datetime) -> None:
         with self.lock:
@@ -120,6 +134,8 @@ class CaptureRotation:
             "hypothetical_account": True,
             "connections_kept_open_during_rotation": True,
         }
+        if self.provenance is not None:
+            summary.update(self.provenance.public_summary())
         temporary = self.directory / f".summary-{segment.token}.tmp"
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w") as output:

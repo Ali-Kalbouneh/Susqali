@@ -1,0 +1,245 @@
+import asyncio
+import json
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from susqali.adapters.streaming import StreamError, StreamResult
+from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.app.competition_connected import capture_competition_connected
+from susqali.domain.market_state import CanonicalMarketState
+from susqali.domain.values import Venue
+from susqali.operations.capture_markets import load_capture_markets
+from susqali.operations.competition_markets import CompetitionMarket
+from susqali.operations.research_config import load_research_config
+from susqali.operations.secrets import ApiCredential
+from susqali.storage.archive import archive_journal, restore_archive
+from susqali.storage.capture_context import capture_context, decode_context
+from susqali.storage.live import LiveJournal
+from susqali.storage.source import SourceJournal
+from tests.integration.test_live_journal import event
+from tests.unit.test_susq_multiplex import mux
+from tests.unit.test_susq_stream import TID, state
+
+
+def options(repo_root: Path, tmp_path: Path) -> dict[str, Any]:
+    reference = load_capture_markets(("318",))[0]
+    subject = mux(repo_root)
+    rows = tuple(subject.markets.values())
+    watched = (
+        CompetitionMarket(
+            reference.market, "318", rows[0].title, reference.registry_sha256, "research"
+        ),
+        CompetitionMarket(None, "319", rows[1].title, reference.registry_sha256, "research"),
+    )
+    return dict(
+        directory=tmp_path,
+        duration_seconds=1,
+        watchlist=watched,
+        references=(reference,),
+        catalog=TournamentCatalog("midterm-elections", rows, 1),
+        tournament_id=TID,
+        research=load_research_config(Path("config/research.toml")),
+        kalshi=object(),
+        susq=ApiCredential("synthetic"),
+        code_revision="a" * 40,
+    )
+
+
+def feeds(repo_root: Path, monkeypatch: pytest.MonkeyPatch, *, pause: float = 0) -> None:
+    async def competition(*args: Any, **kwargs: Any) -> dict[str, object]:
+        for identifier in ("318", "319"):
+            await asyncio.to_thread(
+                kwargs["on_source"],
+                "susq_connection",
+                '{"state":"connected"}',
+                event().at,
+                identifier,
+                1,
+            )
+        kwargs["on_book"](state(repo_root), event().at)
+        # This market has no canonical date; preserve its source without inventing one.
+        kwargs["on_book"](
+            replace(
+                state(repo_root),
+                detail=replace(
+                    state(repo_root).detail,
+                    market_id=type(state(repo_root).detail.market_id)("319"),
+                ),
+            ),
+            event().at,
+        )
+        await asyncio.sleep(pause)
+        for identifier in ("318", "319"):
+            kwargs["on_invalidate"](identifier)
+            await asyncio.to_thread(
+                kwargs["on_source"],
+                "susq_connection",
+                '{"state":"disconnected"}',
+                event().at,
+                identifier,
+                1,
+            )
+        return {"initialization_complete": True, "order_submission_available": False}
+
+    async def reference(*args: Any, **kwargs: Any) -> StreamResult:
+        quote = event().quote
+        assert quote is not None
+        venue = Venue.KALSHI if "ticker" in kwargs else Venue.POLYMARKET
+        quote = replace(quote, market=kwargs["market"], venue=venue)
+        kwargs["on_quote"](quote, "snapshot")
+        if venue is Venue.KALSHI:
+            kwargs["on_quote"](
+                replace(
+                    quote, sequence=(quote.sequence or 0) + 1, event_id=type(quote.event_id)("next")
+                ),
+                "update",
+            )
+        await asyncio.sleep(pause)
+        kwargs["on_invalidate"]()
+        return StreamResult(venue.value, 1, 1, 1, 0, 0, 0, (quote,), None)
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", competition)
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_stream", reference)
+    monkeypatch.setattr("susqali.app.competition_connected.probe_polymarket_stream", reference)
+
+
+def test_whole_capture_publishes_only_durable_state_and_archives_scoped_sources(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    observed: list[CanonicalMarketState] = []
+
+    def inspect(current: CanonicalMarketState) -> None:
+        if current.streams:
+            assert (
+                sum(LiveJournal(path).verify()[0] for path in tmp_path.glob("capture-*.sqlite3"))
+                > 0
+            )
+        observed.append(current)
+
+    report = asyncio.run(
+        capture_competition_connected(**options(repo_root, tmp_path), on_state=inspect)
+    )
+    assert report["competition_markets"] == 2 and report["reference_markets"] == 1
+    assert report["canonical_identity_unavailable"] == ["319"]
+    assert report["source_records"] == 4 and int(str(report["events"])) > 0
+    assert not report["order_submission_available"] and not report["shadow_ready"]
+    assert any(len(current.streams) == 3 for current in observed)
+    assert observed[-1] == CanonicalMarketState()
+    summary = json.loads(next(tmp_path.glob("summary-*.json")).read_text())
+    assert summary["code_revision"] == "a" * 40
+    token = summary["segment"]
+    source = tmp_path / f"source-{token}.sqlite3"
+    assert {row["venue_market_id"] for row in SourceJournal(source).records()} == {"318", "319"}
+    context = capture_context(summary)
+    assert decode_context(context)["schema_version"] == 2
+    package = tmp_path / "whole.zip"
+    journal = tmp_path / f"capture-{token}.sqlite3"
+    archive_journal(journal, package, source_evidence=source, context=context)
+    restored = tmp_path / "restore"
+    assert restore_archive(package, restored) == LiveJournal(journal).verify()
+    assert SourceJournal(restored / "source.sqlite3").records() == SourceJournal(source).records()
+
+
+def test_rotation_and_periodic_evaluation_keep_reference_and_competition_sources_connected(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch, pause=1.1)
+    ticks = 0
+
+    def monotonic() -> float:
+        nonlocal ticks
+        ticks += 61
+        return float(ticks)
+
+    monkeypatch.setattr(
+        "susqali.app.competition_connected.time", SimpleNamespace(monotonic=monotonic)
+    )
+    report = asyncio.run(capture_competition_connected(**options(repo_root, tmp_path)))
+    assert int(str(report["segments"])) > 1
+    assert report["source_records"] == 4
+    assert all(
+        json.loads(path.read_text())["replay_identical"] for path in tmp_path.glob("summary-*.json")
+    )
+
+
+@pytest.mark.parametrize("mutation", ["code", "references", "catalog"])
+def test_invalid_scope_stops_before_starting_feeds(
+    repo_root: Path, tmp_path: Path, mutation: str
+) -> None:
+    arguments = options(repo_root, tmp_path)
+    if mutation == "code":
+        arguments["code_revision"] = "bad"
+    elif mutation == "references":
+        arguments["references"] = (replace(arguments["references"][0], susq_market_id="999"),)
+    else:
+        arguments["watchlist"] = ()
+    with pytest.raises(StreamError):
+        asyncio.run(capture_competition_connected(**arguments))
+    assert not tuple(tmp_path.iterdir())
+
+
+def test_writer_overload_halts_all_feeds_and_clears_published_state(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    states: list[CanonicalMarketState] = []
+    faults: list[bool] = []
+
+    async def burst(*args: Any, **kwargs: Any) -> StreamResult:
+        quote = event().quote
+        assert quote is not None
+        for _ in range(300):
+            kwargs["on_quote"](replace(quote, market=kwargs["market"]), "snapshot")
+        raise AssertionError("unreachable")
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_stream", burst)
+    with pytest.raises(ExceptionGroup):
+        asyncio.run(
+            capture_competition_connected(
+                **options(repo_root, tmp_path),
+                on_state=states.append,
+                on_fault=lambda: faults.append(True),
+            )
+        )
+    assert states[-1] == CanonicalMarketState()
+    assert faults
+    assert not tuple(tmp_path.glob("summary-*.json"))
+
+
+def test_source_commit_failure_latches_fault_before_returning_to_feed(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    faults: list[bool] = []
+
+    def failed(*args: Any, **kwargs: Any) -> None:
+        raise OSError("private storage exception")
+
+    async def source(*args: Any, **kwargs: Any) -> dict[str, object]:
+        with pytest.raises(RuntimeError, match=r"^competition_capture_source_failed$"):
+            await asyncio.to_thread(
+                kwargs["on_source"],
+                "susq_connection",
+                '{"state":"connected"}',
+                event().at,
+                "318",
+                1,
+            )
+        assert faults
+        raise RuntimeError("source_failure_halts_feed")
+
+    monkeypatch.setattr(SourceJournal, "append_scoped", failed)
+    monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", source)
+    with pytest.raises(ExceptionGroup):
+        asyncio.run(
+            capture_competition_connected(
+                **options(repo_root, tmp_path),
+                on_fault=lambda: faults.append(True),
+            )
+        )
+    assert not tuple(tmp_path.glob("summary-*.json"))

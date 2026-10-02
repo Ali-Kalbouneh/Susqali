@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -20,13 +21,18 @@ from susqali.adapters.streaming import (
     StreamResult,
     utc_now,
 )
+from susqali.adapters.susq.catalog import read_tournament_catalog
+from susqali.adapters.susq.http import TournamentReadTransport
+from susqali.adapters.susq.realtime import tournament_identity
 from susqali.adapters.susq.stream import run_susq_stream
 from susqali.app.capture_rotation import CaptureRotation
 from susqali.app.captured_shadow import replay_captured
+from susqali.app.competition_connected import capture_competition_connected
 from susqali.app.polymarket_stream import probe_polymarket_stream
 from susqali.domain.events import MarketDataQuote
 from susqali.domain.values import Identifier, MarketKey, Venue
 from susqali.operations.capture_markets import CaptureMarket, load_capture_markets
+from susqali.operations.competition_markets import load_competition_markets
 from susqali.operations.health import write_health
 from susqali.operations.research_config import ResearchConfig, load_research_config
 from susqali.operations.secrets import ApiCredential, load_aws_api_credential, load_aws_secret_text
@@ -44,9 +50,12 @@ async def capture_live(
     policy_path: Path = Path("config/research.toml"),
     market_ids: tuple[str, ...] = ("318",),
     continuous: bool = False,
+    whole_competition: bool = False,
 ) -> dict[str, object]:
     if (
         type(continuous) is not bool
+        or type(whole_competition) is not bool
+        or (whole_competition and not continuous)
         or type(duration_seconds) is not int
         or not 1 <= duration_seconds <= 86400
     ):
@@ -77,6 +86,23 @@ async def capture_live(
         region=region,
         field_name="Susquehanna_API_KEY_ID",
     )
+    if whole_competition:
+        catalog = await asyncio.to_thread(
+            read_tournament_catalog, TournamentReadTransport(susq), "midterm-elections"
+        )
+        identity = await asyncio.to_thread(tournament_identity, susq, "midterm-elections")
+        return await capture_competition_connected(
+            directory,
+            duration_seconds,
+            load_competition_markets(),
+            watchlist,
+            catalog,
+            identity,
+            research,
+            kalshi,
+            susq,
+            code_revision=os.environ.get("SUSQALI_RELEASE_REVISION", ""),
+        )
     if continuous:
         return await capture_connected(
             directory, duration_seconds, watchlist, research, kalshi, susq

@@ -22,6 +22,7 @@ from susqali.adapters.streaming import (
     SourceObserver,
     StreamError,
     StreamResult,
+    commit_source,
     connect_readonly,
     ignore_invalidation,
     ignore_quote,
@@ -152,7 +153,9 @@ async def run_polymarket_stream(
                             observed = clock()
                             if incoming.market_id != condition_id:
                                 raise StreamError("polymarket_condition_mismatch")
-                            on_source("polymarket_rest", response.body, observed, connections)
+                            await commit_source(
+                                on_source, "polymarket_rest", response.body, observed, connections
+                            )
                             if refresh_floor is None or incoming.timestamp < refresh_floor:
                                 # Reporting can lag the market stream briefly. Keep the book
                                 # invalid and retry within the same bounded recovery window.
@@ -206,8 +209,12 @@ async def run_polymarket_stream(
                             if kind == "book":
                                 incoming = parse_book(json.dumps(event), expected_token_id=token_id)
                                 observed = clock()
-                                on_source(
-                                    "polymarket_book", json.dumps(event), observed, connections
+                                await commit_source(
+                                    on_source,
+                                    "polymarket_book",
+                                    json.dumps(event),
+                                    observed,
+                                    connections,
                                 )
                                 # Frames buffered before an authoritative REST snapshot cannot
                                 # roll the book back. Preserve their original source evidence.
@@ -268,8 +275,12 @@ async def run_polymarket_stream(
                                 if not affects_token:
                                     continue
                                 if continuous and book_transport is not None:
-                                    on_source(
-                                        "polymarket_hint", json.dumps(event), clock(), connections
+                                    await commit_source(
+                                        on_source,
+                                        "polymarket_hint",
+                                        json.dumps(event),
+                                        clock(),
+                                        connections,
                                     )
                                 resyncs += 1
                                 if not continuous or book_transport is None:
@@ -293,8 +304,12 @@ async def run_polymarket_stream(
                                 if event.get("asset_id") != token_id.value:
                                     continue
                                 if continuous and book_transport is not None:
-                                    on_source(
-                                        "polymarket_hint", json.dumps(event), clock(), connections
+                                    await commit_source(
+                                        on_source,
+                                        "polymarket_hint",
+                                        json.dumps(event),
+                                        clock(),
+                                        connections,
                                     )
                                 resyncs += 1
                                 if not continuous or book_transport is None:

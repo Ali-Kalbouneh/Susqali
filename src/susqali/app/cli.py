@@ -155,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     capture = commands.add_parser("capture-live", help="Durable bounded read-only market capture")
     capture.add_argument("--duration", type=int, default=300)
     capture.add_argument("--continuous", action="store_true")
+    capture.add_argument("--whole-competition", action="store_true")
     capture.add_argument("--market-id", action="append", dest="market_ids")
     capture.add_argument("--directory", type=Path, default=Path("data/runtime/capture"))
     capture.add_argument("--secret-name", default="proj/Susqali")
@@ -373,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
                         policy_path=args.policy,
                         market_ids=tuple(args.market_ids) if args.market_ids else ("318",),
                         continuous=args.continuous,
+                        whole_competition=args.whole_competition,
                     )
                 )
             )

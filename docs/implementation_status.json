@@ -65,7 +65,8 @@
     "MICRO-EXEC-CANARY-RUNTIME",
     "MICRO-EXEC-DECISION-RECORDING",
     "MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES",
-    "MICRO-DATA-COMPETITION-RECONNECT-AND-SOURCE-CAPTURE"
+    "MICRO-DATA-COMPETITION-RECONNECT-AND-SOURCE-CAPTURE",
+    "MICRO-DATA-COMPETITION-CANONICAL-CAPTURE"
   ],
   "completed_macro_checkpoints": [
     {
@@ -111,20 +112,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2141,
-    "coverage_percent": "95.44",
+    "tests_passed": 2163,
+    "coverage_percent": "95.41",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 227,
+    "type_checked_files": 229,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Budget/bulk PR #37 exact 56fce14 both CI runs passed (37064615643, 37064796297); merged 4c8e13f. Reconnect/source changes pending CI",
+    "remote_ci": "PR #38 exact 9a9b82d both CI runs passed (37069323049, 37069354538); merged 7ff41cd. Canonical capture changes pending CI",
     "build": "Offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "4c8e13f",
-    "working_tree": "codex/canary-production-inputs",
-    "integrated_commit": "4c8e13f2198464b7638f87d836a09450fbe27517"
+    "base_commit": "7ff41cd",
+    "working_tree": "codex/competition-source-recovery",
+    "integrated_commit": "7ff41cd8e63a24a401020631c1c115a485d5cafb"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -1156,6 +1157,30 @@
     "canonical_replay_connected": false,
     "archive_retention_connected": false,
     "remote_verified": false,
+    "live_authority": false,
+    "integrated_pull_request": 38
+  },
+  "competition_canonical_capture": {
+    "cli": "capture-live --whole-competition --continuous",
+    "single_durable_canonical_writer": true,
+    "immutable_state_callback": true,
+    "immediate_fault_callback": true,
+    "source_writes_drained_before_completion": true,
+    "provenance_context_version": 2,
+    "source_only_tail_preserved": true,
+    "reference_selection_limit": 4,
+    "local_archive_restore_verified": true,
+    "production_worker_connected": false,
     "live_authority": false
+  },
+  "kalshi_multiplex_diagnostic": {
+    "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",
+    "duration_seconds": 25,
+    "snapshots": 2,
+    "subscription_ids": 1,
+    "messages_with_sending_clock": 2,
+    "updates": 0,
+    "delta_sequence_acceptance": false,
+    "order_submission_available": false
   }
 }

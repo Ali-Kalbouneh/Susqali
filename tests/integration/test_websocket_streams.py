@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -15,6 +16,7 @@ from susqali.adapters.kalshi.stream import run_kalshi_stream
 from susqali.adapters.streaming import (
     StreamError,
     _NoRedirectConnect,
+    commit_source,
     connect_readonly,
     message_object,
 )
@@ -24,6 +26,28 @@ from susqali.operations.secrets import ApiCredential
 from tests.integration.test_financial_pipeline import MARKET
 from tests.unit.test_susq_realtime import session_payload
 from tests.unit.test_susq_stream import TID, batch, state
+
+
+def test_cancelled_source_commit_drains_before_capture_can_finish() -> None:
+    started, release, committed = threading.Event(), threading.Event(), threading.Event()
+
+    def observer(*args: Any) -> None:
+        started.set()
+        assert release.wait(2)
+        committed.set()
+
+    async def run() -> None:
+        task = asyncio.create_task(commit_source(observer, "snapshot", "{}", datetime.now(UTC), 1))
+        assert await asyncio.to_thread(started.wait, 2)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done() and not committed.is_set()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert committed.is_set()
+
+    asyncio.run(run())
 
 
 class VirtualClock:

@@ -2579,3 +2579,42 @@ Remaining: connect whole-market source/canonical archives and references to the
 decision runtime, mapping/model authority, traded-account planning and sustained
 operating/shadow/canary acceptance. Current source-only CLI preserves received
 evidence but does not replace the deployed canonical capture/maintenance service.
+
+Post-integration: PR #38 merged 7ff41cd after both exact 9a9b82d CI runs passed
+(37069323049, 37069354538). Its private source-only release bundle was uploaded
+to the existing archive bucket; it was not activated on the worker.
+
+## MICRO-DATA-COMPETITION-CANONICAL-CAPTURE — 2026-10-02
+
+Connect the full Susquehanna catalog to the existing paired source/canonical
+archive path through `capture-live --whole-competition --continuous`. Selected
+Kalshi/Polymarket references remain explicit and limited to the existing four
+contract loader. Preserve source evidence for contracts without canonical dates.
+One bounded queue and canonical writer publish immutable state only after durable
+canonical writes. Recording failures and queue overload latch the fault callback
+before control returns; shutdown clears published state. Rotate while sockets
+stay open and seed genuine source timestamps. Source-only tails retain their
+records through a blocked evaluation of the known reference markets.
+
+Pin code revision, registry digest, tournament and reference selection in strict
+schema-2 archive context; schema-1 archives remain supported. Archive restoration
+reproduces canonical replay with the saved policy and provenance. Drain in-flight
+REST callbacks and reference source writes before shutdown can finish a segment.
+Candidate generation runs off the feed event loop; financial evaluation uses the
+clock after candidate I/O completes. Repeated receipt of the same engine capture
+does not manufacture another persistence observation.
+
+Verification: full local gate PASS, 2,163 tests, Ruff, strict mypy on 229 files,
+coverage 95.41%, frozen replay unchanged. Offline build and clean installed-wheel
+smoke PASS. Regression tests cover publication after durability, scoped source
+preservation, rotation, overload, source faults, cancellation draining, exact
+archive restore, repeated receipts and completion-time financial evaluation.
+An initial test assertion used the wrong request field and a typing assertion was
+added before the passing gate. No live order, cancellation or production switch.
+
+Existing-worker read-only Kalshi probe df3627c1-5371-4718-96a1-a8fb264141c7 received
+two market snapshots under one subscription, both with server sending clocks.
+No updates arrived during the 25-second interval; cross-market delta sequencing
+and sustained reference multiplex acceptance remain unproved. Current capture
+integration is locally verified; production dependencies, approved mappings/model,
+traded-portfolio planning and required operating/shadow/canary acceptance remain.

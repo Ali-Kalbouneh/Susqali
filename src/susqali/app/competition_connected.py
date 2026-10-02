@@ -1,0 +1,340 @@
+"""Whole-market Susquehanna capture plus explicit public-reference selections."""
+
+import asyncio
+import hashlib
+import json
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
+
+from susqali.adapters.kalshi.auth import KalshiCredentials
+from susqali.adapters.kalshi.stream import run_kalshi_stream
+from susqali.adapters.normalize import from_susq_market_detail
+from susqali.adapters.streaming import StreamError, StreamResult, utc_now, validate_duration
+from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.adapters.susq.competition_stream import run_competition_stream
+from susqali.adapters.susq.stream import TournamentStreamState
+from susqali.app.capture_rotation import CaptureRotation, Segment
+from susqali.app.competition_capture import CompetitionSourceCapture
+from susqali.app.polymarket_stream import probe_polymarket_stream
+from susqali.domain.events import MarketDataQuote
+from susqali.domain.market_state import CanonicalMarketState
+from susqali.domain.values import MarketKey, Venue
+from susqali.operations.capture_markets import CaptureMarket
+from susqali.operations.competition_markets import CompetitionMarket, competition_coverage
+from susqali.operations.research_config import ResearchConfig
+from susqali.operations.secrets import ApiCredential
+from susqali.storage.capture_context import CaptureProvenance
+
+
+@dataclass(frozen=True, slots=True)
+class _Quote:
+    quote: MarketDataQuote
+    kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Invalidate:
+    market: MarketKey
+    venue: Venue
+    at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class _Tick:
+    at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class _Stop:
+    pass
+
+
+async def capture_competition_connected(
+    directory: Path,
+    duration_seconds: int,
+    watchlist: tuple[CompetitionMarket, ...],
+    references: tuple[CaptureMarket, ...],
+    catalog: TournamentCatalog,
+    tournament_id: str,
+    research: ResearchConfig,
+    kalshi: KalshiCredentials,
+    susq: ApiCredential,
+    *,
+    code_revision: str,
+    on_state: Callable[[CanonicalMarketState], None] = lambda state: None,
+    on_fault: Callable[[], None] = lambda: None,
+) -> dict[str, object]:
+    """One durable canonical writer; all Susquehanna reads share the same budget.
+
+    Source commits precede publication to the canonical writer. Reference scope
+    stays explicit; monitoring the tournament does not approve its mappings.
+    Existing paired source/canonical archives retain their verified replay path.
+    """
+    validate_duration(duration_seconds, continuous=True)
+    coverage = competition_coverage(catalog, watchlist)
+    if (
+        not coverage["catalog_matches_registry"]
+        or re.fullmatch(r"[a-f0-9]{40}", code_revision) is None
+        or not watchlist
+        or not references
+        or len({item.susq_market_id for item in references}) != len(references)
+    ):
+        raise StreamError("competition_capture_scope_invalid")
+    expected = {item.susq_market_id: item for item in watchlist}
+    if any(
+        item.susq_market_id not in expected
+        or item.market != expected[item.susq_market_id].market
+        or item.registry_sha256 != watchlist[0].registry_sha256
+        for item in references
+    ):
+        raise StreamError("competition_reference_scope_invalid")
+    provenance = CaptureProvenance(
+        code_revision,
+        watchlist[0].registry_sha256,
+        tournament_id,
+        tuple(item.susq_market_id for item in references),
+    )
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    CompetitionSourceCapture._metadata(
+        directory / f"run-{uuid4().hex}.json",
+        {
+            "schema_version": 1,
+            **provenance.public_summary(),
+            "research_config_hash": research.config_hash,
+            "order_submission_available": False,
+        },
+    )
+    rotation = CaptureRotation(directory, research, provenance=provenance)
+    rotation.markets.update(item.market for item in references)
+    queue: asyncio.Queue[_Quote | _Invalidate | _Tick | _Stop] = asyncio.Queue(maxsize=256)
+    state = CanonicalMarketState()
+    source_bytes = 0
+    done = asyncio.Event()
+    segment_count = event_count = source_count = 0
+    chain = "0" * 64
+    stream_report: dict[str, object] = {}
+    reference_tasks: list[asyncio.Task[StreamResult]] = []
+
+    def enqueue(item: _Quote | _Invalidate | _Tick | _Stop) -> None:
+        try:
+            queue.put_nowait(item)
+        except asyncio.QueueFull:
+            on_fault()
+            raise RuntimeError("competition_capture_writer_overloaded") from None
+
+    def record_source(
+        kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int
+    ) -> None:
+        nonlocal source_bytes
+        try:
+            with rotation.lock:
+                rotation.source_scoped(kind, raw, at, identifier, connection)
+                source_bytes += len(raw.encode() if isinstance(raw, str) else raw)
+        except Exception:
+            on_fault()
+            raise RuntimeError("competition_capture_source_failed") from None
+
+    def record_reference_source(
+        kind: str, raw: str | bytes, at: datetime, connection: int, market: MarketKey
+    ) -> None:
+        nonlocal source_bytes
+        try:
+            with rotation.lock:
+                rotation.source(kind, raw, at, connection, market)
+                source_bytes += len(raw.encode() if isinstance(raw, str) else raw)
+        except Exception:
+            on_fault()
+            raise RuntimeError("competition_capture_source_failed") from None
+
+    def book(current: TournamentStreamState, at: datetime) -> None:
+        identifier = current.detail.market_id.value
+        item = expected[identifier]
+        if item.market is None:
+            return  # Its exact source evidence is still retained.
+        yes = tuple(exchange for exchange in current.detail.exchanges if exchange.option == "YES")
+        if current.resync_required or len(yes) != 1:
+            raise StreamError("competition_canonical_book_invalid")
+        enqueue(
+            _Quote(
+                from_susq_market_detail(
+                    current.detail,
+                    exchange_id=yes[0].exchange_id,
+                    expected_option="YES",
+                    market=item.market,
+                    observed_at=at,
+                ),
+                "snapshot",
+            )
+        )
+
+    def invalidate(identifier: str) -> None:
+        market = expected[identifier].market
+        if market is not None:
+            enqueue(_Invalidate(market, Venue.SUSQ, utc_now()))
+
+    def reference_invalidation(market: MarketKey, venue: Venue) -> Callable[[], None]:
+        def action() -> None:
+            enqueue(_Invalidate(market, venue, utc_now()))
+
+        return action
+
+    async def complete(segment: Segment) -> None:
+        nonlocal segment_count, event_count, source_count, chain
+        summary = await asyncio.to_thread(rotation.finish, segment, utc_now())
+        segment_count += 1
+        event_count += int(str(summary["events"]))
+        source_count += int(str(summary["source_records"]))
+        chain = hashlib.sha256(
+            chain.encode() + json.dumps(summary, sort_keys=True).encode()
+        ).hexdigest()
+        if segment_count > 10000:
+            raise StreamError("competition_capture_segment_limit")
+
+    def rotate() -> Segment:
+        nonlocal source_bytes
+        with rotation.lock:
+            old = rotation.rotate(utc_now())
+            source_bytes = 0
+            return old
+
+    async def writer() -> None:
+        nonlocal state
+        next_rotation = time.monotonic() + 60
+
+        try:
+            while True:
+                item = await queue.get()
+                try:
+                    if isinstance(item, _Stop):
+                        break
+                    if isinstance(item, _Quote):
+                        await asyncio.to_thread(
+                            rotation.quote, item.quote, item.kind, item.quote.market
+                        )
+                        state = (
+                            state.accept_update(item.quote)
+                            if item.kind == "update"
+                            else state.accept_snapshot(item.quote)
+                        )
+                        on_state(state)
+                    elif isinstance(item, _Invalidate):
+                        await asyncio.to_thread(
+                            rotation.invalidate, item.market, item.venue, item.at
+                        )
+                        for stream in state.streams:
+                            if stream.market == item.market and stream.key.venue == item.venue:
+                                state = state.invalidate_stream(
+                                    item.venue, stream.key.venue_market_id
+                                )
+                        on_state(state)
+                    else:
+                        await asyncio.to_thread(rotation.evaluate, item.at)
+                    if (
+                        time.monotonic() >= next_rotation
+                        or rotation.current.sink.count >= 8000
+                        or source_bytes >= 5_000_000
+                    ):
+                        await complete(await asyncio.to_thread(rotate))
+                        next_rotation = time.monotonic() + 60
+                finally:
+                    queue.task_done()
+            # A source/control-only tail still archives with a genuine blocked
+            # evaluation of the known reference markets, rather than dropping
+            # its source records because no new quote arrived after rotation.
+            await asyncio.to_thread(rotation.evaluate, utc_now())
+            await complete(rotation.current)
+        finally:
+            on_fault()
+            on_state(CanonicalMarketState())
+
+    async def ticks() -> None:
+        while not done.is_set():
+            try:
+                await asyncio.wait_for(done.wait(), timeout=1)
+            except TimeoutError:
+                enqueue(_Tick(utc_now()))
+
+    async with asyncio.TaskGroup() as group:
+        group.create_task(writer())
+        tick_task = group.create_task(ticks())
+        async with asyncio.TaskGroup() as feeds:
+            competition_task = feeds.create_task(
+                run_competition_stream(
+                    susq,
+                    catalog,
+                    tournament_id,
+                    duration_seconds=duration_seconds,
+                    continuous=True,
+                    on_source=record_source,
+                    on_book=book,
+                    on_invalidate=invalidate,
+                )
+            )
+            for selected in references:
+
+                def reference_source(
+                    kind: str,
+                    raw: str | bytes,
+                    at: datetime,
+                    connection: int,
+                    market: MarketKey = selected.market,
+                ) -> None:
+                    record_reference_source(kind, raw, at, connection, market)
+
+                reference_tasks.extend(
+                    (
+                        feeds.create_task(
+                            run_kalshi_stream(
+                                kalshi,
+                                ticker=selected.kalshi_ticker,
+                                market=selected.market,
+                                duration_seconds=duration_seconds,
+                                continuous=True,
+                                on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
+                                on_source=reference_source,
+                                on_invalidate=reference_invalidation(selected.market, Venue.KALSHI),
+                            )
+                        ),
+                        feeds.create_task(
+                            probe_polymarket_stream(
+                                market_id=selected.polymarket_id,
+                                expected_title=selected.polymarket_title,
+                                market=selected.market,
+                                duration_seconds=duration_seconds,
+                                continuous=True,
+                                on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
+                                on_source=reference_source,
+                                on_invalidate=reference_invalidation(
+                                    selected.market, Venue.POLYMARKET
+                                ),
+                            )
+                        ),
+                    )
+                )
+        stream_report = competition_task.result()
+        done.set()
+        await tick_task
+        await queue.join()
+        enqueue(_Stop())
+    return {
+        "event": "competition_capture_completed",
+        "competition_markets": len(watchlist),
+        "reference_markets": len(references),
+        "canonical_identity_unavailable": sorted(
+            item.susq_market_id for item in watchlist if item.market is None
+        ),
+        "segments": segment_count,
+        "events": event_count,
+        "source_records": source_count,
+        "result_sha256": chain,
+        "competition_stream": stream_report,
+        "reference_streams": [task.result().summary() for task in reference_tasks],
+        "order_submission_available": False,
+        "mapping_approved": False,
+        "shadow_ready": False,
+    }
