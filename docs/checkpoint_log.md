@@ -2175,3 +2175,38 @@ installed-wheel smoke PASS. Twenty added cases cover bounded transient GET retry
 identical scope/cursor, refusal of schema/auth/rate faults, recovery after market
 cooldown and account mismatch after retry. Remote acceptance remains pending.
 No orders or infrastructure resources were created.
+
+Post-integration: PR #27 merged 1bf1cd6 after both exact 70c1d78 CI checks passed.
+The immutable release passed worker installation/config/replay checks (SSM
+4593a6d8-e1b1-4f04-a235-714794de4c5a). The retrying account read completed (SSM
+ef9a7a6f-e8ef-4b8a-8274-b508135a710b): membership/cash/positions/orders/fills and
+economic history checks agree, zero orders/fills/positions, but the read exceeded
+30 seconds. No linked account proof was persisted, and no account readiness or
+live authority is claimed. A 300-second repaired whole-market probe is pending.
+Next: reduce and measure account read latency, wire validated decisions into
+production control/account gates, and complete connected shadow acceptance.
+
+## MICRO-EXEC-FIRST-CANARY-PLAN — 2026-10-02
+
+Bind the financial engine to durable first-order reservation. Require a flat
+account and empty intent journal, recompute at the actual planning time, derive
+cash/portfolio inputs from the supplied stored snapshot, clamp money limits to
+the immutable canary policy, bind decision/config/account provenance, and require
+the fee hold inside financial worst-case risk. Reserve exactly the approved
+side, price and quantity; the store verifies financial evidence atomically.
+No model/mapping promotion, submission authority or production CLI is added.
+
+Verification: 1,942 tests PASS, strict mypy on 208 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.65%. Offline build and fresh
+installed-wheel smoke PASS. Eleven new cases cover the exact binding and refusal
+of stale data, unapproved mappings, kill switch, optimistic cash, fee undercount,
+scenario/policy/provenance changes and unlinked financial evidence.
+
+The repaired release startup diagnostic completed catalogue/identity/session
+checks, then observed 181 subscribed markets, 16 initialized books, 9 socket/
+message faults and 23 transport faults in 300 seconds (SSM
+e0781d4c-d12f-48b8-8532-5c85db1066e8). Successful diagnostic process exit is not
+whole-stream acceptance. The ordinary repaired probe failed during startup
+(SSM e39dfad1-5106-4abb-a9e5-92bb3384a6e4). Continue fixed-classification socket
+diagnosis and account read latency measurement. Live trading is not ready; the
+October 1 target was not met. No orders were sent.
