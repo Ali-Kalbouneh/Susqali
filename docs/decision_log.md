@@ -897,3 +897,13 @@ transaction as cash reservation. Terminal proved states release the count while
 existing conservative cash holds remain. Replaying earlier records without an
 order-count field preserves their prior policy; this does not silently authorize
 new canary admissions without that limit. Trading submission remains unfinished.
+
+## 2026-10-01 — D069: bounded catalogue startup retries
+
+Retry a catalogue page at most three times on the transport's fixed
+network_unavailable classification or HTTP 429/500/502/503/504. Preserve the same
+cursor and already validated pages; retain transport rate budgeting and 429
+cooldown. Backoff is one then two seconds. Other transport errors, authentication
+failures, malformed metadata and identity inconsistencies remain immediate
+failures. Exhaustion returns the fixed catalogue-unavailable classification.
+This is read-only recovery, not permission to continue on incomplete metadata.

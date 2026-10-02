@@ -68,6 +68,46 @@ def test_full_competition_follows_all_three_pages(repo_root: Path) -> None:
     assert {m.market_id.value for m in result.markets} == {str(i) for i in range(1, 238)}
 
 
+@pytest.mark.parametrize("status", [None, 429, 500, 502, 503, 504])
+def test_transient_page_failure_retries_same_cursor_without_losing_prior_pages(
+    repo_root: Path, status: int | None
+) -> None:
+    class TransientReader(Reader):
+        attempts = 0
+
+        def get(self, *args: Any, **kwargs: Any) -> PublicResponse:
+            if kwargs.get("cursor") == "a" and self.attempts < 2:
+                self.attempts += 1
+                if status is None:
+                    raise PublicReadError("network_unavailable")
+                return PublicResponse(status, b"private-server-body")
+            return super().get(*args, **kwargs)
+
+    reader = TransientReader([page(repo_root, 1, 1, 2, "a"), page(repo_root, 2, 1, 2, None)])
+    waits: list[float] = []
+    catalog = read_tournament_catalog(reader, "midterm-elections", sleeper=waits.append)
+    assert len(catalog.markets) == 2 and reader.calls == [None, "a"]
+    assert reader.attempts == 2 and waits == [1.0, 2.0]
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_transient_status_retry_exhaustion_is_bounded(repo_root: Path, status: int) -> None:
+    reader = Reader([{}, {}, {}, {}], status=status)
+    waits: list[float] = []
+    with pytest.raises(SusqContractError, match="catalog_unavailable"):
+        read_tournament_catalog(reader, "midterm-elections", sleeper=waits.append)
+    assert len(reader.calls) == 3 and waits == [1.0, 2.0]
+
+
+def test_nontransient_read_error_is_not_retried() -> None:
+    class InvalidReader:
+        def get(self, *args: Any, **kwargs: Any) -> PublicResponse:
+            raise PublicReadError("response_too_large")
+
+    with pytest.raises(PublicReadError, match="response_too_large"):
+        read_tournament_catalog(InvalidReader(), "midterm-elections", sleeper=lambda _: None)
+
+
 @pytest.mark.parametrize(
     "mutate",
     [
