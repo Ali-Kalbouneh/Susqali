@@ -110,7 +110,7 @@
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 208,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #29 exact 4c85a34 both CI runs passed; merged 5876860; safe reason counters CI pending",
+    "remote_ci": "PR #30 safe socket counters CI pending; local 1,945 tests and installed wheel PASS",
     "build": "Safe socket reasons offline build and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -954,7 +954,9 @@
       "acknowledged_channels": 54,
       "subscription_timeouts": 4,
       "accepted": false
-    }
+    },
+    "bounded_join_full_probe_ssm": "1962ddac-5ec1-4d2c-a567-bfe59226807a",
+    "bounded_join_full_probe_status": "in_progress"
   },
   "account_runtime_evidence": {
     "probe_ssm": "db6ff065-e663-4824-8892-1440fb3531ba",
@@ -1010,7 +1012,16 @@
       "live_catalog_validated": false,
       "rest_bootstrap_enabled": false
     },
-    "latest_diagnostic_ssm": "1169e304-af12-47a0-99e2-733bd6df72be"
+    "latest_diagnostic_ssm": "1169e304-af12-47a0-99e2-733bd6df72be",
+    "registry_socket_acceptance": {
+      "ssm_command": "1169e304-af12-47a0-99e2-733bd6df72be",
+      "subscribed_markets": 237,
+      "updates": 518,
+      "socket_faults": 0,
+      "live_catalog_validated": false,
+      "rest_bootstrap_enabled": false,
+      "whole_system_accepted": false
+    }
   },
   "aws_session_status": "renewed browser login; MCP read verified",
   "safe_socket_reason_counters": {

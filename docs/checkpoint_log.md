@@ -2281,3 +2281,12 @@ mapping checks, deterministic replay, offline build and fresh installed-wheel
 smoke PASS. Existing fault injections assert the precise labels, and two new
 cases verify known labels versus suppression of a private exception string.
 Live readiness remains false. No orders or infrastructure resources were created.
+
+The fixed-classification registry-topic diagnostic completed with all 237 channel
+acknowledgements, 518 updates and zero socket/message faults (SSM
+1169e304-af12-47a0-99e2-733bd6df72be). REST bootstrap was intentionally disabled:
+its 1,106 synthetic transport failures, zero initialized books and stale-market
+list are not venue failures or whole-system acceptance. Current catalogue rules
+were not validated by this diagnostic. A real full-catalogue/REST/stream probe of
+the merged bounded-join release is now running for up to 1,200 seconds (SSM
+1962ddac-5ec1-4d2c-a567-bfe59226807a). Account readiness remains false.
