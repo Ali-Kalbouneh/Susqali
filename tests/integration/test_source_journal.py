@@ -384,3 +384,53 @@ def test_source_cli_reports_digests_without_bodies(
     missing = tmp_path / "missing.sqlite3"
     assert main(["verify-source", str(missing)]) == 2
     assert not missing.exists()
+
+
+def test_scoped_competition_sources_cover_markets_without_canonical_keys(
+    tmp_path: Path, repo_root: Path
+) -> None:
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    body = json.loads(fixture(repo_root, "susq", "tournament_market_detail"))
+    body["id"] = "318"
+    raw = json.dumps(body)
+    identifier = str(json.loads(raw)["id"])
+    journal.append_scoped("susq_rest", raw, event().at, identifier, 1)
+    journal.append_scoped(
+        "susq_control",
+        json.dumps(
+            {
+                "event": "broadcast",
+                "payload": {"event": "book_dirty", "payload": {"privateUser": "do-not-store"}},
+            }
+        ),
+        event().at,
+        identifier,
+        1,
+    )
+    rows = journal.records()
+    assert all(row["schema_version"] == 2 and row["venue_market_id"] == identifier for row in rows)
+    assert all("market_key" not in row for row in rows)
+    assert "do-not-store" not in str(rows)
+    destination = tmp_path / "backup.sqlite3"
+    journal.backup(destination)
+    assert SourceJournal(destination).records() == rows
+    with pytest.raises(JournalError, match="scope_invalid"):
+        journal.append_scoped("susq_rest", raw, event().at, "999", 1)
+
+
+@pytest.mark.parametrize(
+    "kind,identifier,connection",
+    [
+        ("polymarket_rest", "318", 1),
+        ("susq_batch", "wrong", 1),
+        ("susq_batch", "318", True),
+        ("susq_batch", "318", 0),
+    ],
+)
+def test_scoped_source_rejects_invalid_scope_without_recording(
+    tmp_path: Path, kind: str, identifier: str, connection: int
+) -> None:
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    with pytest.raises(JournalError):
+        journal.append_scoped(kind, "{}", event().at, identifier, connection)
+    assert journal.verify()[0] == 0

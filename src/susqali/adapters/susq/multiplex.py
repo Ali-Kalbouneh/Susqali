@@ -82,6 +82,16 @@ class TournamentMultiplexer:
             for identifier, state in self.states.items()
         }
 
+    def invalidate_connection(self, identifiers: tuple[str, ...]) -> None:
+        """Reset revisions only for the disconnected shard before resubscribing."""
+        if any(identifier not in self.markets for identifier in identifiers):
+            raise StreamError("competition_market_scope_mismatch")
+        for identifier in identifiers:
+            if identifier in self.states:
+                self.states[identifier] = replace(
+                    self.states[identifier], revision=None, resync_required=True
+                )
+
     def invalidate_market(self, identifier: str) -> None:
         if identifier not in self.markets:
             raise StreamError("competition_market_scope_mismatch")

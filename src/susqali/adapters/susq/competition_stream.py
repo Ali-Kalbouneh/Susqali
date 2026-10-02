@@ -29,6 +29,7 @@ from susqali.operations.secrets import ApiCredential
 
 BookObserver = Callable[[TournamentStreamState, datetime], None]
 MarketInvalidation = Callable[[str], None]
+CompetitionSourceObserver = Callable[[str, str | bytes, datetime, str, int], None]
 
 _SOCKET_REASONS = frozenset(
     {
@@ -60,11 +61,13 @@ async def run_competition_stream(
     tournament_id: str,
     *,
     duration_seconds: int = 300,
+    continuous: bool = False,
     connector: ConnectFactory = connect_readonly,
     session_loader: Callable[[ApiCredential], RealtimeSession] = mint_realtime_session,
     detail_loader: Callable[[str], TournamentMarketDetail] | None = None,
     on_book: BookObserver = lambda state, at: None,
     on_invalidate: MarketInvalidation = lambda identifier: None,
+    on_source: CompetitionSourceObserver = lambda kind, raw, at, identifier, connection: None,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
@@ -72,29 +75,28 @@ async def run_competition_stream(
     """Join bounded socket shards and bootstrap books through one read budget.
 
     Receiver/heartbeat tasks run while REST requests wait. Quiet markets are
-    refreshed every five minutes, not falsely marked fresh at receipt. Trading
+    scheduled for REST reconciliation every two minutes, subject to the shared
+    read budget; this is not a per-market two-minute latency guarantee. Trading
     callers still need a fresh authoritative book before submitting an order.
     Four concurrent REST reads share the budget. Transient failures receive at
     most three attempts per burst, then a minute of cooldown while stale. Schema
     failures stay disabled; an invalid market cannot stop unrelated REST recovery.
-    Socket/message failures invalidate the shard. This bounded probe has no
-    reconnect promotion or financial authority.
+    Socket/message failures invalidate the shard. Continuous mode reconnects
+    with bounded backoff and fresh REST bootstrap, and renews tokens before expiry.
+    Neither mode grants financial authority.
     """
     # Whole-tournament bootstrap needs longer than a small-market pilot when
     # the shared read budget and transient failures delay hundreds of reads.
     validate_duration(duration_seconds, continuous=True)
-    if duration_seconds > 1800:
+    if type(continuous) is not bool or (not continuous and duration_seconds > 1800):
         raise StreamError("competition_duration_out_of_bounds")
     mux = TournamentMultiplexer(catalog, tournament_id)
     session = await asyncio.to_thread(session_loader, credential)
-    if (session.expires_at - clock()).total_seconds() <= duration_seconds + 60:
+    if (session.expires_at - clock()).total_seconds() <= (
+        60 if continuous else duration_seconds + 60
+    ):
         raise StreamError("competition_token_near_expiry")
     transport = TournamentReadTransport(credential)
-    read_detail = detail_loader or (
-        lambda identifier: scoped_detail(
-            transport, catalog.slug, identifier, mux.markets[identifier].title
-        )
-    )
     initialized: set[str] = set()
     subscribed: set[str] = set()
     failed: set[str] = set()
@@ -106,8 +108,24 @@ async def run_competition_stream(
     superseded_rest_reads = 0
     replayed_rest_reads = 0
     retry_cycles = 0
+    connections = token_renewals = 0
+    deadline = monotonic() + duration_seconds if continuous else 0
+    shard_verified: dict[tuple[str, ...], bool] = {}
+    session_lock = asyncio.Lock()
 
-    async def shard(ids: tuple[str, ...]) -> None:
+    async def current_session() -> RealtimeSession:
+        nonlocal session, token_renewals
+        async with session_lock:
+            if (session.expires_at - clock()).total_seconds() <= 60:
+                session = await asyncio.to_thread(session_loader, credential)
+                if (session.expires_at - clock()).total_seconds() <= 60:
+                    raise StreamError("competition_token_near_expiry")
+                token_renewals += 1
+            return session
+
+    async def attempt(
+        ids: tuple[str, ...], active_session: RealtimeSession, seconds: float, connection: int
+    ) -> None:
         nonlocal updates
         joined: set[str] = set()
         generations = dict.fromkeys(ids, 0)
@@ -117,14 +135,39 @@ async def run_competition_stream(
         heartbeat_ref: str | None = None
         windows: dict[str, BootstrapWindow] = {}
 
+        def source(kind: str, raw: str | bytes, at: datetime, identifier: str) -> None:
+            try:
+                on_source(kind, raw, at, identifier, connection)
+            except Exception:
+                # Storage/observer failures must stop every shard, not be
+                # misclassified as a recoverable venue/schema fault.
+                raise RuntimeError("competition_source_recording_failed") from None
+
+        def read_detail(identifier: str) -> TournamentMarketDetail:
+            if detail_loader is not None:
+                return detail_loader(identifier)
+            return scoped_detail(
+                transport,
+                catalog.slug,
+                identifier,
+                mux.markets[identifier].title,
+                on_source=lambda kind, raw, at, generation: source(kind, raw, at, identifier),
+                clock=clock,
+                connection=connection,
+            )
+
         def invalidate(identifier: str) -> None:
             generations[identifier] += 1
             mux.invalidate_market(identifier)
             on_invalidate(identifier)
 
         try:
-            async with asyncio.timeout(duration_seconds):
-                async with connector(session.websocket_url(), {}) as ws:
+            async with asyncio.timeout(seconds):
+                async with connector(active_session.websocket_url(), {}) as ws:
+                    for identifier in ids:
+                        await asyncio.to_thread(
+                            source, "susq_connection", '{"state":"connected"}', clock(), identifier
+                        )
 
                     async def subscribe() -> None:
                         for index, identifier in enumerate(ids, 1):
@@ -132,7 +175,7 @@ async def run_competition_stream(
                             # outstanding work across every socket, rather than
                             # queueing the whole tournament before awaiting ACKs.
                             async with join_slots:
-                                join = session.join(tournament_id, identifier)
+                                join = active_session.join(tournament_id, identifier)
                                 join["ref"] = join["join_ref"] = str(index)
                                 pending[str(index)] = identifier
                                 await ws.send(json.dumps(join))
@@ -166,7 +209,7 @@ async def run_competition_stream(
                                 if not isinstance(ref, str) or ref not in pending:
                                     raise StreamError("competition_reply_unexpected")
                                 identifier = pending[ref]
-                                if topic != session.join(tournament_id, identifier)["topic"]:
+                                if topic != active_session.join(tournament_id, identifier)["topic"]:
                                     raise StreamError("competition_reply_scope_mismatch")
                                 del pending[ref]
                                 joined.add(identifier)
@@ -181,6 +224,17 @@ async def run_competition_stream(
                             identifier = topic.rsplit(":", 1)[-1]
                             if identifier not in joined:
                                 raise StreamError("competition_message_before_subscription")
+                            if topic != active_session.join(tournament_id, identifier)["topic"]:
+                                raise StreamError("competition_topic_scope_mismatch")
+                            await asyncio.to_thread(
+                                source,
+                                "susq_batch"
+                                if payload.get("event") == "market_batch"
+                                else "susq_control",
+                                raw,
+                                clock(),
+                                identifier,
+                            )
                             if identifier in windows:
                                 windows[identifier].capture(
                                     payload,
@@ -264,7 +318,7 @@ async def run_competition_stream(
                                 read_failures[identifier] = 0
                                 failed.discard(identifier)
                                 initialized.add(identifier)
-                                refresh_at[identifier] = monotonic() + 300
+                                refresh_at[identifier] = monotonic() + 120
                                 on_book(state, clock())
                             await sleeper(0.1)
 
@@ -305,8 +359,44 @@ async def run_competition_stream(
             _record_socket_reason(faults, exc)
             failed.update(ids)
         finally:
+            shard_verified[ids] = all(
+                identifier in mux.states
+                and not mux.states[identifier].resync_required
+                and identifier not in failed
+                for identifier in ids
+            )
+            mux.invalidate_connection(ids)
             for identifier in ids:
                 on_invalidate(identifier)
+            for identifier in ids:
+                await asyncio.to_thread(
+                    source, "susq_connection", '{"state":"disconnected"}', clock(), identifier
+                )
+
+    async def shard(ids: tuple[str, ...]) -> None:
+        nonlocal connections
+        failures = 0
+        while True:
+            remaining = deadline - monotonic() if continuous else float(duration_seconds)
+            if remaining <= 0:
+                return
+            try:
+                active_session = await current_session()
+            except (ValueError, OSError):
+                faults["token_renewal_unavailable"] += 1
+                failed.update(ids)
+            else:
+                seconds = (
+                    min(remaining, (active_session.expires_at - clock()).total_seconds() - 60)
+                    if continuous
+                    else duration_seconds
+                )
+                connections += 1
+                await attempt(ids, active_session, seconds, connections)
+            if not continuous or monotonic() >= deadline:
+                return
+            failures = failures + 1 if any(identifier in failed for identifier in ids) else 0
+            await sleeper(min(60, 2 ** min(failures, 6), max(0, deadline - monotonic())))
 
     async with asyncio.TaskGroup() as group:
         for ids in mux.shards():
@@ -315,6 +405,9 @@ async def run_competition_stream(
         "event": "competition_stream_probe_completed",
         "catalog_markets": len(catalog.markets),
         "socket_shards": len(mux.shards()),
+        "connections": connections,
+        "token_renewals": token_renewals,
+        "continuous": continuous,
         "subscribed_markets": len(subscribed),
         "initialized_markets": len(initialized),
         "failed_market_ids": sorted(failed),
@@ -325,7 +418,8 @@ async def run_competition_stream(
         "rest_retry_cycles": retry_cycles,
         "initialization_complete": len(initialized) == len(catalog.markets)
         and not failed
-        and all(not state.resync_required for state in mux.states.values()),
+        and len(shard_verified) == len(mux.shards())
+        and all(shard_verified.values()),
         "mapping_approved": False,
         "order_submission_available": False,
         "shadow_ready": False,

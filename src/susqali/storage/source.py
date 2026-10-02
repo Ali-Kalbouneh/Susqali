@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime
@@ -238,6 +239,24 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
             ]
         # Keep a fixed public envelope so privacy validation is idempotent on restore.
         body = {"event": "broadcast", "payload": {"event": "market_batch", "payload": body}}
+    elif kind == "susq_connection":
+        if (
+            set(body) != {"state"}
+            or not isinstance(body["state"], str)
+            or body["state"] not in {"connected", "disconnected"}
+        ):
+            raise JournalError("source_schema_invalid")
+    elif kind == "susq_control":
+        outer = body.get("payload")
+        if (
+            body.get("event") != "broadcast"
+            or not isinstance(outer, dict)
+            or outer.get("event") not in {"book_dirty", "market_settled"}
+            or not isinstance(outer.get("payload"), dict)
+        ):
+            raise JournalError("source_schema_invalid")
+        # Retain the invalidation event, excluding participant/settlement IDs.
+        body = {"event": "broadcast", "payload": {"event": outer["event"], "payload": {}}}
     elif kind == "susq_rest":
         allowed = {
             "id",
@@ -363,6 +382,37 @@ class SourceJournal:
                 "connection": connection,
             }
         ).encode()
+        self._append_payload(payload)
+
+    def append_scoped(
+        self, kind: str, raw: str | bytes, at: datetime, market_id: str, connection: int
+    ) -> None:
+        """Record Susquehanna identities even when no canonical election key exists."""
+        if (
+            kind not in {"susq_rest", "susq_batch", "susq_control", "susq_connection"}
+            or not isinstance(market_id, str)
+            or re.fullmatch(r"[0-9]{1,20}", market_id) is None
+            or type(connection) is not int
+            or connection < 1
+        ):
+            raise JournalError("source_scope_invalid")
+        cleaned = sanitized_body(kind, raw)
+        if kind == "susq_rest" and str(message_object(cleaned).get("id")) != market_id:
+            raise JournalError("source_scope_invalid")
+        self._append_payload(
+            exact_json(
+                {
+                    "schema_version": 2,
+                    "kind": kind,
+                    "body": cleaned,
+                    "received_at": utc(at).isoformat(),
+                    "venue_market_id": market_id,
+                    "connection": connection,
+                }
+            ).encode()
+        )
+
+    def _append_payload(self, payload: bytes) -> None:
         if len(payload) > 1_000_000:
             raise JournalError("source_record_oversized")
         try:
@@ -406,6 +456,8 @@ class SourceJournal:
                     ):
                         raise JournalError("source_chain_invalid")
                     item = message_object(payload)
+                    version = item.get("schema_version")
+                    identity_field = "venue_market_id" if version == 2 else "market_key"
                     if (
                         set(item)
                         != {
@@ -413,11 +465,11 @@ class SourceJournal:
                             "kind",
                             "body",
                             "received_at",
-                            "market_key",
+                            identity_field,
                             "connection",
                         }
                         or type(item["schema_version"]) is not int
-                        or item["schema_version"] != 1
+                        or item["schema_version"] not in (1, 2)
                     ):
                         raise JournalError("source_record_invalid")
                     if not isinstance(item["kind"], str) or not isinstance(item["body"], str):
@@ -429,7 +481,20 @@ class SourceJournal:
                     if not isinstance(item["received_at"], str):
                         raise JournalError("source_record_invalid")
                     utc(datetime.fromisoformat(item["received_at"]))
-                    _market(item["market_key"])
+                    if version == 1:
+                        _market(item["market_key"])
+                    elif (
+                        item["kind"]
+                        not in {"susq_rest", "susq_batch", "susq_control", "susq_connection"}
+                        or not isinstance(item["venue_market_id"], str)
+                        or re.fullmatch(r"[0-9]{1,20}", item["venue_market_id"]) is None
+                        or (
+                            item["kind"] == "susq_rest"
+                            and str(message_object(item["body"]).get("id"))
+                            != item["venue_market_id"]
+                        )
+                    ):
+                        raise JournalError("source_scope_invalid")
                     if exact_json(item).encode() != payload:
                         raise JournalError("source_encoding_invalid")
                     records.append(item)

@@ -1111,3 +1111,19 @@ evidence and reconcile current state, without claiming a complete server history
 Production needs periodic reconciliation and fresh candidate depth before sends.
 Sources: https://sig.thesuper.market/api/v1/docs and
 https://sig.thesuper.market/docs/changelog, checked 2026-10-02.
+
+## 2026-10-02 — D086: reconnect shards and preserve venue-scoped source evidence
+
+Keep subscription revisions local to a connection and reset only a disconnected
+shard. A replacement connection resnapshots before publication; token renewal is
+shared across shards. Recording callbacks run off the event loop and commit
+before applying their inputs. Recording failure terminates the service rather
+than continuing decisions with missing audit evidence. Connection boundaries are
+internal control records, separate from venue book/control messages.
+
+Store venue market identities directly when the research registry lacks canonical
+election metadata; do not invent dates or silently omit those contracts. Preserve
+existing canonical-key source records through a versioned schema. Private source
+rotation pins code, tournament and registry, and retains interrupted prefixes.
+This proves received-input persistence; dropped server batches, canonical replay,
+offsite archival and production promotion still require their own evidence.
