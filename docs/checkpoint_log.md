@@ -2013,3 +2013,20 @@ was staged on the existing worker and passed manifest/dependency/config/replay
 validation. Full-market CLI acceptance failed at catalogue retrieval with a
 PublicReadError before socket startup; a bounded read-only diagnostic is running.
 Continuous capture remains 253148f. No orders or new infrastructure were created.
+
+## 2026-10-01 — MICRO-DATA-11: bounded catalogue bootstrap retry
+
+The staged full-market CLI probe failed before socket startup on a network read;
+the diagnostic confirmed the failure stage was catalogue retrieval. Add bounded
+per-page transient retries without resetting the cursor or accepting partial
+catalogues. Retry only fixed network failures and transient HTTP statuses; keep
+schema, authentication and identity rejection immediate.
+
+Verification: 1,798 tests PASS, strict mypy on 192 files, Ruff, secret/config/mapping
+checks and frozen replay. Offline build and fresh installed-wheel smoke PASS.
+New tests verify same-cursor recovery after two transient failures, bounded
+exhaustion, and immediate rejection of nontransient transport errors.
+
+PR #20 merged 3aefa41 after both exact f804c6e CI runs passed. The separate bounded
+live diagnostic e4d1883a-a7f3-461f-b58c-1e02fc1f7b92 remains pending; no full-market
+stream acceptance is claimed. No live orders or new infrastructure were created.

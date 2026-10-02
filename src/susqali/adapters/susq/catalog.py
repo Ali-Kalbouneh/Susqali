@@ -1,9 +1,11 @@
 """Complete bounded tournament discovery; catalogue prices are not trading books."""
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from susqali.adapters.public_http import PublicResponse
+from susqali.adapters.public_http import PublicReadError, PublicResponse
 from susqali.adapters.susq.http import TournamentEndpoint, tournament_url
 from susqali.adapters.susq.readonly import (
     SusqContractError,
@@ -31,7 +33,9 @@ class TournamentCatalog:
     pages: int
 
 
-def read_tournament_catalog(reader: CatalogReader, slug: str) -> TournamentCatalog:
+def read_tournament_catalog(
+    reader: CatalogReader, slug: str, *, sleeper: Callable[[float], None] = time.sleep
+) -> TournamentCatalog:
     """Follow every page, rejecting duplicates, cycles and changing totals.
 
     This is a discovery observation, not an atomic venue snapshot or permission
@@ -44,7 +48,7 @@ def read_tournament_catalog(reader: CatalogReader, slug: str) -> TournamentCatal
     cursor = None
     total = None
     for page_number in range(1, 101):
-        response = reader.get(TournamentEndpoint.MARKETS, slug, cursor=cursor)
+        response = _read_page(reader, slug, cursor, sleeper)
         if response.status != 200:
             raise SusqContractError("competition_catalog_unavailable")
         page = parse_tournament_markets(response.body)
@@ -76,3 +80,21 @@ def read_tournament_catalog(reader: CatalogReader, slug: str) -> TournamentCatal
         cursors.add(page.next_cursor)
         cursor = page.next_cursor
     raise SusqContractError("competition_catalog_page_budget_exhausted")
+
+
+def _read_page(
+    reader: CatalogReader, slug: str, cursor: str | None, sleeper: Callable[[float], None]
+) -> PublicResponse:
+    for attempt in range(3):
+        try:
+            response = reader.get(TournamentEndpoint.MARKETS, slug, cursor=cursor)
+        except PublicReadError as exc:
+            if str(exc) != "network_unavailable":
+                raise
+        else:
+            if response.status not in (429, 500, 502, 503, 504):
+                return response
+        if attempt == 2:
+            raise SusqContractError("competition_catalog_unavailable") from None
+        sleeper(float(2**attempt))
+    raise AssertionError("bounded_read_attempts_exhausted")  # pragma: no cover
