@@ -2210,3 +2210,36 @@ whole-stream acceptance. The ordinary repaired probe failed during startup
 (SSM e39dfad1-5106-4abb-a9e5-92bb3384a6e4). Continue fixed-classification socket
 diagnosis and account read latency measurement. Live trading is not ready; the
 October 1 target was not met. No orders were sent.
+
+Post-integration: PR #28 merged a50cd37 after both exact 30755f2 CI checks passed.
+
+## MICRO-DATA-BOUNDED-CHANNEL-JOINS — 2026-10-02
+
+Read-only diagnostics separated startup failures. Full catalogue page one returned
+HTTP 200 in 1,465 ms; page two timed out three times at about 10 seconds (SSM
+20afb170-d789-4882-9d8a-3e94265431cb). This was availability failure, not evidence
+of a schema change. Account endpoint timing found HTTP-open timeouts on INFO and
+all five parallel economic views; later requests returned successfully, but the
+paired observation exceeded 30 seconds (SSM b491b0df-ff5b-40f8-97f2-64299bed4ac0).
+A fresh repeated linked proof also exceeded that boundary (SSM
+1932ff3e-bba3-4864-97ff-cfd67af9ba3f). No valid account proof was persisted.
+
+A 100-market first-page socket diagnostic disabled REST bootstrap explicitly.
+It received 54 acknowledgements and four subscription timeouts, rather than a
+schema/socket-close error (SSM 385c6903-c222-4db3-84b2-b70be4c5818b). Its deliberate
+REST failures and partial catalogue cannot establish whole-system acceptance.
+
+Bound outstanding private joins to four across all shards and one per socket,
+waiting for each exact acknowledgement before sending another. Give each pending
+join a bounded 30-second allowance inside the unchanged whole-run deadline.
+Receiver and heartbeat tasks remain active. Pending, rejected and timed-out
+channels still cannot supply usable books. Current Supabase official settings
+and protocol documentation confirm private joins incur authorization checks;
+the benefit on this venue remains to be measured, not assumed.
+
+Verification: 1,943 tests PASS; strict mypy on 208 files, Ruff, secret/config/
+mapping checks and frozen replay PASS; coverage 95.65%. Offline build and fresh
+installed-wheel smoke PASS. A delayed-acknowledgement 100-channel test verifies
+the global and per-socket bounds; 237-market initialization, acknowledgement
+scope, rejection, timeout, heartbeat and stale-book tests remain passing.
+Live acceptance pending. No orders or infrastructure resources were created.

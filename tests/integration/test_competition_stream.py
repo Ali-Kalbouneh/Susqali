@@ -236,6 +236,56 @@ def test_full_237_market_catalog_is_initialized_with_bounded_shared_sockets(
     assert all(sum(m["event"] == "phx_join" for m in s.sent) <= 25 for s in connector.sockets)
 
 
+def test_private_join_work_is_bounded_until_acknowledged_across_sockets(repo_root: Path) -> None:
+    options = arguments(repo_root)
+    template = options["catalog"].markets[0]
+    rows = tuple(
+        replace(template, market_id=type(template.market_id)(str(i))) for i in range(1, 101)
+    )
+    options["catalog"] = TournamentCatalog("midterm-elections", rows, 1)
+    prototype = state(repo_root).detail
+    options["detail_loader"] = lambda identifier: replace(
+        prototype, market_id=type(template.market_id)(identifier)
+    )
+    outstanding = 0
+    maximum = 0
+
+    class DelayedSocket(Socket):
+        def __init__(self) -> None:
+            super().__init__()
+            self.pending: set[str] = set()
+
+        async def send(self, raw: str) -> None:
+            nonlocal outstanding, maximum
+            item = json.loads(raw)
+            if item["event"] == "phx_join":
+                self.pending.add(item["ref"])
+                outstanding += 1
+                maximum = max(maximum, outstanding)
+                assert len(self.pending) == 1
+                assert outstanding <= 4
+            await super().send(raw)
+
+        async def recv(self) -> str:
+            nonlocal outstanding
+            raw = await super().recv()
+            item = json.loads(raw)
+            if item["topic"] != "phoenix":
+                await asyncio.sleep(0.003)
+                self.pending.remove(item["ref"])
+                outstanding -= 1
+            return raw
+
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[DelayedSocket]:
+        yield DelayedSocket()
+
+    result = asyncio.run(run_competition_stream(**options, connector=connect))
+    assert result["initialization_complete"]
+    assert result["subscribed_markets"] == 100
+    assert maximum == 4 and outstanding == 0
+
+
 def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) -> None:
     async def run() -> dict[str, object]:
         options = arguments(repo_root)
