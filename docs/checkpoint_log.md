@@ -2290,3 +2290,34 @@ list are not venue failures or whole-system acceptance. Current catalogue rules
 were not validated by this diagnostic. A real full-catalogue/REST/stream probe of
 the merged bounded-join release is now running for up to 1,200 seconds (SSM
 1962ddac-5ec1-4d2c-a567-bfe59226807a). Account readiness remains false.
+
+Post-integration: PR #30 merged 42b9ca6 after both exact a19ee7b CI checks passed
+(36965777847 and 36965780654). The real full-stream run failed before sockets:
+catalogue pages one/two returned HTTP 200 in 1,666/1,059 ms, then page three timed
+out three times at about ten seconds. Complete catalogue/book acceptance remains
+false (SSM 1962ddac-5ec1-4d2c-a567-bfe59226807a).
+
+## MICRO-EXEC-CANCELLATION-DISPATCH — 2026-10-02
+
+Commit a unique cancellation claim before I/O for an acknowledged or partially
+filled known tournament order. Require explicit gates before and after the claim;
+check concurrent journal changes before sending. Bind one fixed-host DELETE to
+the exact numeric order ID, use non-waiting shared request admission, disable
+redirects/retries and discard private error bodies. A scoped cancellation receipt
+still leaves UNKNOWN until authoritative order/fill recovery; every uncertain
+outcome retains funds. Process death and competing callers cannot trigger resends.
+Cancellation does not open exposure and does not require a fresh cash snapshot.
+The mandatory production gate still owns stage and original-order scope approval;
+neither an adapter nor this coordinator grants authority or adds a live CLI.
+
+Current official DELETE /orders/{id} schema/statuses were read from public API
+documentation (SSM 694ce411-ad7d-4e09-adb7-9ff66e33da4c), without an order endpoint
+call. HTTP 409/503 and all other uncertain results require scoped recovery.
+
+Verification: 1,967 tests PASS; strict mypy on 211 files, Ruff, secret/config/
+mapping checks, frozen replay, offline build and clean installed-wheel smoke PASS.
+Twenty-two new cases cover acknowledged/partial orders, one concurrent sender,
+pre/post-claim denial, fill race, process death, incorrect receipt identity,
+oversized/malformed/HTTP/timeout responses, budget/scope/authorization boundaries
+and private-body suppression. Live startup and connected lifecycle acceptance
+remain unfinished. No live cancellation, order or infrastructure action occurred.

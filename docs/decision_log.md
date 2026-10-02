@@ -1021,3 +1021,12 @@ results. Preserve aggregate failures and market invalidation. Traverse nested
 task exceptions without exporting arbitrary messages, response bodies, socket
 URLs, close reasons or credentials. Precise failure counters support diagnosis;
 they confer no feed health or trading authority.
+
+## 2026-10-02 — D079: one durable cancellation attempt with retained holds
+
+Use a distinct compare-and-swap journal claim before cancellation I/O, preserving
+the original order ID and tournament. A mandatory caller gate verifies live-stage
+and order scope. Cancellation is risk reducing and may proceed without fresh
+account cash, but a receipt never releases funds by itself: scoped order/fill
+recovery must establish the terminal state. Do not retry uncertain DELETE results
+automatically, including 409/503. The first transport has no live startup wiring.
