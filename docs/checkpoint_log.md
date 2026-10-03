@@ -2618,3 +2618,41 @@ No updates arrived during the 25-second interval; cross-market delta sequencing
 and sustained reference multiplex acceptance remain unproved. Current capture
 integration is locally verified; production dependencies, approved mappings/model,
 traded-portfolio planning and required operating/shadow/canary acceptance remain.
+
+Post-integration: PR #39 merged 56363df after exact bf2b05b CI runs 37072293921
+and 37072319786 passed. Immutable release manifest/archive checksum verified on
+the worker. Initial staging selected a root-private uv interpreter; repair selected
+the existing public /opt/susqali interpreter and unprivileged CLI/import/replay
+checks passed (506a4a40-e59d-4bf0-a32e-2aafb3975375). No active release switch.
+
+Read-only 600-second connected test 41e1baef-ab66-4b04-9d54-c1d5281face1 stopped
+early with a generic validation failure. Four completed segments and one retained
+prefix have valid source/canonical chains; the incomplete 5,387-event segment
+replayed with 5,280 decisions. Prior capture service was automatically restored
+and verified active. This is failed acceptance, not readiness. A diagnostic repeat
+9d4c8d42-533a-4c94-a336-e8891c8754f5 prints only fixed error classifications and
+code locations, while retaining private prefixes and restoring the old service.
+
+## MICRO-DATA-KALSHI-SHARED-SUBSCRIPTIONS — 2026-10-02
+
+Add a read-only subscription adapter for at most 50 reference tickers per socket.
+Validate a subscription-wide SID/sequence before routing independent full books.
+Require each market's initial snapshot; interleaved updates cannot mix depth or
+create per-market sequence gaps. Any cursor, scope or book fault invalidates the
+entire shard and reconnects from new snapshots. Raw source messages commit before
+application and preserve actual subscription cursors. Publish full derived books
+as canonical snapshots without inventing contiguous per-market cursors.
+
+Wire explicit reference selections in whole-competition capture to shared Kalshi
+subscriptions. Keep the existing single-market CLI and capture loader scope.
+Recovery is bounded in probes; continuous mode retries within its duration.
+Recording failure escapes retries and invalidates all reference markets.
+
+Verification: 2,182 tests, Ruff, strict mypy on 233 files, coverage 95.40%, frozen
+replay, offline build and clean installed-wheel smoke PASS. Tests cover independent
+interleaved depth, global gaps/duplicates, SID/identity changes, missing snapshots,
+source-before-publication, recording failure, malformed controls, scoped requests
+and bounded recovery. Official multiple-market subscription/get_snapshot semantics
+rechecked at https://docs.kalshi.com/websockets/orderbook-updates on 2026-10-02.
+Current worker evidence proves shared initial snapshots only, not live interleaved
+delta acceptance. No reference execution, mapping approval or live readiness.
