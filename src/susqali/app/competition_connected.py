@@ -12,7 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from susqali.adapters.kalshi.auth import KalshiCredentials
-from susqali.adapters.kalshi.stream import run_kalshi_stream
+from susqali.adapters.kalshi.multi_stream import run_kalshi_multi_stream
 from susqali.adapters.normalize import from_susq_market_detail
 from susqali.adapters.streaming import StreamError, StreamResult, utc_now, validate_duration
 from susqali.adapters.susq.catalog import TournamentCatalog
@@ -275,6 +275,32 @@ async def capture_competition_connected(
                     on_invalidate=invalidate,
                 )
             )
+
+            def source_for_market(
+                market: MarketKey,
+            ) -> Callable[[str, str | bytes, datetime, int], None]:
+                return lambda kind, raw, at, connection: record_reference_source(
+                    kind, raw, at, connection, market
+                )
+
+            for offset in range(0, len(references), 50):
+                selection = references[offset : offset + 50]
+                reference_tasks.append(
+                    feeds.create_task(
+                        run_kalshi_multi_stream(
+                            kalshi,
+                            markets=tuple((item.kalshi_ticker, item.market) for item in selection),
+                            duration_seconds=duration_seconds,
+                            continuous=True,
+                            on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
+                            source_for_market=source_for_market,
+                            on_invalidate=lambda market: reference_invalidation(
+                                market, Venue.KALSHI
+                            )(),
+                        )
+                    )
+                )
+
             for selected in references:
 
                 def reference_source(
@@ -288,18 +314,6 @@ async def capture_competition_connected(
 
                 reference_tasks.extend(
                     (
-                        feeds.create_task(
-                            run_kalshi_stream(
-                                kalshi,
-                                ticker=selected.kalshi_ticker,
-                                market=selected.market,
-                                duration_seconds=duration_seconds,
-                                continuous=True,
-                                on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
-                                on_source=reference_source,
-                                on_invalidate=reference_invalidation(selected.market, Venue.KALSHI),
-                            )
-                        ),
                         feeds.create_task(
                             probe_polymarket_stream(
                                 market_id=selected.polymarket_id,

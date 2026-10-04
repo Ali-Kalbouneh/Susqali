@@ -103,7 +103,17 @@ def feeds(repo_root: Path, monkeypatch: pytest.MonkeyPatch, *, pause: float = 0)
         return StreamResult(venue.value, 1, 1, 1, 0, 0, 0, (quote,), None)
 
     monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", competition)
-    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_stream", reference)
+
+    async def shared(*args: Any, **kwargs: Any) -> StreamResult:
+        ticker, market = kwargs["markets"][0]
+        return await reference(
+            ticker=ticker,
+            market=market,
+            on_quote=kwargs["on_quote"],
+            on_invalidate=lambda: kwargs["on_invalidate"](market),
+        )
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_multi_stream", shared)
     monkeypatch.setattr("susqali.app.competition_connected.probe_polymarket_stream", reference)
 
 
@@ -194,10 +204,10 @@ def test_writer_overload_halts_all_feeds_and_clears_published_state(
         quote = event().quote
         assert quote is not None
         for _ in range(300):
-            kwargs["on_quote"](replace(quote, market=kwargs["market"]), "snapshot")
+            kwargs["on_quote"](replace(quote, market=kwargs["markets"][0][1]), "snapshot")
         raise AssertionError("unreachable")
 
-    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_stream", burst)
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_multi_stream", burst)
     with pytest.raises(ExceptionGroup):
         asyncio.run(
             capture_competition_connected(

@@ -1144,3 +1144,14 @@ receipt time. Candidate I/O runs in a worker thread and evaluation timestamps ar
 read after it completes. These changes preserve financial freshness and signal
 persistence rather than bypassing the decision gates. This capture path supplies
 state and fault callbacks; it does not itself authorize or submit orders.
+
+## 2026-10-02 — D088: validate a shared Kalshi cursor before routing depth
+
+Use documented `market_tickers` subscriptions with at most 50 markets per shard.
+Treat SID/sequence as subscription-wide, then route independently validated books.
+The actual two-market diagnostic observed one SID and consecutive snapshots;
+live delta behavior still needs acceptance. A mismatch conservatively invalidates
+the entire shard and reconnects rather than guessing cursor semantics. Preserve
+source cursors in raw evidence; canonical replacement quotes carry no invented
+per-market sequence. Selected references remain explicit, and no reference orders
+or private Polymarket functionality are introduced.
