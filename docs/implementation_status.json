@@ -67,7 +67,8 @@
     "MICRO-DATA-ACCOUNT-BUDGET-AND-BULK-PRICES",
     "MICRO-DATA-COMPETITION-RECONNECT-AND-SOURCE-CAPTURE",
     "MICRO-DATA-COMPETITION-CANONICAL-CAPTURE",
-    "MICRO-DATA-KALSHI-SHARED-SUBSCRIPTIONS"
+    "MICRO-DATA-KALSHI-SHARED-SUBSCRIPTIONS",
+    "MICRO-DATA-CAPTURE-WRITER-THROUGHPUT"
   ],
   "completed_macro_checkpoints": [
     {
@@ -113,20 +114,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2182,
-    "coverage_percent": "95.40",
+    "tests_passed": 2189,
+    "coverage_percent": "95.37",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 233,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #39 exact bf2b05b both CI runs passed (37072293921, 37072319786); merged 56363df. Shared reference subscription changes pending CI",
+    "remote_ci": "PR #40 exact 16abab0 both CI runs passed (37229584597, 37229615387); merged 673dc43. Capture throughput changes pending CI",
     "build": "Offline build and clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "56363df",
-    "working_tree": "codex/competition-canonical-capture",
-    "integrated_commit": "56363dfba74d8fc73c0491706770f2b7bd8f9b5c"
+    "base_commit": "673dc43",
+    "working_tree": "codex/capture-writer-throughput",
+    "integrated_commit": "673dc431034978726201d14cb5e9244766ae5855"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -182,7 +183,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-02T21:51:12.573730+00:00",
+  "updated_at": "2026-10-04T20:04:09.218527+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1178,11 +1179,20 @@
     "staged_release": "bf2b05b",
     "stage_command": "506a4a40-e59d-4bf0-a32e-2aafb3975375",
     "acceptance_command": "41e1baef-ab66-4b04-9d54-c1d5281face1",
-    "acceptance_status": "failed_early_generic_validation_error",
+    "acceptance_status": "failed_writer_queue_overloaded",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
-    "diagnostic_command": "9d4c8d42-533a-4c94-a336-e8891c8754f5"
+    "diagnostic_command": "9d4c8d42-533a-4c94-a336-e8891c8754f5",
+    "diagnostic_reason": "competition_capture_writer_overloaded",
+    "batched_durable_evaluations": true,
+    "batched_quote_and_evaluation": true,
+    "bounded_independent_archive_finalizer": true,
+    "throughput_fix_remote_verified": false,
+    "throughput_acceptance_command": "cdcf5924-4d7b-4de0-a0b7-67326c044a19",
+    "throughput_acceptance_status": "failed_writer_overflow_during_mass_invalidation",
+    "throughput_prefix_verified": true,
+    "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024"
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",

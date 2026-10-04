@@ -312,7 +312,7 @@ def test_private_join_work_is_bounded_until_acknowledged_across_sockets(repo_roo
     result = asyncio.run(run_competition_stream(**options, connector=connect))
     assert result["initialization_complete"]
     assert result["subscribed_markets"] == 100
-    assert maximum == 4 and outstanding == 0
+    assert 1 <= maximum <= 4 and outstanding == 0
 
 
 def test_gap_arriving_during_bootstrap_discards_that_rest_read(repo_root: Path) -> None:

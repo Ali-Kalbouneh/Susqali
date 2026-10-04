@@ -117,14 +117,25 @@ class LiveJournal:
     def append(self, event: RecordedEvent) -> int:
         if not isinstance(event, RecordedEvent):
             raise JournalError("journal_event_invalid")
-        payload = encode_event(event)
-        if len(payload) > 1_000_000:
+        return self.append_many((event,))
+
+    def append_many(self, events: tuple[RecordedEvent, ...]) -> int:
+        """Commit a bounded ordered batch with the same per-event checksum chain."""
+        if (
+            not isinstance(events, tuple)
+            or not 1 <= len(events) <= 1024
+            or not all(isinstance(event, RecordedEvent) for event in events)
+        ):
+            raise JournalError("journal_event_invalid")
+        payloads = tuple(encode_event(event) for event in events)
+        payload_size = sum(map(len, payloads))
+        if payload_size > 1_000_000:
             raise JournalError("journal_event_oversized")
         try:
             size = sum(
                 p.stat().st_size for p in (self.path, Path(str(self.path) + "-wal")) if p.exists()
             )
-            if size + len(payload) > self.maximum_bytes:
+            if size + payload_size > self.maximum_bytes:
                 raise JournalError("journal_capacity_exceeded")
             with closing(self.connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
@@ -133,19 +144,24 @@ class LiveJournal:
                     "ORDER BY revision DESC LIMIT 1"
                 ).fetchone()
                 revision, prior = 1, "0" * 64
+                last_at = None
                 if latest is not None:
                     revision, last_payload, previous, prior = latest
                     if hashlib.sha256(previous.encode() + last_payload).hexdigest() != prior:
                         raise JournalError("journal_chain_invalid")
-                    if event.at <= decode_event(last_payload).at:
-                        raise JournalError("journal_time_regressed")
+                    last_at = decode_event(last_payload).at
                     revision += 1
-                digest = hashlib.sha256(prior.encode() + payload).hexdigest()
-                connection.execute(
-                    "INSERT INTO events VALUES (?,?,?,?)", (revision, payload, prior, digest)
-                )
+                rows = []
+                for event, payload in zip(events, payloads, strict=True):
+                    if last_at is not None and event.at <= last_at:
+                        raise JournalError("journal_time_regressed")
+                    digest = hashlib.sha256(prior.encode() + payload).hexdigest()
+                    rows.append((revision, payload, prior, digest))
+                    last_at, prior = event.at, digest
+                    revision += 1
+                connection.executemany("INSERT INTO events VALUES (?,?,?,?)", rows)
                 connection.execute("COMMIT")
-                return int(revision)
+                return int(revision - 1)
         except (sqlite3.Error, OSError) as exc:
             raise JournalError("journal_write_failed") from exc
 
@@ -214,24 +230,21 @@ class JournalSink:
     ) -> None:
         self.count += 1
         delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{self.count}"))
-        self.journal.append(
-            RecordedEvent(
-                delivered.event_id,
-                self.at(delivered_at or quote.received_timestamp),
-                kind,
-                quote.market,
-                quote=delivered,
-            )
+        snapshot = RecordedEvent(
+            delivered.event_id,
+            self.at(delivered_at or quote.received_timestamp),
+            kind,
+            quote.market,
+            quote=delivered,
         )
         self.count += 1
-        self.journal.append(
-            RecordedEvent(
-                Identifier(f"evaluate:{self.session_id}:{self.count}"),
-                self.at(delivered_at or quote.received_timestamp),
-                "evaluate",
-                quote.market,
-            )
+        evaluation = RecordedEvent(
+            Identifier(f"evaluate:{self.session_id}:{self.count}"),
+            self.at(delivered_at or quote.received_timestamp),
+            "evaluate",
+            quote.market,
         )
+        self.journal.append_many((snapshot, evaluation))
 
     def invalidate(
         self, venue: Venue, identifier: Identifier, market: MarketKey, at: datetime
@@ -258,3 +271,22 @@ class JournalSink:
                 market,
             )
         )
+
+    def evaluate_many(self, markets: tuple[MarketKey, ...], at: datetime) -> None:
+        """One durable transaction for a periodic whole-market evaluation tick."""
+        if not markets:
+            return
+        count, last_at = self.count, self.last_at
+        events = []
+        for market in markets:
+            count += 1
+            proposed = utc(at)
+            value = max(proposed, last_at + timedelta(microseconds=1)) if last_at else proposed
+            events.append(
+                RecordedEvent(
+                    Identifier(f"evaluate:{self.session_id}:{count}"), value, "evaluate", market
+                )
+            )
+            last_at = value
+        self.journal.append_many(tuple(events))
+        self.count, self.last_at = count, last_at

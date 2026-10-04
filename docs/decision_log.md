@@ -1155,3 +1155,17 @@ the entire shard and reconnects rather than guessing cursor semantics. Preserve
 source cursors in raw evidence; canonical replacement quotes carry no invented
 per-market sequence. Selected references remain explicit, and no reference orders
 or private Polymarket functionality are introduced.
+
+## 2026-10-04 — D089: batch durable capture writes and isolate archive verification
+
+Resolve observed writer overload by reducing durable transactions and moving
+immutable segment verification to a separate bounded worker. Preserve original
+record order, event identities and hash chains. Do not enlarge the canonical queue,
+discard venue inputs or substitute receipt clocks. Archive backlog is a fixed
+fail-closed error. This throughput change does not grant model, mapping or live
+execution authority; connected acceptance must be rerun on the exact release.
+
+Follow-up evidence requires capacity proportional to the validated catalog:
+four pending events per watched market plus reference scope, capped at 1024.
+This accommodates disconnect/reconnect bursts while retaining bounded memory,
+durable source evidence, stale-quote rejection and hard overload failure.

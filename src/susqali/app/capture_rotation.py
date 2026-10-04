@@ -89,8 +89,9 @@ class CaptureRotation:
 
     def evaluate(self, at: datetime) -> None:
         with self.lock:
-            for market in sorted(self.markets, key=lambda m: m.stable_key()):
-                self.current.sink.evaluate(market, at)
+            self.current.sink.evaluate_many(
+                tuple(sorted(self.markets, key=lambda m: m.stable_key())), at
+            )
 
     def rotate(self, at: datetime) -> Segment:
         with self.lock:
