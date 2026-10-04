@@ -1169,3 +1169,29 @@ Follow-up evidence requires capacity proportional to the validated catalog:
 four pending events per watched market plus reference scope, capped at 1024.
 This accommodates disconnect/reconnect bursts while retaining bounded memory,
 durable source evidence, stale-quote rejection and hard overload failure.
+
+## 2026-10-04 — D090: recording faults revoke a connected session permanently
+
+Use one immutable published feed state and a permanent fault latch shared by
+capture and the first-order controller. Any recording failure or operator kill
+fault blocks the final send gates even if a late callback publishes another book.
+Supervise feed and controller lifetimes together and drain already-started account,
+audit and send work on cancellation. Preserve durable claims for reconciliation;
+do not automatically resend or infer that cancelling an asyncio waiter cancelled
+its blocking operation. This connection grants no model or live authority.
+
+## 2026-10-04 — D091: verify wheel content before trusting release revision labels
+
+A manifest that hashes a wheel does not prove the wheel matches its claimed source
+revision. Rebuild explicitly, reject source/wheel inequality in wheel_smoke, and
+compare packaged source with pinned Git bytes before release packaging. Mark the
+mislabelled 5ed3c0b acceptance evidence invalid for that revision; preserve its
+private data and the original service. No live authority crossed this defect.
+
+## 2026-10-04 — D092: reserve workers for durable capture progress
+
+A bounded async queue alone cannot guarantee progress when its writer shares a
+thread pool with slow network operations. Use one dedicated canonical-write worker
+and one dedicated immutable archive worker; keep network concurrency/read budgets,
+queue bounds, durable-before-publication and fault latching unchanged. Regression
+requires publication and archival while the default network executor is occupied.

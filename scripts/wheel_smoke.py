@@ -6,7 +6,26 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
+
+
+def verify_wheel_sources(root: Path, wheel: Path) -> None:
+    """Reject a stale build before its smoke test can report success."""
+    source = root / "src" / "susqali"
+    expected = {
+        "susqali/" + path.relative_to(source).as_posix(): path.read_bytes()
+        for path in source.rglob("*")
+        if path.is_file() and (path.suffix == ".py" or path.name == "py.typed")
+    }
+    with zipfile.ZipFile(wheel) as archive:
+        packaged = {
+            name: archive.read(name)
+            for name in archive.namelist()
+            if name.startswith("susqali/") and (name.endswith(".py") or name.endswith("py.typed"))
+        }
+    if not expected or packaged != expected:
+        raise SystemExit("Built wheel does not match package sources; rebuild it")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     wheels = list((root / "dist").glob("susqali-*.whl"))
     if len(wheels) != 1:
         raise SystemExit("Expected exactly one project wheel in dist")
+    verify_wheel_sources(root, wheels[0])
     baseline = json.loads((root / "tests/baselines/foundation-v1.json").read_text())
     with tempfile.TemporaryDirectory(prefix="susqali-wheel-") as directory:
         work = Path(directory)

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -330,3 +331,55 @@ def test_whole_tournament_disconnect_burst_is_durably_drained(
     assert all(
         json.loads(path.read_text())["replay_identical"] for path in tmp_path.glob("summary-*.json")
     )
+
+
+def test_canonical_and_archive_do_not_wait_for_default_network_executor(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+    started = threading.Event()
+
+    async def competition(*args: Any, **kwargs: Any) -> dict[str, object]:
+        kwargs["on_book"](state(repo_root), event().at)
+        return {"initialization_complete": True}
+
+    async def reference(*args: Any, **kwargs: Any) -> StreamResult:
+        return StreamResult("reference", 0, 0, 0, 0, 0, 0, (), None)
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", competition)
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_multi_stream", reference)
+    monkeypatch.setattr("susqali.app.competition_connected.probe_polymarket_stream", reference)
+
+    def blocked_network() -> None:
+        started.set()
+        assert release.wait(3), "durable capture depended on the occupied network executor"
+
+    published = threading.Event()
+    original_finish = CaptureRotation.finish
+
+    def publish(current: CanonicalMarketState) -> None:
+        if current.streams:
+            published.set()
+
+    def finish(self: CaptureRotation, segment: Segment, at: Any) -> dict[str, object]:
+        assert published.is_set()
+        release.set()
+        return original_finish(self, segment, at)
+
+    monkeypatch.setattr(CaptureRotation, "finish", finish)
+
+    async def run() -> dict[str, object]:
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=1))
+        blocked = asyncio.create_task(asyncio.to_thread(blocked_network))
+        while not started.is_set():
+            await asyncio.sleep(0.001)
+        try:
+            return await capture_competition_connected(
+                **options(repo_root, tmp_path), on_state=publish
+            )
+        finally:
+            release.set()
+            await blocked
+
+    report = asyncio.run(run())
+    assert release.is_set() and report["segments"] == 1

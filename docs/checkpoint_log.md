@@ -2685,3 +2685,49 @@ for four events per watched market plus reference scope, minimum 256 / maximum
 Correct the existing join-limit test to assert 1..4 outstanding joins; requiring
 exactly four simultaneous joins depended on thread scheduling and failed one CI
 run despite the bound holding. Updated connected acceptance and CI remain pending.
+
+## 2026-10-04 — MICRO-EXEC-CONNECTED-FEED-SUPERVISION
+
+Bind durable canonical publication and capture fault callbacks to the first-order
+controller through a thread-safe fault latch. Recording faults, operator kill
+errors and shutdown clear state permanently for that session; late callbacks
+cannot restore authority. Feed failure cancels the controller, and controller
+completion halts and drains feeds. Account, candidate, audit and send operations
+are shielded and drained before cancellation completes so their worker threads
+cannot outlive the controller session.
+
+Verification: 2,199 tests, Ruff, strict mypy on 235 files, coverage 95.39%, frozen
+replay and clean installed-wheel smoke PASS. Tests exercise actual shadow account/
+finance/audit integration without reservations, permanent fault latch, operator
+failures, normal shutdown, feed failure and in-flight account write draining.
+Production candidate/model/mapping/operating authorities and CLI remain pending;
+this supervisor does not grant submission authority. No live order sent.
+
+Capture PR #41 exact 5ed3c0b both CI runs passed (37230996302, 37230998996), merged
+fe8931d. Corrected worker acceptance 0a646443-bfc8-422d-b9d5-0fc983b6043e is still
+running; interim stored counts show 9,191 canonical events, 4,129 source records
+and two completed segments. Interim progress is not acceptance.
+
+Release integrity correction: worker command 0a646443-bfc8-422d-b9d5-0fc983b6043e
+failed with old writer line numbers. Inspecting the packaged wheel proved it still
+contained 3fe5538 source: wheel_smoke verifies existing dist and does not build it.
+The 5ed3c0b-labelled bundle did not test 5ed3c0b and must not establish provenance
+or acceptance. Earlier clean-wheel claims for burst and supervisor changes were
+checks of the prior wheel. Rebuild before smoke; compare all packaged Python and
+py.typed files with current sources before smoke and with the pinned Git revision
+before immutable packaging. Reject stale, missing and extra source files. Rebuilt
+a48626a bundle now passes pinned-source equality; remote acceptance still pending.
+
+Rebuilt source-matched wheel smoke and full local gate PASS: 2,204 tests, strict
+mypy on 236 files, 95.39% coverage, Ruff, secret scan and deterministic replay.
+Remote staging ff1c71a0-1c4a-450f-be57-605d0a9df955 passed for a48626a; corrected
+acceptance 3a6942fe-b904-4dfa-abde-4835a2890db1 running, no orders.
+
+Source-matched a48626a acceptance 3a6942fe-b904-4dfa-abde-4835a2890db1 failed
+with writer overflow from ticks; larger bounded burst capacity did not resolve
+sustained contention. Separate the single canonical writer and single immutable
+archive verifier from the default executor used by slow network reads. Regression
+occupies the entire default executor and requires both durable publication and
+archive completion to progress before releasing it. Full gate: 2,205 tests,
+strict mypy on 236 files, 95.39% coverage, replay and rebuilt source-matched wheel
+smoke PASS. Connected acceptance remains pending; no live requests sent.
