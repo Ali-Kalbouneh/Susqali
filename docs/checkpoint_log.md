@@ -2707,3 +2707,18 @@ Capture PR #41 exact 5ed3c0b both CI runs passed (37230996302, 37230998996), mer
 fe8931d. Corrected worker acceptance 0a646443-bfc8-422d-b9d5-0fc983b6043e is still
 running; interim stored counts show 9,191 canonical events, 4,129 source records
 and two completed segments. Interim progress is not acceptance.
+
+Release integrity correction: worker command 0a646443-bfc8-422d-b9d5-0fc983b6043e
+failed with old writer line numbers. Inspecting the packaged wheel proved it still
+contained 3fe5538 source: wheel_smoke verifies existing dist and does not build it.
+The 5ed3c0b-labelled bundle did not test 5ed3c0b and must not establish provenance
+or acceptance. Earlier clean-wheel claims for burst and supervisor changes were
+checks of the prior wheel. Rebuild before smoke; compare all packaged Python and
+py.typed files with current sources before smoke and with the pinned Git revision
+before immutable packaging. Reject stale, missing and extra source files. Rebuilt
+a48626a bundle now passes pinned-source equality; remote acceptance still pending.
+
+Rebuilt source-matched wheel smoke and full local gate PASS: 2,204 tests, strict
+mypy on 236 files, 95.39% coverage, Ruff, secret scan and deterministic replay.
+Remote staging ff1c71a0-1c4a-450f-be57-605d0a9df955 passed for a48626a; corrected
+acceptance 3a6942fe-b904-4dfa-abde-4835a2890db1 running, no orders.

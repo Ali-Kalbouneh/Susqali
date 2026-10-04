@@ -115,15 +115,15 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2199,
+    "tests_passed": 2204,
     "coverage_percent": "95.39",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 235,
+    "type_checked_files": 236,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
     "remote_ci": "PR #41 exact 5ed3c0b both CI runs passed (37230996302, 37230998996); merged fe8931d. Connected controller changes pending CI",
-    "build": "Offline build and clean installed-wheel smoke PASS"
+    "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
     "base_commit": "fe8931d",
@@ -1180,10 +1180,10 @@
     "live_authority": false,
     "integrated_pull_request": 41,
     "stage_verified": true,
-    "staged_release": "5ed3c0b",
+    "staged_release": "a48626a",
     "stage_command": "0a047ac2-5eb4-4ff0-ad9c-1b6b2ad584ac",
-    "acceptance_command": "0a646443-bfc8-422d-b9d5-0fc983b6043e",
-    "acceptance_status": "corrected_burst_acceptance_in_progress",
+    "acceptance_command": "3a6942fe-b904-4dfa-abde-4835a2890db1",
+    "acceptance_status": "source_matched_a48626a_acceptance_in_progress",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
@@ -1196,7 +1196,10 @@
     "throughput_acceptance_command": "cdcf5924-4d7b-4de0-a0b7-67326c044a19",
     "throughput_acceptance_status": "failed_writer_overflow_during_mass_invalidation",
     "throughput_prefix_verified": true,
-    "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024"
+    "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024",
+    "stale_packaged_wheel_detected": true,
+    "rebuilt_source_matched_release": "a48626a",
+    "rebuilt_stage_command": "ff1c71a0-1c4a-450f-be57-605d0a9df955"
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",
@@ -1218,5 +1221,10 @@
     "local_verification": true,
     "live_delta_acceptance": false,
     "order_submission_available": false
+  },
+  "release_integrity": {
+    "wheel_source_equality_required": true,
+    "pinned_git_source_equality_checked_before_packaging": true,
+    "old_5ed3c0b_bundle_revision_label_invalid": true
   }
 }

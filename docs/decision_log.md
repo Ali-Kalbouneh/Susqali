@@ -1179,3 +1179,11 @@ Supervise feed and controller lifetimes together and drain already-started accou
 audit and send work on cancellation. Preserve durable claims for reconciliation;
 do not automatically resend or infer that cancelling an asyncio waiter cancelled
 its blocking operation. This connection grants no model or live authority.
+
+## 2026-10-04 — D091: verify wheel content before trusting release revision labels
+
+A manifest that hashes a wheel does not prove the wheel matches its claimed source
+revision. Rebuild explicitly, reject source/wheel inequality in wheel_smoke, and
+compare packaged source with pinned Git bytes before release packaging. Mark the
+mislabelled 5ed3c0b acceptance evidence invalid for that revision; preserve its
+private data and the original service. No live authority crossed this defect.
