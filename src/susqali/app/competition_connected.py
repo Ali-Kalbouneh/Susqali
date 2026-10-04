@@ -6,8 +6,10 @@ import json
 import re
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -187,9 +189,16 @@ async def capture_competition_connected(
 
         return action
 
+    async def write[T, **P](function: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+        return await asyncio.get_running_loop().run_in_executor(
+            durable_worker, partial(function, *args, **kwargs)
+        )
+
     async def complete(segment: Segment) -> None:
         nonlocal segment_count, event_count, source_count, chain
-        summary = await asyncio.to_thread(rotation.finish, segment, utc_now())
+        summary = await asyncio.get_running_loop().run_in_executor(
+            archive_worker, partial(rotation.finish, segment, utc_now())
+        )
         segment_count += 1
         event_count += int(str(summary["events"]))
         source_count += int(str(summary["source_records"]))
@@ -238,9 +247,7 @@ async def capture_competition_connected(
                     if isinstance(item, _Stop):
                         break
                     if isinstance(item, _Quote):
-                        await asyncio.to_thread(
-                            rotation.quote, item.quote, item.kind, item.quote.market
-                        )
+                        await write(rotation.quote, item.quote, item.kind, item.quote.market)
                         state = (
                             state.accept_update(item.quote)
                             if item.kind == "update"
@@ -248,9 +255,7 @@ async def capture_competition_connected(
                         )
                         on_state(state)
                     elif isinstance(item, _Invalidate):
-                        await asyncio.to_thread(
-                            rotation.invalidate, item.market, item.venue, item.at
-                        )
+                        await write(rotation.invalidate, item.market, item.venue, item.at)
                         for stream in state.streams:
                             if stream.market == item.market and stream.key.venue == item.venue:
                                 state = state.invalidate_stream(
@@ -258,20 +263,20 @@ async def capture_competition_connected(
                                 )
                         on_state(state)
                     else:
-                        await asyncio.to_thread(rotation.evaluate, item.at)
+                        await write(rotation.evaluate, item.at)
                     if (
                         time.monotonic() >= next_rotation
                         or rotation.current.sink.count >= 8000
                         or source_bytes >= 5_000_000
                     ):
-                        finish_later(await asyncio.to_thread(rotate))
+                        finish_later(await write(rotate))
                         next_rotation = time.monotonic() + 60
                 finally:
                     queue.task_done()
             # A source/control-only tail still archives with a genuine blocked
             # evaluation of the known reference markets, rather than dropping
             # its source records because no new quote arrived after rotation.
-            await asyncio.to_thread(rotation.evaluate, utc_now())
+            await write(rotation.evaluate, utc_now())
             await finishing.put(rotation.current)
             await finishing.put(None)
         finally:
@@ -285,83 +290,91 @@ async def capture_competition_connected(
             except TimeoutError:
                 enqueue(_Tick(utc_now()))
 
-    async with asyncio.TaskGroup() as group:
-        group.create_task(finalize())
-        group.create_task(writer())
-        tick_task = group.create_task(ticks())
-        async with asyncio.TaskGroup() as feeds:
-            competition_task = feeds.create_task(
-                run_competition_stream(
-                    susq,
-                    catalog,
-                    tournament_id,
-                    duration_seconds=duration_seconds,
-                    continuous=True,
-                    on_source=record_source,
-                    on_book=book,
-                    on_invalidate=invalidate,
-                )
-            )
-
-            def source_for_market(
-                market: MarketKey,
-            ) -> Callable[[str, str | bytes, datetime, int], None]:
-                return lambda kind, raw, at, connection: record_reference_source(
-                    kind, raw, at, connection, market
-                )
-
-            for offset in range(0, len(references), 50):
-                selection = references[offset : offset + 50]
-                reference_tasks.append(
-                    feeds.create_task(
-                        run_kalshi_multi_stream(
-                            kalshi,
-                            markets=tuple((item.kalshi_ticker, item.market) for item in selection),
-                            duration_seconds=duration_seconds,
-                            continuous=True,
-                            on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
-                            source_for_market=source_for_market,
-                            on_invalidate=lambda market: reference_invalidation(
-                                market, Venue.KALSHI
-                            )(),
-                        )
+    # Network reads may occupy the default executor for their entire timeout.
+    # Durable publication and immutable archive verification must still progress.
+    with (
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="canonical-writer") as durable_worker,
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="capture-archive") as archive_worker,
+    ):
+        async with asyncio.TaskGroup() as group:
+            group.create_task(finalize())
+            group.create_task(writer())
+            tick_task = group.create_task(ticks())
+            async with asyncio.TaskGroup() as feeds:
+                competition_task = feeds.create_task(
+                    run_competition_stream(
+                        susq,
+                        catalog,
+                        tournament_id,
+                        duration_seconds=duration_seconds,
+                        continuous=True,
+                        on_source=record_source,
+                        on_book=book,
+                        on_invalidate=invalidate,
                     )
                 )
 
-            for selected in references:
+                def source_for_market(
+                    market: MarketKey,
+                ) -> Callable[[str, str | bytes, datetime, int], None]:
+                    return lambda kind, raw, at, connection: record_reference_source(
+                        kind, raw, at, connection, market
+                    )
 
-                def reference_source(
-                    kind: str,
-                    raw: str | bytes,
-                    at: datetime,
-                    connection: int,
-                    market: MarketKey = selected.market,
-                ) -> None:
-                    record_reference_source(kind, raw, at, connection, market)
-
-                reference_tasks.extend(
-                    (
+                for offset in range(0, len(references), 50):
+                    selection = references[offset : offset + 50]
+                    reference_tasks.append(
                         feeds.create_task(
-                            probe_polymarket_stream(
-                                market_id=selected.polymarket_id,
-                                expected_title=selected.polymarket_title,
-                                market=selected.market,
+                            run_kalshi_multi_stream(
+                                kalshi,
+                                markets=tuple(
+                                    (item.kalshi_ticker, item.market) for item in selection
+                                ),
                                 duration_seconds=duration_seconds,
                                 continuous=True,
                                 on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
-                                on_source=reference_source,
-                                on_invalidate=reference_invalidation(
-                                    selected.market, Venue.POLYMARKET
-                                ),
+                                source_for_market=source_for_market,
+                                on_invalidate=lambda market: reference_invalidation(
+                                    market, Venue.KALSHI
+                                )(),
                             )
-                        ),
+                        )
                     )
-                )
-        stream_report = competition_task.result()
-        done.set()
-        await tick_task
-        await queue.join()
-        enqueue(_Stop())
+
+                for selected in references:
+
+                    def reference_source(
+                        kind: str,
+                        raw: str | bytes,
+                        at: datetime,
+                        connection: int,
+                        market: MarketKey = selected.market,
+                    ) -> None:
+                        record_reference_source(kind, raw, at, connection, market)
+
+                    reference_tasks.extend(
+                        (
+                            feeds.create_task(
+                                probe_polymarket_stream(
+                                    market_id=selected.polymarket_id,
+                                    expected_title=selected.polymarket_title,
+                                    market=selected.market,
+                                    duration_seconds=duration_seconds,
+                                    continuous=True,
+                                    on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
+                                    on_source=reference_source,
+                                    on_invalidate=reference_invalidation(
+                                        selected.market, Venue.POLYMARKET
+                                    ),
+                                )
+                            ),
+                        )
+                    )
+            stream_report = competition_task.result()
+            done.set()
+            await tick_task
+            await queue.join()
+            enqueue(_Stop())
     return {
         "event": "competition_capture_completed",
         "competition_markets": len(watchlist),

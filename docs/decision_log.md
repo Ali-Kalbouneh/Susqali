@@ -1187,3 +1187,11 @@ revision. Rebuild explicitly, reject source/wheel inequality in wheel_smoke, and
 compare packaged source with pinned Git bytes before release packaging. Mark the
 mislabelled 5ed3c0b acceptance evidence invalid for that revision; preserve its
 private data and the original service. No live authority crossed this defect.
+
+## 2026-10-04 — D092: reserve workers for durable capture progress
+
+A bounded async queue alone cannot guarantee progress when its writer shares a
+thread pool with slow network operations. Use one dedicated canonical-write worker
+and one dedicated immutable archive worker; keep network concurrency/read budgets,
+queue bounds, durable-before-publication and fault latching unchanged. Regression
+requires publication and archival while the default network executor is occupied.

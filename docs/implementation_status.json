@@ -115,7 +115,7 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2204,
+    "tests_passed": 2205,
     "coverage_percent": "95.39",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
@@ -1183,7 +1183,7 @@
     "staged_release": "a48626a",
     "stage_command": "0a047ac2-5eb4-4ff0-ad9c-1b6b2ad584ac",
     "acceptance_command": "3a6942fe-b904-4dfa-abde-4835a2890db1",
-    "acceptance_status": "source_matched_a48626a_acceptance_in_progress",
+    "acceptance_status": "source_matched_a48626a_failed_writer_overload",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
@@ -1199,7 +1199,10 @@
     "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024",
     "stale_packaged_wheel_detected": true,
     "rebuilt_source_matched_release": "a48626a",
-    "rebuilt_stage_command": "ff1c71a0-1c4a-450f-be57-605d0a9df955"
+    "rebuilt_stage_command": "ff1c71a0-1c4a-450f-be57-605d0a9df955",
+    "dedicated_canonical_worker": true,
+    "dedicated_archive_worker": true,
+    "executor_contention_regression_tested": true
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",

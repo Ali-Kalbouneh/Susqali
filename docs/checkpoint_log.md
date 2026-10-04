@@ -2722,3 +2722,12 @@ Rebuilt source-matched wheel smoke and full local gate PASS: 2,204 tests, strict
 mypy on 236 files, 95.39% coverage, Ruff, secret scan and deterministic replay.
 Remote staging ff1c71a0-1c4a-450f-be57-605d0a9df955 passed for a48626a; corrected
 acceptance 3a6942fe-b904-4dfa-abde-4835a2890db1 running, no orders.
+
+Source-matched a48626a acceptance 3a6942fe-b904-4dfa-abde-4835a2890db1 failed
+with writer overflow from ticks; larger bounded burst capacity did not resolve
+sustained contention. Separate the single canonical writer and single immutable
+archive verifier from the default executor used by slow network reads. Regression
+occupies the entire default executor and requires both durable publication and
+archive completion to progress before releasing it. Full gate: 2,205 tests,
+strict mypy on 236 files, 95.39% coverage, replay and rebuilt source-matched wheel
+smoke PASS. Connected acceptance remains pending; no live requests sent.
