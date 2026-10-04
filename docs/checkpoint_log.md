@@ -2656,3 +2656,22 @@ and bounded recovery. Official multiple-market subscription/get_snapshot semanti
 rechecked at https://docs.kalshi.com/websockets/orderbook-updates on 2026-10-02.
 Current worker evidence proves shared initial snapshots only, not live interleaved
 delta acceptance. No reference execution, mapping approval or live readiness.
+
+## 2026-10-04 — MICRO-DATA-CAPTURE-WRITER-THROUGHPUT
+
+The existing-worker diagnostic 9d4c8d42-533a-4c94-a336-e8891c8754f5
+identified competition_capture_writer_overloaded. Periodic evaluation performed
+hundreds of separate FULL-synchronous SQLite transactions and archive verification
+paused the canonical writer. Prior acceptance remains failed.
+
+Batch each periodic evaluation and each quote/evaluation pair into a bounded
+atomic transaction while preserving per-event ordering and checksum chains.
+Finalize immutable rotated segments independently through a bounded queue of two
+pending segments. Recording or archive backlog still halts capture immediately;
+canonical input queues and freshness semantics remain unchanged.
+
+Verification: 2,188 tests, Ruff, strict mypy on 233 files, coverage 95.37%, frozen
+replay and clean installed-wheel smoke PASS. Added transaction rollback, checksum
+equivalence, 233-market single-commit and publication-during-archive tests.
+Remote throughput acceptance remains pending. AWS login renewed with user
+participation and project identity verified; no order or cancellation sent.

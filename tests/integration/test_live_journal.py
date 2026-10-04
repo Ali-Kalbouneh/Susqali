@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from susqali.domain.values import Identifier, Venue
+from susqali.operations.competition_markets import load_competition_markets
 from susqali.simulation.recorded import RecordedEvent, load_bot_recording
 from susqali.storage.live import JournalError, JournalSink, LiveJournal, decode_event, encode_event
 from tests.integration.test_financial_pipeline import MARKET, NOW, normalized_three_venue_snapshot
@@ -19,6 +20,82 @@ def event() -> RecordedEvent:
     quote = normalized_three_venue_snapshot((Venue.KALSHI,)).streams[0].quote
     assert quote is not None
     return RecordedEvent(quote.event_id, NOW, "snapshot", MARKET, quote=quote)
+
+
+def test_batched_events_preserve_exact_individual_checksum_chain(tmp_path: Path) -> None:
+    events = tuple(replace(event(), at=NOW + timedelta(seconds=i)) for i in range(4))
+    individual, batch = (
+        LiveJournal(tmp_path / "individual.sqlite3"),
+        LiveJournal(tmp_path / "batch.sqlite3"),
+    )
+    for row in events:
+        individual.append(row)
+    assert batch.append_many(events) == 4
+    assert batch.events() == events and batch.verify() == individual.verify()
+
+
+def test_batch_insert_failure_rolls_back_every_new_event(tmp_path: Path) -> None:
+    journal = LiveJournal(tmp_path / "batch.sqlite3")
+    journal.append(event())
+    with closing(journal.connect()) as connection:
+        connection.execute(
+            "CREATE TRIGGER reject_third BEFORE INSERT ON events WHEN NEW.revision=3 "
+            "BEGIN SELECT RAISE(ABORT, 'test_failure'); END"
+        )
+    with pytest.raises(JournalError, match="write_failed"):
+        journal.append_many(tuple(replace(event(), at=NOW + timedelta(seconds=i)) for i in (1, 2)))
+    assert journal.events() == (event(),) and journal.verify()[0] == 1
+
+
+def test_batch_time_regression_never_commits_a_partial_prefix(tmp_path: Path) -> None:
+    journal = LiveJournal(tmp_path / "batch.sqlite3")
+    journal.append(event())
+    with pytest.raises(JournalError, match="time_regressed"):
+        journal.append_many((replace(event(), at=NOW + timedelta(seconds=1)), event()))
+    assert journal.events() == (event(),)
+    with pytest.raises(JournalError, match="event_invalid"):
+        journal.append_many(())
+
+
+def test_whole_market_evaluation_uses_one_commit_and_preserves_event_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    journal = LiveJournal(tmp_path / "tick.sqlite3")
+    sink = JournalSink(journal, "batch")
+    statements: list[str] = []
+    original = journal.connect
+
+    def connect() -> sqlite3.Connection:
+        connection = original()
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(journal, "connect", connect)
+    markets = tuple(item.market for item in load_competition_markets() if item.market is not None)
+    sink.evaluate_many(markets, NOW)
+    assert statements.count("COMMIT") == 1
+    events = journal.events()
+    assert len(events) == len(markets) == 233
+    assert tuple(row.market for row in events) == markets
+    assert all(first.at < second.at for first, second in pairwise(events))
+    assert sink.count == 233
+
+
+def test_failed_batch_keeps_sink_cursor_and_existing_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    journal = LiveJournal(tmp_path / "tick.sqlite3")
+    sink = JournalSink(journal, "batch")
+    sink.evaluate(MARKET, NOW)
+    original = (sink.count, sink.last_at)
+
+    def failed(events: tuple[RecordedEvent, ...]) -> int:
+        raise JournalError("journal_write_failed")
+
+    monkeypatch.setattr(journal, "append_many", failed)
+    with pytest.raises(JournalError):
+        sink.evaluate_many((MARKET,), NOW + timedelta(seconds=1))
+    assert (sink.count, sink.last_at) == original and journal.verify()[0] == 1
 
 
 def test_roundtrip_restart_backup_and_export(tmp_path: Path) -> None:

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ import pytest
 
 from susqali.adapters.streaming import StreamError, StreamResult
 from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.app.capture_rotation import CaptureRotation, Segment
 from susqali.app.competition_connected import capture_competition_connected
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Venue
@@ -253,3 +255,41 @@ def test_source_commit_failure_latches_fault_before_returning_to_feed(
             )
         )
     assert not tuple(tmp_path.glob("summary-*.json"))
+
+
+def test_archive_verification_does_not_pause_durable_state_publication(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    release = threading.Event()
+    original = CaptureRotation.finish
+    calls = 0
+    clock_calls = 0
+
+    def monotonic() -> float:
+        nonlocal clock_calls
+        clock_calls += 1
+        return 0.0 if clock_calls == 1 else 61.0
+
+    def finish(self: CaptureRotation, segment: Segment, at: Any) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            assert release.wait(2), "canonical writer waited for archive verification"
+        return original(self, segment, at)
+
+    def publish(current: CanonicalMarketState) -> None:
+        if len(current.streams) >= 2:
+            release.set()
+
+    monkeypatch.setattr(
+        "susqali.app.competition_connected.time", SimpleNamespace(monotonic=monotonic)
+    )
+    monkeypatch.setattr(CaptureRotation, "finish", finish)
+    result = asyncio.run(
+        capture_competition_connected(
+            **options(repo_root, tmp_path),
+            on_state=publish,
+        )
+    )
+    assert release.is_set() and result["segments"] == calls

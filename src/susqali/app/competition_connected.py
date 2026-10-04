@@ -112,6 +112,7 @@ async def capture_competition_connected(
     rotation = CaptureRotation(directory, research, provenance=provenance)
     rotation.markets.update(item.market for item in references)
     queue: asyncio.Queue[_Quote | _Invalidate | _Tick | _Stop] = asyncio.Queue(maxsize=256)
+    finishing: asyncio.Queue[Segment | None] = asyncio.Queue(maxsize=2)
     state = CanonicalMarketState()
     source_bytes = 0
     done = asyncio.Event()
@@ -195,6 +196,27 @@ async def capture_competition_connected(
         if segment_count > 10000:
             raise StreamError("competition_capture_segment_limit")
 
+    async def finalize() -> None:
+        try:
+            while True:
+                segment = await finishing.get()
+                try:
+                    if segment is None:
+                        break
+                    await complete(segment)
+                finally:
+                    finishing.task_done()
+        except Exception:
+            on_fault()
+            raise
+
+    def finish_later(segment: Segment) -> None:
+        try:
+            finishing.put_nowait(segment)
+        except asyncio.QueueFull:
+            on_fault()
+            raise RuntimeError("competition_capture_archive_overloaded") from None
+
     def rotate() -> Segment:
         nonlocal source_bytes
         with rotation.lock:
@@ -239,7 +261,7 @@ async def capture_competition_connected(
                         or rotation.current.sink.count >= 8000
                         or source_bytes >= 5_000_000
                     ):
-                        await complete(await asyncio.to_thread(rotate))
+                        finish_later(await asyncio.to_thread(rotate))
                         next_rotation = time.monotonic() + 60
                 finally:
                     queue.task_done()
@@ -247,7 +269,8 @@ async def capture_competition_connected(
             # evaluation of the known reference markets, rather than dropping
             # its source records because no new quote arrived after rotation.
             await asyncio.to_thread(rotation.evaluate, utc_now())
-            await complete(rotation.current)
+            await finishing.put(rotation.current)
+            await finishing.put(None)
         finally:
             on_fault()
             on_state(CanonicalMarketState())
@@ -260,6 +283,7 @@ async def capture_competition_connected(
                 enqueue(_Tick(utc_now()))
 
     async with asyncio.TaskGroup() as group:
+        group.create_task(finalize())
         group.create_task(writer())
         tick_task = group.create_task(ticks())
         async with asyncio.TaskGroup() as feeds:
