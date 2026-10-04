@@ -44,6 +44,16 @@ from susqali.operations.canary_config import CanaryPolicy
 from susqali.strategy.timing import DecisionHistory
 
 
+async def _blocking[T, **P](function: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    """Do not outlive a session while committing account/audit/send state."""
+    task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class CanaryCandidate:
     inputs: FinancialDecisionRequest
@@ -181,7 +191,7 @@ async def run_first_canary_session(
             if kill_switch() is not False:
                 reason = "kill_switch_not_clear_existing_orders_require_recovery"
                 break
-            checked = await asyncio.to_thread(check_canary_startup, reader, path, clock=clock)
+            checked = await _blocking(check_canary_startup, reader, path, clock=clock)
             checks += 1
             if monotonic() >= deadline:
                 break
@@ -200,7 +210,7 @@ async def run_first_canary_session(
                 reason = "first_order_monitoring_only"
             else:
                 at = utc(clock())
-                candidate = await asyncio.to_thread(candidate_factory, checked.account, at)
+                candidate = await _blocking(candidate_factory, checked.account, at)
                 if candidate is not None:
                     at = utc(clock())
                     current = read_state()
@@ -226,7 +236,7 @@ async def run_first_canary_session(
                         at=at,
                     )
                     decision = evaluate_financial_decision(inputs)
-                    await asyncio.to_thread(
+                    await _blocking(
                         record_evaluation,
                         RuntimeEvaluation(
                             inputs,
@@ -289,7 +299,7 @@ async def run_first_canary_session(
                         # Factory construction performs no I/O. The fixed-host
                         # transport uses this gate in its final authorize callback.
                         send = send_factory(plan, final_gate)
-                        result = await asyncio.to_thread(
+                        result = await _blocking(
                             attempt_first_canary,
                             store,
                             plan,

@@ -1169,3 +1169,13 @@ Follow-up evidence requires capacity proportional to the validated catalog:
 four pending events per watched market plus reference scope, capped at 1024.
 This accommodates disconnect/reconnect bursts while retaining bounded memory,
 durable source evidence, stale-quote rejection and hard overload failure.
+
+## 2026-10-04 — D090: recording faults revoke a connected session permanently
+
+Use one immutable published feed state and a permanent fault latch shared by
+capture and the first-order controller. Any recording failure or operator kill
+fault blocks the final send gates even if a late callback publishes another book.
+Supervise feed and controller lifetimes together and drain already-started account,
+audit and send work on cancellation. Preserve durable claims for reconciliation;
+do not automatically resend or infer that cancelling an asyncio waiter cancelled
+its blocking operation. This connection grants no model or live authority.

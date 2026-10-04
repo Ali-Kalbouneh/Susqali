@@ -2685,3 +2685,25 @@ for four events per watched market plus reference scope, minimum 256 / maximum
 Correct the existing join-limit test to assert 1..4 outstanding joins; requiring
 exactly four simultaneous joins depended on thread scheduling and failed one CI
 run despite the bound holding. Updated connected acceptance and CI remain pending.
+
+## 2026-10-04 — MICRO-EXEC-CONNECTED-FEED-SUPERVISION
+
+Bind durable canonical publication and capture fault callbacks to the first-order
+controller through a thread-safe fault latch. Recording faults, operator kill
+errors and shutdown clear state permanently for that session; late callbacks
+cannot restore authority. Feed failure cancels the controller, and controller
+completion halts and drains feeds. Account, candidate, audit and send operations
+are shielded and drained before cancellation completes so their worker threads
+cannot outlive the controller session.
+
+Verification: 2,199 tests, Ruff, strict mypy on 235 files, coverage 95.39%, frozen
+replay and clean installed-wheel smoke PASS. Tests exercise actual shadow account/
+finance/audit integration without reservations, permanent fault latch, operator
+failures, normal shutdown, feed failure and in-flight account write draining.
+Production candidate/model/mapping/operating authorities and CLI remain pending;
+this supervisor does not grant submission authority. No live order sent.
+
+Capture PR #41 exact 5ed3c0b both CI runs passed (37230996302, 37230998996), merged
+fe8931d. Corrected worker acceptance 0a646443-bfc8-422d-b9d5-0fc983b6043e is still
+running; interim stored counts show 9,191 canonical events, 4,129 source records
+and two completed segments. Interim progress is not acceptance.
