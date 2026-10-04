@@ -1164,3 +1164,8 @@ record order, event identities and hash chains. Do not enlarge the canonical que
 discard venue inputs or substitute receipt clocks. Archive backlog is a fixed
 fail-closed error. This throughput change does not grant model, mapping or live
 execution authority; connected acceptance must be rerun on the exact release.
+
+Follow-up evidence requires capacity proportional to the validated catalog:
+four pending events per watched market plus reference scope, capped at 1024.
+This accommodates disconnect/reconnect bursts while retaining bounded memory,
+durable source evidence, stale-quote rejection and hard overload failure.

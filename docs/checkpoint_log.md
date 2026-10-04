@@ -2670,8 +2670,18 @@ Finalize immutable rotated segments independently through a bounded queue of two
 pending segments. Recording or archive backlog still halts capture immediately;
 canonical input queues and freshness semantics remain unchanged.
 
-Verification: 2,188 tests, Ruff, strict mypy on 233 files, coverage 95.37%, frozen
+Verification: 2,189 tests, Ruff, strict mypy on 233 files, coverage 95.37%, frozen
 replay and clean installed-wheel smoke PASS. Added transaction rollback, checksum
 equivalence, 233-market single-commit and publication-during-archive tests.
 Remote throughput acceptance remains pending. AWS login renewed with user
 participation and project identity verified; no order or cancellation sent.
+
+Follow-up acceptance cdcf5924-4d7b-4de0-a0b7-67326c044a19 still overflowed during
+mass invalidation. Original service restored; two preserved canonical/source
+prefixes verified (c7ce8a68-27c6-45cc-b069-80eca0380b21). Size the canonical queue
+for four events per watched market plus reference scope, minimum 256 / maximum
+1024; fixed 256 slots could not absorb tournament-wide faults. Add a two-burst
+237-market regression. Source clocks and the hard overload gate are preserved.
+Correct the existing join-limit test to assert 1..4 outstanding joins; requiring
+exactly four simultaneous joins depended on thread scheduling and failed one CI
+run despite the bound holding. Updated connected acceptance and CI remain pending.

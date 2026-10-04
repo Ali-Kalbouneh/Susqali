@@ -15,7 +15,7 @@ from susqali.app.competition_connected import capture_competition_connected
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Venue
 from susqali.operations.capture_markets import load_capture_markets
-from susqali.operations.competition_markets import CompetitionMarket
+from susqali.operations.competition_markets import CompetitionMarket, load_competition_markets
 from susqali.operations.research_config import load_research_config
 from susqali.operations.secrets import ApiCredential
 from susqali.storage.archive import archive_journal, restore_archive
@@ -293,3 +293,40 @@ def test_archive_verification_does_not_pause_durable_state_publication(
         )
     )
     assert release.is_set() and result["segments"] == calls
+
+
+def test_whole_tournament_disconnect_burst_is_durably_drained(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    arguments = options(repo_root, tmp_path)
+    watchlist = load_competition_markets()
+    template = arguments["catalog"].markets[0]
+    arguments["watchlist"] = watchlist
+    arguments["catalog"] = TournamentCatalog(
+        "midterm-elections",
+        tuple(
+            replace(
+                template,
+                market_id=type(template.market_id)(item.susq_market_id),
+                title=item.susq_title,
+            )
+            for item in watchlist
+        ),
+        1,
+    )
+
+    async def burst(*args: Any, **kwargs: Any) -> dict[str, object]:
+        # No scheduler yield between two simultaneous whole-tournament faults.
+        for _ in range(2):
+            for item in watchlist:
+                kwargs["on_invalidate"](item.susq_market_id)
+        return {"initialization_complete": False}
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", burst)
+    report = asyncio.run(capture_competition_connected(**arguments))
+    assert report["competition_markets"] == 237
+    assert report["segments"] == 1 and not report["order_submission_available"]
+    assert all(
+        json.loads(path.read_text())["replay_identical"] for path in tmp_path.glob("summary-*.json")
+    )

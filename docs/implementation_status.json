@@ -114,7 +114,7 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2188,
+    "tests_passed": 2189,
     "coverage_percent": "95.37",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
@@ -1188,7 +1188,11 @@
     "batched_durable_evaluations": true,
     "batched_quote_and_evaluation": true,
     "bounded_independent_archive_finalizer": true,
-    "throughput_fix_remote_verified": false
+    "throughput_fix_remote_verified": false,
+    "throughput_acceptance_command": "cdcf5924-4d7b-4de0-a0b7-67326c044a19",
+    "throughput_acceptance_status": "failed_writer_overflow_during_mass_invalidation",
+    "throughput_prefix_verified": true,
+    "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024"
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",

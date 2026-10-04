@@ -111,7 +111,10 @@ async def capture_competition_connected(
     )
     rotation = CaptureRotation(directory, research, provenance=provenance)
     rotation.markets.update(item.market for item in references)
-    queue: asyncio.Queue[_Quote | _Invalidate | _Tick | _Stop] = asyncio.Queue(maxsize=256)
+    # Allow a full-tournament disconnect/reconnect burst without dropping
+    # durable inputs. This stays bounded; stale queued quotes gain no freshness.
+    capacity = min(1024, max(256, 4 * len(watchlist) + 2 * len(references)))
+    queue: asyncio.Queue[_Quote | _Invalidate | _Tick | _Stop] = asyncio.Queue(maxsize=capacity)
     finishing: asyncio.Queue[Segment | None] = asyncio.Queue(maxsize=2)
     state = CanonicalMarketState()
     source_bytes = 0
