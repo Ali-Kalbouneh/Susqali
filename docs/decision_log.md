@@ -1292,3 +1292,29 @@ Periodic evaluation and stop markers are barriers. Keep the existing overflow
 fault and queue bound. Publish canonical and rotation state only after commit,
 so transaction failure cannot expose a partial batch as current truth. This is
 a throughput repair, not approval to trade or proof of full-scale acceptance.
+
+## 2026-10-05 — D100: launch the existing reference strategy before refinements
+
+The user explicitly restated that getting a functioning bot live takes priority
+over research expansion and architectural refinements. Wire the existing feeds,
+account proof, deterministic reference valuation, risk, durable intent and fixed
+order transport into one run command. Initial bounded operation may use a fresh,
+validated subset; unused market initialization and full-reference throughput are
+not prerequisites for that first stage. The specified 224-mapping production
+scope remains the eventual target. Do not relax per-trade freshness, account
+recovery, agreed spending caps, or order uncertainty handling.
+
+The fixed baseline uses equal Kalshi/Polymarket reliability, a 5-second freshness
+limit, a 0.01 mapping penalty, a 0.02 minimum conservative edge, and a 0.10-per-share
+cost buffer. This buffer is a conservative first-stage allowance, not a claim
+about venue fees or an independently fitted political model. First execution is
+one whole share and one attempt, followed by monitoring and scoped cleanup;
+normal repeated trading is not claimed by that bounded controller.
+
+## 2026-10-05 — D101: retain fractional executions without changing order sizing
+
+Official fills can be fractional even when requested quantities are whole shares.
+Preserve fractional fills as exact bounded Decimal values in lifecycle recovery
+and private journals. Keep whole-share order requests and existing integer
+journal encodings unchanged. Fractional journal values use fixed decimal strings;
+never round executed quantities or discard their fill identities.

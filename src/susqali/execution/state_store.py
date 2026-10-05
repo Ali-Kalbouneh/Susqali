@@ -17,7 +17,13 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from susqali.adapters.susq.economic import EconomicEntry
-from susqali.domain.values import Identifier, Quantity, utc
+from susqali.domain.values import (
+    Identifier,
+    Quantity,
+    decoded_fill_quantity,
+    encoded_fill_quantity,
+    utc,
+)
 from susqali.execution.economic_history import (
     EconomicHistoryError,
     history_payload,
@@ -162,11 +168,11 @@ def _payload(snapshot: AccountSnapshot) -> bytes:
                 "requested": order.requested_quantity.units,
                 **({"accepted": order.accepted_quantity.units} if order.accepted_quantity else {}),
                 "status": order.status.value,
-                "filled": order.filled_quantity.units,
+                "filled": encoded_fill_quantity(order.filled_quantity),
                 "venue_order_id": order.venue_order_id.value if order.venue_order_id else None,
                 "uncertain_from": order.uncertain_from.value if order.uncertain_from else None,
                 "fills": [
-                    {"id": fill.fill_id.value, "quantity": fill.quantity.units}
+                    {"id": fill.fill_id.value, "quantity": encoded_fill_quantity(fill.quantity)}
                     for fill in sorted(order.fills, key=lambda item: item.fill_id.value)
                 ],
             }
@@ -220,12 +226,12 @@ def _decode(payload: bytes) -> AccountSnapshot:
                 order_id=Identifier(item["order_id"]),
                 requested_quantity=Quantity(item["requested"]),
                 status=OrderStatus(item["status"]),
-                filled_quantity=Quantity(item["filled"]),
+                filled_quantity=decoded_fill_quantity(item["filled"]),
                 venue_order_id=(
                     Identifier(item["venue_order_id"]) if item["venue_order_id"] else None
                 ),
                 fills=tuple(
-                    OrderFill(Identifier(fill["id"]), Quantity(fill["quantity"]))
+                    OrderFill(Identifier(fill["id"]), decoded_fill_quantity(fill["quantity"]))
                     for fill in item["fills"]
                 ),
                 uncertain_from=(

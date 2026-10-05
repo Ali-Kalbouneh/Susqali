@@ -3003,3 +3003,21 @@ and frozen replay. Added full 220-reference burst commit bound subsequently
 PASS in the 13-test connected-capture suite, strict types/Ruff PASS. Actual
 full-reference acceptance and new exact-head CI remain pending. PR #48 merged
 after both required checks passed as 318fe05ef8234c156e2343845cb37a90d801084a.
+
+
+## 2026-10-05 — MICRO-APP-PRODUCTION-ENTRY: connect the existing trading path
+
+Implemented `run-bot`, shadow by default with explicit bounded execution. It
+loads fresh selected venue rules, binds the existing connected feed to the
+first-order controller, uses actual account cash and fixed user caps, records
+private replayable decisions, and supplies the fixed-host order transport only
+when execution is enabled. Session exit reconciles and cancels known open orders.
+Added exact fractional execution recovery while preserving whole-share requests.
+
+Focused integration exercises the actual account/financial/risk/intent controller
+through a simulated order transport and proves unresolved claims remain held.
+Fractional fills survive journal replay and accumulate independently of ambient
+Decimal precision. Full local gate and remote shadow acceptance are in progress;
+no live order has been sent. This milestone does not claim repeated trading of
+a traded portfolio or full 224-reference acceptance. User-directed launch-first
+priority is recorded as D100; optional research/architecture work is deferred.

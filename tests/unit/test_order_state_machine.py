@@ -3,7 +3,7 @@ from typing import cast
 
 import pytest
 
-from susqali.domain.values import Identifier, Quantity
+from susqali.domain.values import FractionalFillQuantity, Identifier, Quantity, fill_quantity
 from susqali.execution.orders import (
     OrderEvent,
     OrderEventKind,
@@ -23,7 +23,7 @@ VENUE_ID = Identifier("venue:order")
 
 def event(
     kind: OrderEventKind,
-    fill_quantity: Quantity | None = None,
+    fill_quantity: Quantity | FractionalFillQuantity | None = None,
     venue_order_id: Identifier | None = None,
 ) -> OrderEvent:
     return OrderEvent(
@@ -94,7 +94,7 @@ def event_for(kind: OrderEventKind, status: OrderStatus) -> OrderEvent:
         return event(kind, fill_quantity=Quantity(1))
     if kind is OrderEventKind.FILL:
         remaining = 5 - state_for(status).filled_quantity.units
-        return event(kind, fill_quantity=Quantity(remaining or 1))
+        return event(kind, fill_quantity=fill_quantity(remaining or 1))
     return event(kind)
 
 
@@ -396,3 +396,31 @@ def test_fill_and_snapshot_boundaries_require_typed_evidence() -> None:
         VenueOrderSnapshot(
             ORDER_ID, True, cast(OrderStatus, "acknowledged"), venue_order_id=VENUE_ID
         )
+
+
+def test_fractional_fills_accumulate_exactly_without_changing_requested_quantity() -> None:
+    from decimal import Decimal, Inexact, localcontext
+
+    state = state_for(OrderStatus.ACKNOWLEDGED)
+    with localcontext() as context:
+        context.prec = 2
+        context.traps[Inexact] = True
+        state = transition_order(
+            state,
+            OrderEvent(
+                OrderEventKind.PARTIAL_FILL,
+                fill_quantity(Decimal("0.000000000000000001")),
+                fill_id=Identifier("fraction-one"),
+            ),
+        )
+        state = transition_order(
+            state,
+            OrderEvent(
+                OrderEventKind.FILL,
+                fill_quantity(Decimal("4.999999999999999999")),
+                fill_id=Identifier("fraction-two"),
+            ),
+        )
+    assert state.status is OrderStatus.FILLED
+    assert state.filled_quantity == state.requested_quantity == Quantity(5)
+    assert len(state.fills) == 2

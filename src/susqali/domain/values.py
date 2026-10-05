@@ -65,6 +65,48 @@ class Quantity:
             raise DomainError("Quantity must be a nonnegative signed-64-bit integer")
 
 
+@dataclass(frozen=True, slots=True)
+class FractionalFillQuantity:
+    """Exact fractional executions; order requests still require whole Quantity."""
+
+    units: Decimal
+
+    def __post_init__(self) -> None:
+        exponent = self.units.as_tuple().exponent if isinstance(self.units, Decimal) else None
+        if (
+            not isinstance(self.units, Decimal)
+            or not self.units.is_finite()
+            or not 0 < self.units <= MAX_QUANTITY
+            or self.units == self.units.to_integral_value()
+            or not isinstance(exponent, int)
+            or exponent < -18
+        ):
+            raise DomainError("Fractional fills require a bounded exact Decimal")
+
+
+def fill_quantity(value: int | Decimal) -> Quantity | FractionalFillQuantity:
+    """Preserve existing whole-share encoding while retaining every fractional fill."""
+    if type(value) is int:
+        return Quantity(value)
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise DomainError("Fill quantity requires an exact number")
+    if value == value.to_integral_value():
+        return Quantity(int(value))
+    return FractionalFillQuantity(value)
+
+
+def encoded_fill_quantity(quantity: Quantity | FractionalFillQuantity) -> int | str:
+    return quantity.units if isinstance(quantity, Quantity) else format(quantity.units, "f")
+
+
+def decoded_fill_quantity(value: object) -> Quantity | FractionalFillQuantity:
+    if type(value) is int:
+        return Quantity(value)
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,19}\.[0-9]{1,18}", value):
+        return FractionalFillQuantity(Decimal(value))
+    raise DomainError("Invalid recorded fill quantity")
+
+
 class Venue(StrEnum):
     SUSQ = "susq"
     KALSHI = "kalshi"

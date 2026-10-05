@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Wire production operating/model/mapping authority and live feeds/account to the first-canary coordinator; complete connected shadow acceptance",
+  "active_workstream": "Run the connected reference-value bot on the existing worker; bounded first order before refinements",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -1437,6 +1437,27 @@
     "queue_capacity_unchanged": true,
     "full_local_gate_passed": true,
     "full_reference_acceptance": false,
-    "live_authority": false
+    "live_authority": false,
+    "review_pull_request": 49,
+    "remote_ci_passed": true
+  },
+  "production_entry_point": {
+    "command": "run-bot",
+    "shadow_default": true,
+    "explicit_execution_flag": "--execute",
+    "initial_markets": [
+      "318",
+      "319"
+    ],
+    "one_whole_share_first_attempt": true,
+    "fresh_rule_validation": true,
+    "private_durable_decisions": true,
+    "existing_risk_and_account_gates": true,
+    "cleanup_on_session_exit": true,
+    "fractional_execution_recovery": true,
+    "remote_shadow_acceptance": false,
+    "live_orders_sent": 0,
+    "full_traded_portfolio_loop": false,
+    "full_local_gate": "in_progress"
   }
 }

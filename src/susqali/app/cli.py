@@ -1,4 +1,4 @@
-"""Local diagnostics only; there is deliberately no trading/start-server command."""
+"""Diagnostics and an explicitly enabled bounded production trading session."""
 
 import argparse
 import asyncio
@@ -27,9 +27,11 @@ from susqali.app.capture import capture_live
 from susqali.app.captured_shadow import replay_captured
 from susqali.app.competition_capture import CompetitionSourceCapture
 from susqali.app.polymarket_stream import probe_polymarket_stream
+from susqali.app.production import run_production_bot
 from susqali.app.public_probe import probe_public_references
 from susqali.app.rule_probe import probe_rules
 from susqali.app.streams import probe_streams
+from susqali.execution.cancellation import CancellationError
 from susqali.execution.intent_store import IntentStoreError, SQLiteIntentStore
 from susqali.execution.state_store import SQLiteStateStore, StateStoreError
 from susqali.operations.canary_config import load_canary_policy
@@ -45,6 +47,7 @@ from susqali.research.mappings import MappingArtifactError, audit_mappings
 from susqali.simulation.bot import BotSimulationError
 from susqali.simulation.replay import ReplayError, load_replay, replay
 from susqali.storage.archive import archive_journal, restore_archive
+from susqali.storage.decisions import DecisionJournalError
 from susqali.storage.live import JournalError, LiveJournal
 from susqali.storage.source import SourceJournal
 
@@ -66,6 +69,15 @@ def main(argv: list[str] | None = None) -> int:
         "check-canary-policy", help="Validate agreed first-run caps without trading"
     )
     canary.add_argument("--policy", type=Path, default=Path("config/canary.toml"))
+    bot = commands.add_parser("run-bot", help="Connect live feeds and existing order controller")
+    bot.add_argument("--execute", action="store_true", help="Enable the bounded first live order")
+    bot.add_argument("--duration", type=int, default=300)
+    bot.add_argument("--market-id", action="append", dest="market_ids")
+    bot.add_argument("--directory", type=Path, default=Path("data/runtime/bot"))
+    bot.add_argument("--secret-name", default="proj/Susqali")
+    bot.add_argument("--profile", default="Susqali")
+    bot.add_argument("--region", default="us-east-2")
+    bot.add_argument("--instance-role", action="store_true")
     health = commands.add_parser(
         "check-health", help="Fail-closed local worker heartbeat/disk check"
     )
@@ -187,8 +199,22 @@ def main(argv: list[str] | None = None) -> int:
     shadow.add_argument("--policy", type=Path, default=Path("config/research.toml"))
     args = parser.parse_args(argv)
     try:
+        if args.command == "run-bot":
+            result = asyncio.run(
+                run_production_bot(
+                    directory=args.directory,
+                    market_ids=tuple(args.market_ids or ("318", "319")),
+                    duration_seconds=args.duration,
+                    secret_name=args.secret_name,
+                    profile=None if args.instance_role else args.profile,
+                    region=args.region,
+                    submission_enabled=args.execute,
+                )
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result["orders_reconciled"] and result["evaluations"] else 2
         config = load_config(args.config, args.risk, environ=os.environ)
-        result: dict[str, object] = {
+        result = {
             "event": "configuration_validated",
             "config": config.public_summary(),
             "config_hash": config.config_hash,
@@ -464,6 +490,9 @@ def main(argv: list[str] | None = None) -> int:
         SusqRealtimeError,
         KalshiDiscoveryError,
         ExceptionGroup,
+        DecisionJournalError,
+        CancellationError,
+        ValueError,
     ):
         print(json.dumps({"event": "validation_failed", "reason": "invalid_or_unreadable_input"}))
         return 2
