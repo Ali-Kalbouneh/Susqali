@@ -696,3 +696,179 @@ def test_shutdown_waits_for_rest_source_callback_before_disconnection(
     asyncio.run(run_competition_stream(**options, connector=Connector(), on_source=source))
     assert "susq_rest" in completed
     assert completed.index("susq_rest") < completed.index("susq_connection", 2)
+
+
+def test_slow_source_keeps_heartbeat_acknowledgements_and_rest_barrier(repo_root: Path) -> None:
+    released = Event()
+    entered = Event()
+    sources: list[datetime] = []
+    publications: list[str] = []
+    heartbeats = 0
+
+    class BusySocket(Socket):
+        async def send(self, raw: str) -> None:
+            nonlocal heartbeats
+            await super().send(raw)
+            item = json.loads(raw)
+            if item["event"] == "phx_join" and item["topic"].endswith(":318"):
+                for _ in range(2):
+                    self.queue.put_nowait(
+                        json.dumps(
+                            {
+                                "topic": item["topic"],
+                                "event": "broadcast",
+                                "payload": {"event": "market_batch", "payload": batch()},
+                            },
+                            default=float,
+                        )
+                    )
+            if item["event"] == "heartbeat":
+                heartbeats += 1
+                if heartbeats == 3:
+                    released.set()
+
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[BusySocket]:
+        yield BusySocket()
+
+    options = arguments(repo_root)
+    loader = cast(Callable[[str], TournamentMarketDetail], options["detail_loader"])
+
+    def detail(identifier: str) -> TournamentMarketDetail:
+        if identifier == "318":
+            assert entered.wait(1)
+        return loader(identifier)
+
+    def source(kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int) -> None:
+        if kind == "susq_batch":
+            entered.set()
+            assert released.wait(1)
+            assert "318" not in publications
+            sources.append(at)
+
+    def publish(book: Any, at: datetime) -> None:
+        if book.detail.market_id.value == "318":
+            assert len(sources) == 2
+        publications.append(book.detail.market_id.value)
+
+    options["detail_loader"] = detail
+    result = asyncio.run(
+        run_competition_stream(
+            **options,
+            connector=connect,
+            on_source=source,
+            on_book=publish,
+        )
+    )
+    assert result["initialization_complete"] and result["updates"] == 2
+    assert heartbeats >= 3 and not result["fault_counts"]
+    assert sources == [options["clock"](), options["clock"]()]
+
+
+@pytest.mark.parametrize("padding", ["", "x" * 20000], ids=["count", "bytes"])
+def test_source_overflow_retains_accepted_frames_then_fails_closed(
+    repo_root: Path, padding: str
+) -> None:
+    recorded: list[str] = []
+
+    class BurstSocket(Socket):
+        async def send(self, raw: str) -> None:
+            await super().send(raw)
+            item = json.loads(raw)
+            if item["event"] == "phx_join" and item["topic"].endswith(":318"):
+                for index in range(300):
+                    self.queue.put_nowait(
+                        json.dumps(
+                            {
+                                "topic": item["topic"],
+                                "event": "broadcast",
+                                "payload": {
+                                    "event": "market_batch",
+                                    "payload": {"index": index, "padding": padding},
+                                },
+                            }
+                        )
+                    )
+
+    @asynccontextmanager
+    async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[BurstSocket]:
+        yield BurstSocket()
+
+    def source(kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int) -> None:
+        if kind == "susq_batch":
+            recorded.append(str(raw))
+
+    result = asyncio.run(
+        run_competition_stream(
+            **arguments(repo_root),
+            connector=connect,
+            on_source=source,
+        )
+    )
+    assert [json.loads(raw)["payload"]["payload"]["index"] for raw in recorded] == list(
+        range(len(recorded))
+    )
+    if padding:
+        assert sum(len(raw.encode()) for raw in recorded[:-1]) <= 1_048_576
+        assert sum(len(raw.encode()) for raw in recorded) > 1_048_576
+    else:
+        assert len(recorded) == 257
+    assert result["failed_market_ids"] == ["318", "319"]
+    assert cast(dict[str, int], result["fault_counts"])["competition_source_buffer_overflow"] == 1
+    assert not result["shadow_ready"] and not result["order_submission_available"]
+
+
+def test_cancel_drains_accepted_raw_frames_before_disconnect(repo_root: Path) -> None:
+    async def run() -> None:
+        entered = Event()
+        released = Event()
+        records: list[str] = []
+
+        class BufferedSocket(Socket):
+            async def send(self, raw: str) -> None:
+                await super().send(raw)
+                item = json.loads(raw)
+                if item["event"] == "phx_join" and item["topic"].endswith(":318"):
+                    for _ in range(2):
+                        self.queue.put_nowait(
+                            json.dumps(
+                                {
+                                    "topic": item["topic"],
+                                    "event": "broadcast",
+                                    "payload": {"event": "market_batch", "payload": batch()},
+                                },
+                                default=float,
+                            )
+                        )
+
+        @asynccontextmanager
+        async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[BufferedSocket]:
+            yield BufferedSocket()
+
+        def source(
+            kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int
+        ) -> None:
+            if kind == "susq_batch":
+                entered.set()
+                assert released.wait(1)
+                records.append(kind)
+            elif kind == "susq_connection" and json.loads(raw)["state"] == "disconnected":
+                records.append("disconnected")
+
+        task = asyncio.create_task(
+            run_competition_stream(
+                **arguments(repo_root),
+                connector=connect,
+                on_source=source,
+            )
+        )
+        async with asyncio.timeout(1):
+            while not entered.is_set():
+                await asyncio.sleep(0.001)
+        task.cancel()
+        released.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert records == ["susq_batch", "susq_batch", "disconnected", "disconnected"]
+
+    asyncio.run(run())

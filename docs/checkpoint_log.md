@@ -2822,3 +2822,41 @@ storage/source.py and matching contract/integration tests. Full gate PASS:
 secret scan and deterministic replay. Rebuilt source-matched wheel and clean
 installed replay/repeated-process/live-rejection smoke PASS. Production refresh
 acceptance and CI are pending; no order or cancellation called.
+
+Source-matched capture 5e6ba68 command 994243c1-b6bf-4bd3-8c2d-6ce646e5e285
+completed Success without writer overflow: 600 seconds, 237 subscriptions,
+219 initialized markets, 21 completed segments, 99,863 canonical events and
+25,604 raw records. Four heartbeat failures and one schema/identity fault remain;
+initialization_complete and shadow_ready are false. Throughput completion is
+proved; full shadow acceptance is not. Old service restoration and archives
+require a fresh independent check. PR #44 is based on PR #43 to isolate the
+quiet-reference change. No release activated or orders called.
+
+Actual staged 06b0db4 reference refresh acceptance PASS
+(a704508a-9fb8-4d27-ba99-d444a1af1662): 30 seconds, two markets, one
+connection, zero failures, 20 snapshots including 18 requested refreshes,
+20 fresh quotes, exact 40 canonical events and 20 verified source records.
+Original capture service active at test start. Immutable stage
+9ea8bd00-8d0c-46ce-930b-f2fad78bc942 PASS. This proves the two-market
+refresh adapter, not full-market shadow or trading acceptance. CI runs for
+PR #43 ended before any steps; terminal runs were retried. Archive restoration
+of the 21-segment ten-minute capture is running as
+758c4b83-13b3-4d55-acd8-9f8277b7beff. No release activation or orders.
+
+## 2026-10-05 — MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS
+
+Separate socket receipt/ACK handling from ordered durable market processing.
+Bound each shard queue to 256 frames and 1 MiB raw bytes, retain actual receipt
+clocks, require durable source commits before book publication, and wait for
+already-received broadcasts before REST snapshot publication/replay. Drain accepted
+raw data before disconnect on cancellation; pending unprocessed data prevents
+a healthy run claim. Overflow retains the accepted prefix and overflow frame
+and invalidates the shard. Storage failure still halts the entire capture.
+
+Changed adapters/susq/competition_stream.py and its integration regressions.
+Targeted gate: 41 tests PASS, including ACKs during blocked writes, REST ordering,
+cancellation drain, count/byte overflow and existing source-failure/gap tests.
+Full gate: 2,241 tests PASS in 44.46 seconds, 95.46% coverage, strict mypy on
+236 files, Ruff, secret boundaries, mapping audit and frozen foundation replay.
+Actual-worker acceptance and required CI remain pending. No orders or active
+release switch.

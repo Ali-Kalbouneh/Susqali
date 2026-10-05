@@ -71,7 +71,8 @@
     "MICRO-DATA-CAPTURE-WRITER-THROUGHPUT",
     "MICRO-EXEC-CONNECTED-FEED-SUPERVISION",
     "MICRO-DATA-CANONICAL-TRANSITIONS",
-    "MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT"
+    "MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT",
+    "MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS"
   ],
   "completed_macro_checkpoints": [
     {
@@ -117,8 +118,8 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2237,
-    "coverage_percent": "95.42",
+    "tests_passed": 2241,
+    "coverage_percent": "95.46",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
@@ -128,8 +129,8 @@
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "5e6ba68a2ddc79d0854b4043037a6ff57afe26bd",
-    "working_tree": "codex/kalshi-periodic-snapshots",
+    "base_commit": "06b0db454b18ab034c0502932cfa4d193220e94b",
+    "working_tree": "codex/competition-transport-reader",
     "integrated_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf"
   },
   "current_mapping_version": {
@@ -1185,7 +1186,7 @@
     "staged_release": "5e6ba68",
     "stage_command": "b3f63fde-d3a1-47a6-8c42-d71cc98ea546",
     "acceptance_command": "994243c1-b6bf-4bd3-8c2d-6ce646e5e285",
-    "acceptance_status": "source_matched_transition_fix_ten_minute_acceptance_in_progress",
+    "acceptance_status": "completed_without_writer_overflow_but_incomplete_initialization_and_feed_faults",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
@@ -1194,9 +1195,9 @@
     "batched_durable_evaluations": true,
     "batched_quote_and_evaluation": true,
     "bounded_independent_archive_finalizer": true,
-    "throughput_fix_remote_verified": false,
-    "throughput_acceptance_command": "cdcf5924-4d7b-4de0-a0b7-67326c044a19",
-    "throughput_acceptance_status": "failed_writer_overflow_during_mass_invalidation",
+    "throughput_fix_remote_verified": true,
+    "throughput_acceptance_command": "994243c1-b6bf-4bd3-8c2d-6ce646e5e285",
+    "throughput_acceptance_status": "passed_capture_completion_not_full_shadow_acceptance",
     "throughput_prefix_verified": true,
     "canonical_queue_capacity": "catalog-derived, minimum 256 maximum 1024",
     "stale_packaged_wheel_detected": true,
@@ -1231,7 +1232,19 @@
     "kalshi_refresh_diagnostic_command": "e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb",
     "kalshi_refresh_diagnostic_status": "passed_two_requests_six_snapshots_shared_sid_consecutive_seq_1_through_6",
     "kalshi_refresh_snapshot_request_id_present": true,
-    "kalshi_refresh_production_implemented": false
+    "kalshi_refresh_production_implemented": false,
+    "latest_acceptance_evidence": {
+      "duration_seconds": 600,
+      "watched_markets": 237,
+      "initialized_markets": 219,
+      "segments": 21,
+      "canonical_events": 99863,
+      "source_records": 25604,
+      "heartbeat_faults": 4,
+      "schema_or_identity_faults": 1,
+      "initialization_complete": false,
+      "reference_markets": 1
+    }
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",
@@ -1269,7 +1282,35 @@
     "whole_shard_gap_or_refresh_failure_invalidation": true,
     "local_gate_passed": true,
     "actual_protocol_probe": "e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb",
-    "production_refresh_acceptance": false,
+    "production_refresh_acceptance": true,
+    "live_authority": false,
+    "review_pull_request": 44,
+    "stage_command": "9ea8bd00-8d0c-46ce-930b-f2fad78bc942",
+    "staged_release": "06b0db4",
+    "stage_verified": true,
+    "production_refresh_acceptance_command": "a704508a-9fb8-4d27-ba99-d444a1af1662",
+    "production_refresh_acceptance_scope": "two_reference_markets_30_seconds_not_full_shadow_acceptance",
+    "production_refresh_evidence": {
+      "connections": 1,
+      "failures": 0,
+      "snapshots": 20,
+      "updates": 0,
+      "refresh_snapshots": 18,
+      "fresh_quotes": 20,
+      "canonical_events": 40,
+      "source_records": 20
+    }
+  },
+  "competition_transport_reader": {
+    "bounded_frames_per_shard": 256,
+    "bounded_raw_bytes_per_shard": 1048576,
+    "receipt_clocks_preserved": true,
+    "durable_source_before_publication": true,
+    "rest_received_watermark_barrier": true,
+    "accepted_raw_shutdown_drain": true,
+    "unprocessed_shutdown_prevents_health_claim": true,
+    "local_gate_passed": true,
+    "production_acceptance": false,
     "live_authority": false
   }
 }

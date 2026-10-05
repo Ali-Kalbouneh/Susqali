@@ -42,6 +42,7 @@ _SOCKET_REASONS = frozenset(
         "competition_topic_scope_mismatch",
         "competition_broadcast_invalid",
         "competition_heartbeat_unacknowledged",
+        "competition_source_buffer_overflow",
     }
 )
 
@@ -136,6 +137,25 @@ async def run_competition_stream(
         windows: dict[str, BootstrapWindow] = {}
         pending_reads: set[asyncio.Task[TournamentMarketDetail]] = set()
         recording_failed = False
+        broadcasts: asyncio.Queue[tuple[str, str | bytes, datetime, str, dict[str, object]]] = (
+            asyncio.Queue(maxsize=256)
+        )
+        buffered_bytes = received = processed = 0
+        committed = asyncio.Condition()
+        pending_sources: set[asyncio.Task[None]] = set()
+        overflow_frame: tuple[str, str | bytes, datetime, str] | None = None
+
+        def source_completed(task: asyncio.Task[None]) -> None:
+            nonlocal recording_failed
+            pending_sources.discard(task)
+            if not task.cancelled() and task.exception() is not None:
+                recording_failed = True
+
+        async def persist(kind: str, raw: str | bytes, at: datetime, identifier: str) -> None:
+            task = asyncio.create_task(asyncio.to_thread(source, kind, raw, at, identifier))
+            pending_sources.add(task)
+            task.add_done_callback(source_completed)
+            await asyncio.shield(task)
 
         def read_completed(task: asyncio.Task[TournamentMarketDetail]) -> None:
             nonlocal recording_failed
@@ -200,9 +220,10 @@ async def run_competition_stream(
                                 await sleeper(0.1)
 
                     async def receive() -> None:
-                        nonlocal heartbeat_ref, updates
+                        nonlocal heartbeat_ref, received, buffered_bytes, overflow_frame
                         while True:
                             raw = await ws.recv()
+                            received_at = clock()
                             item = message_object(raw)
                             topic, ref, payload = (
                                 item.get("topic"),
@@ -239,26 +260,43 @@ async def run_competition_stream(
                                 raise StreamError("competition_message_before_subscription")
                             if topic != active_session.join(tournament_id, identifier)["topic"]:
                                 raise StreamError("competition_topic_scope_mismatch")
-                            await asyncio.to_thread(
-                                source,
+                            size = len(raw.encode() if isinstance(raw, str) else raw)
+                            kind = (
                                 "susq_batch"
                                 if payload.get("event") == "market_batch"
-                                else "susq_control",
-                                raw,
-                                clock(),
-                                identifier,
+                                else "susq_control"
                             )
+                            if broadcasts.full() or buffered_bytes + size > 1_048_576:
+                                # Preserve the overflow frame, then halt this shard;
+                                # do not keep receiving or silently drop accepted data.
+                                overflow_frame = (kind, raw, received_at, identifier)
+                                raise StreamError("competition_source_buffer_overflow")
+                            broadcasts.put_nowait((kind, raw, received_at, identifier, payload))
+                            buffered_bytes += size
+                            received += 1
+
+                    async def process() -> None:
+                        nonlocal processed, updates, buffered_bytes
+                        while True:
+                            kind, raw, received_at, identifier, payload = await broadcasts.get()
+                            await persist(kind, raw, received_at, identifier)
                             if identifier in windows:
                                 windows[identifier].capture(
                                     payload,
                                     wire_bytes=len(raw.encode() if isinstance(raw, str) else raw),
                                 )
+                            topic = active_session.join(tournament_id, identifier)["topic"]
+                            assert isinstance(topic, str)
                             state = mux.broadcast(topic, payload)
                             updates += 1
                             if state is None or state.resync_required or identifier in failed:
                                 invalidate(identifier)
                             else:
-                                on_book(state, clock())
+                                on_book(state, received_at)
+                            buffered_bytes -= len(raw.encode() if isinstance(raw, str) else raw)
+                            processed += 1
+                            async with committed:
+                                committed.notify_all()
 
                     async def refresh() -> None:
                         nonlocal superseded_rest_reads, replayed_rest_reads, retry_cycles
@@ -295,6 +333,12 @@ async def run_competition_stream(
                                         pending_reads.add(read_task)
                                         read_task.add_done_callback(read_completed)
                                         detail = await asyncio.shield(read_task)
+                                    # REST cannot publish ahead of data already received
+                                    # on the socket. Replay only durably committed batches.
+                                    watermark = received
+                                    async with committed:
+                                        while processed < watermark:
+                                            await committed.wait()
                                     state = mux.snapshot(detail)
                                 except (PublicReadError, OSError):
                                     invalidate(identifier)
@@ -364,6 +408,7 @@ async def run_competition_stream(
                         async with asyncio.TaskGroup() as group:
                             group.create_task(subscribe())
                             group.create_task(receive())
+                            group.create_task(process())
                             group.create_task(refresh())
                             group.create_task(heartbeat())
                     except* (ValueError, OSError, WebSocketException) as errors:
@@ -381,6 +426,18 @@ async def run_competition_stream(
             # source callbacks before disconnect completion or journal closure.
             if pending_reads:
                 await asyncio.gather(*tuple(pending_reads), return_exceptions=True)
+            if pending_sources:
+                await asyncio.gather(*tuple(pending_sources), return_exceptions=True)
+            if received != processed:
+                failed.update(ids)
+                faults["source_shutdown_unprocessed"] += 1
+            # Retain accepted raw frames on cancellation/failure without publishing
+            # further books from a connection that is no longer healthy.
+            while not broadcasts.empty():
+                kind, raw, received_at, identifier, _ = broadcasts.get_nowait()
+                await persist(kind, raw, received_at, identifier)
+            if overflow_frame is not None:
+                await persist(*overflow_frame)
             shard_verified[ids] = all(
                 identifier in mux.states
                 and not mux.states[identifier].resync_required
