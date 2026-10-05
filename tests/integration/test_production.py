@@ -10,6 +10,7 @@ import pytest
 
 import susqali.app.production as production
 from susqali.adapters.public_http import PublicReadError
+from susqali.adapters.susq.catalog import TournamentCatalog
 from susqali.app.canary_runtime import run_first_canary_session
 from susqali.app.cli import main
 from susqali.domain.market_state import CanonicalMarketState
@@ -101,13 +102,15 @@ def test_production_runs_real_controller_and_durable_decisions_with_explicit_sen
     monkeypatch.setattr(
         production,
         "read_tournament_catalog",
-        lambda *a: SimpleNamespace(
-            markets=(
+        lambda *a: TournamentCatalog(
+            "midterm-elections",
+            (
                 SimpleNamespace(
                     market_id=Identifier("318"),
                     exchanges=(SimpleNamespace(exchange_id=Identifier("36"), option="YES"),),
                 ),
-            )
+            ),
+            1,
         ),
     )
     monkeypatch.setattr(production, "tournament_identity", lambda *a: TID)
