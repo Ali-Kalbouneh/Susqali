@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
@@ -14,6 +15,7 @@ from susqali.app.capture_rotation import CaptureRotation
 from susqali.app.cli import main
 from susqali.domain.events import SourceStatus
 from susqali.domain.values import Venue
+from susqali.operations.competition_markets import load_competition_markets
 from susqali.operations.research_config import load_research_config
 from susqali.storage.live import LiveJournal
 from tests.integration.test_capture_app import fake_feeds
@@ -99,6 +101,62 @@ def test_rotation_disk_failure_keeps_previous_target(
     with pytest.raises(StreamError, match="disk_reserve"):
         rotation.rotate(event().at)
     assert rotation.current is old
+
+
+def test_rotation_seed_failure_keeps_previous_writer_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rotation = CaptureRotation(tmp_path, load_research_config(Path("config/research.toml")))
+    quote = event().quote
+    assert quote is not None
+    rotation.quote(quote, "snapshot", quote.market)
+    old = rotation.current
+
+    def failed(*args: Any, **kwargs: Any) -> None:
+        raise OSError("seed commit failed")
+
+    monkeypatch.setattr(type(old.sink), "quote_many", failed)
+    with pytest.raises(OSError, match="seed commit failed"):
+        rotation.rotate(event().at + timedelta(seconds=60))
+    assert rotation.current is old
+    assert old.sink.journal.verify()[0] == 2
+
+
+@pytest.mark.parametrize("venues", [(Venue.SUSQ,), tuple(Venue)])
+def test_full_scope_rotation_uses_bounded_commits_and_keeps_source_clocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, venues: tuple[Venue, ...]
+) -> None:
+    rotation = CaptureRotation(tmp_path, load_research_config(Path("config/research.toml")))
+    quote = event().quote
+    assert quote is not None
+    for item in load_competition_markets():
+        if item.market is not None:
+            for venue in venues:
+                current = replace(quote, market=item.market, venue=venue)
+                rotation.latest[(item.market, venue)] = current
+    statements: list[str] = []
+    original_connect = LiveJournal.connect
+
+    def connect(self: LiveJournal) -> sqlite3.Connection:
+        connection = original_connect(self)
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(LiveJournal, "connect", connect)
+    old = rotation.current
+    boundary = event().at + timedelta(seconds=60)
+    assert rotation.rotate(boundary) is old
+    assert statements.count("COMMIT") == (1 if len(venues) == 1 else 2)
+    recorded = rotation.current.sink.journal.events()
+    assert len(recorded) == 2 * 233 * len(venues)
+    carried = tuple(row.quote for row in recorded if row.quote is not None)
+    assert {(q.market, q.venue) for q in carried} == set(rotation.latest)
+    assert all(
+        q.event_timestamp == quote.event_timestamp
+        and q.received_timestamp == quote.received_timestamp
+        and not q.is_fresh(boundary, 5000)
+        for q in carried
+    )
 
 
 def test_connected_capture_rotates_without_resubscribing(

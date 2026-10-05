@@ -333,6 +333,45 @@ def test_whole_tournament_disconnect_burst_is_durably_drained(
     )
 
 
+def test_repeated_stale_hints_keep_all_sources_and_each_recovery_transition(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+
+    async def repeated(*args: Any, **kwargs: Any) -> dict[str, object]:
+        for _ in range(2):
+            kwargs["on_book"](state(repo_root), event().at)
+            # More than the queue capacity, without a scheduler yield. These
+            # all invalidate the same book, not 400 distinct transitions.
+            for _ in range(400):
+                kwargs["on_invalidate"]("318")
+
+            def sources() -> None:
+                for _ in range(400):
+                    kwargs["on_source"](
+                        "susq_connection", '{"state":"disconnected"}', event().at, "318", 1
+                    )
+
+            await asyncio.to_thread(sources)
+        return {"initialization_complete": False}
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_competition_stream", repeated)
+    report = asyncio.run(capture_competition_connected(**options(repo_root, tmp_path)))
+    assert report["source_records"] == 800
+    events = tuple(
+        row for path in tmp_path.glob("capture-*.sqlite3") for row in LiveJournal(path).events()
+    )
+    assert sum(row.kind == "disconnect" and row.venue is Venue.SUSQ for row in events) == 2
+    assert (
+        sum(
+            row.kind == "snapshot" and row.quote is not None and row.quote.venue is Venue.SUSQ
+            for row in events
+        )
+        == 2
+    )
+    assert not report["order_submission_available"]
+
+
 def test_canonical_and_archive_do_not_wait_for_default_network_executor(
     repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -2731,3 +2731,51 @@ occupies the entire default executor and requires both durable publication and
 archive completion to progress before releasing it. Full gate: 2,205 tests,
 strict mypy on 236 files, 95.39% coverage, replay and rebuilt source-matched wheel
 smoke PASS. Connected acceptance remains pending; no live requests sent.
+
+PR #42 exact 22efac9 passed both CI runs (37232514743, 37232517171) and merged
+075414d. Source-matched immutable release 22efac9 staging
+5cd9944a-7b19-427a-9cd0-56c8fe369a6b passed. Ten-minute whole-competition shadow
+acceptance ef3b1d49-981d-4909-8dd3-0443334dcdd3 is running with automatic restoration
+of the original capture service. No active release switch or live order submitted.
+
+## 2026-10-05 — Connected capture acceptance follow-up
+
+AWS identity was verified for project 489597129683. Source-matched dedicated-worker
+acceptance ef3b1d49-981d-4909-8dd3-0443334dcdd3 reached terminal Failed with
+competition_capture_writer_overloaded during shard invalidation. Dedicated
+executors alone did not establish remote throughput acceptance. No order or
+cancellation endpoint was called, and the active release was not switched.
+The command included restoration of the original capture service; a fresh
+independent restoration check is still required.
+
+Prepared a bounded 180-second shadow timing diagnostic for canonical queue
+depth and rotation/source/archive operation counts and durations. The AWS
+session expired before SendCommand succeeded, so this diagnostic has no
+remote command handle and must not be reported as running. Renewing login
+through the previously authorized Ali browser profile requires user participation.
+Production capture and live authority remain disabled.
+
+## 2026-10-05 — MICRO-DATA-CANONICAL-TRANSITIONS
+
+AWS login completed through the Ali browser profile and project identity was
+verified. Timing command f7a9db24-3fd8-44ce-89b9-f94cf057d642 completed Success:
+180 seconds, 237 subscriptions, 132 initialized markets, 6 segments, 19,504
+canonical events and 7,257 raw records. Queue peaked at 581; repeated invalidations
+occupied 111.292 seconds. This short diagnostic did not initialize all markets
+and is not full shadow acceptance. Archive restore/service verification is running
+as 777679f3-ac4b-4016-8d4b-ece4c3936e99.
+
+Changed storage/live.py, app/capture_rotation.py and app/competition_connected.py:
+batch rotation seed commits, keep the old writer target on seed failure, and
+coalesce repeated stale hints until a new quote while retaining all raw messages.
+Targeted integration gate: 34 tests PASS, including 233/699 quote rotation bounds,
+exact batched event/hash-chain equivalence, rollback/cursor failure, source clocks,
+and 800 raw hints with exactly two recovery/disconnect transitions. Rebuilt wheel
+source identity and clean installed replay/repeated-process/live-rejection smoke
+PASS. Full gate and exact-release connected acceptance remain pending. A local
+233-market rotation check improved from 0.1905 to 0.0124 seconds; this does not
+establish AWS throughput acceptance. No order or cancellation sent.
+
+Full local gate PASS: 2,212 tests in 43.89 seconds, 95.40% coverage, strict mypy
+on 236 source files, Ruff, secret scan and foundation replay. Clean installed
+source-matched wheel smoke PASS. Remote CI and updated release acceptance pending.

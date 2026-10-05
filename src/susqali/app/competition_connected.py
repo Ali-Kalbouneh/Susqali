@@ -119,6 +119,7 @@ async def capture_competition_connected(
     queue: asyncio.Queue[_Quote | _Invalidate | _Tick | _Stop] = asyncio.Queue(maxsize=capacity)
     finishing: asyncio.Queue[Segment | None] = asyncio.Queue(maxsize=2)
     state = CanonicalMarketState()
+    invalidated: set[tuple[MarketKey, Venue]] = set()
     source_bytes = 0
     done = asyncio.Event()
     segment_count = event_count = source_count = 0
@@ -127,11 +128,19 @@ async def capture_competition_connected(
     reference_tasks: list[asyncio.Task[StreamResult]] = []
 
     def enqueue(item: _Quote | _Invalidate | _Tick | _Stop) -> None:
+        if isinstance(item, _Invalidate) and (item.market, item.venue) in invalidated:
+            # Raw source callbacks already committed every hint. Until a new
+            # quote is queued, repeated hints describe the same stale state.
+            return
         try:
             queue.put_nowait(item)
         except asyncio.QueueFull:
             on_fault()
             raise RuntimeError("competition_capture_writer_overloaded") from None
+        if isinstance(item, _Quote):
+            invalidated.discard((item.quote.market, item.quote.venue))
+        elif isinstance(item, _Invalidate):
+            invalidated.add((item.market, item.venue))
 
     def record_source(
         kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int
