@@ -3031,3 +3031,31 @@ selected Susquehanna books. Original capture service was independently verified
 active on 253148f. Repair bootstrap scheduling by retaining explicit catalog
 order and placing selected execution markets first; retain the complete catalog
 and all subscriptions. Full local and remote revalidation remain pending.
+
+
+## 2026-10-05 — MICRO-APP-CONNECTED-ACCEPTANCE: selected trading path passes
+
+Immutable ececbfe passed 2,269 tests, 95.28% aggregate coverage, static/secret/
+configuration/replay checks, installed-wheel verification and both PR #52 CI
+checks. The code is integrated as a70e875. Staging command
+d5d1f248-45c9-4475-91ea-0a0efad5a59c verified its package manifest on the worker.
+Connected shadow command 4a1789e6-3336-4048-90d6-e2b587c4abf7 passed: 12 fresh
+account checks, 11 durable decisions, zero order attempts, and exact private
+replay of all 11 decisions. The original capture worker was restored and
+independently checked before the next stage.
+
+The authorized one-share, one-attempt first live stage is running under command
+f7823391-20d4-4aca-99e9-123c46d319f3, with fresh account/feed/risk gates and exit
+recovery/cancellation. This is an in-progress operating stage, not a verified
+fill or completion claim. Normal repeated trading and all 224 references are
+still outside this bounded runner's acceptance.
+
+
+First live-stage result: command f7823391-20d4-4aca-99e9-123c46d319f3
+completed successfully with execution enabled: 19 fresh account checks, 18
+replayable decisions, zero attempts, and orders_reconciled true. Thirteen
+decisions rejected missing/stale quotes and five rejected excessive valuation
+uncertainty. No live order or fill is verified. Original capture service was
+independently confirmed active on 253148f by restoration check
+21ae8aea-358f-46a6-ab2b-82ec358f916d. Feed timing diagnosis continues; no freshness
+or financial thresholds were relaxed to force an order.

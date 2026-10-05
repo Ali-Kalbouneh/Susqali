@@ -122,15 +122,15 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2263,
-    "coverage_percent": "95.26",
+    "tests_passed": 2269,
+    "coverage_percent": "95.28",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 238,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both PR #50 checks passed; integrated as 63bdfca; execution-market bootstrap priority validation in progress",
-    "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
+    "remote_ci": "PR #52 exact ececbfe: both CI checks passed; code integrated as a70e875",
+    "build": "Source-pinned package manifest and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
     "base_commit": "7401aedb4fa8dc01c6ca66ff4c9d7d7fe51a7018",
@@ -1455,22 +1455,42 @@
     "existing_risk_and_account_gates": true,
     "cleanup_on_session_exit": true,
     "fractional_execution_recovery": true,
-    "remote_shadow_acceptance": false,
+    "remote_shadow_acceptance": true,
     "live_orders_sent": 0,
     "full_traded_portfolio_loop": false,
-    "full_local_gate": "passed_for_a1935f0",
-    "review_pull_request": 50,
-    "integrated_commit": "63bdfcac0c3ad2d252a7b8e35711dafa622a8e14",
-    "staged_release": "a1935f0",
-    "shadow_command": "66a22a06-df3e-4a00-afa3-37f748cf56fc",
+    "full_local_gate": "passed",
+    "review_pull_request": 52,
+    "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
+    "staged_release": "ececbfe",
+    "shadow_command": "4a1789e6-3336-4048-90d6-e2b587c4abf7",
     "remote_shadow_result": {
-      "passed": false,
-      "account_checks": 9,
-      "evaluations": 0,
+      "passed": true,
+      "account_checks": 12,
+      "evaluations": 11,
       "attempts": 0,
-      "reason": "selected_execution_books_not_bootstrapped"
+      "reason": "shadow_evaluation",
+      "decisions_replayed": 11
     },
     "restoration_verified": true,
-    "bootstrap_priority_fix": "in_progress"
+    "bootstrap_priority_fix": "passed",
+    "first_live_stage": "completed_without_order",
+    "live_command": "f7823391-20d4-4aca-99e9-123c46d319f3",
+    "live_order_result": "no_qualifying_decision",
+    "operating_feed_scope": "explicitly selected first-order markets",
+    "full_catalog_collector_retained": true,
+    "remote_live_result": {
+      "passed_operating_checks": true,
+      "account_checks": 19,
+      "evaluations": 18,
+      "attempts": 0,
+      "reason": "financial_wait_or_rejection",
+      "orders_reconciled": true,
+      "decisions_replayed": 18,
+      "decision_reasons": {
+        "required_quote_missing_or_stale": 13,
+        "valuation_uncertainty_over_limit": 5
+      },
+      "first_live_order_verified": false
+    }
   }
 }
