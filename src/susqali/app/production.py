@@ -231,17 +231,16 @@ async def run_production_bot(
     async def feed(
         publish: Callable[[CanonicalMarketState], None], halt: Callable[[], None]
     ) -> object:
-        prioritized = replace(
+        execution_catalog = replace(
             catalog,
-            markets=tuple(m for m in catalog.markets if m.market_id.value in market_ids)
-            + tuple(m for m in catalog.markets if m.market_id.value not in market_ids),
+            markets=tuple(m for m in catalog.markets if m.market_id.value in market_ids),
         )
         return await capture_competition_connected(
             directory / "feeds",
             duration_seconds,
-            load_competition_markets(),
+            tuple(m for m in load_competition_markets() if m.susq_market_id in market_ids),
             selected,
-            prioritized,
+            execution_catalog,
             tournament_id,
             load_research_config(Path("config/research.toml")),
             kalshi,
