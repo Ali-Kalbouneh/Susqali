@@ -83,9 +83,11 @@ class CaptureRotation:
     def invalidate(self, market: MarketKey, venue: Venue, at: datetime) -> None:
         with self.lock:
             key = market, venue
-            self.latest.pop(key, None)
+            if key not in self.latest:
+                return
             if key in self.identities:
                 self.current.sink.invalidate(venue, self.identities[key], market, at)
+            self.latest.pop(key)
 
     def evaluate(self, at: datetime) -> None:
         with self.lock:
@@ -96,11 +98,18 @@ class CaptureRotation:
     def rotate(self, at: datetime) -> Segment:
         with self.lock:
             old = self.current
-            self.current = self.new_segment(old.token)
+            target = self.new_segment(old.token)
             # Seed immutable state, keeping original source/receipt timestamps.
             # Evaluation uses the rotation clock; an old quote stays stale.
-            for key in sorted(self.latest, key=lambda k: (k[0].stable_key(), k[1].value)):
-                self.current.sink.quote(self.latest[key], "snapshot", delivered_at=at)
+            quotes = tuple(
+                self.latest[key]
+                for key in sorted(self.latest, key=lambda k: (k[0].stable_key(), k[1].value))
+            )
+            for offset in range(0, len(quotes), 512):
+                target.sink.quote_many(quotes[offset : offset + 512], "snapshot", delivered_at=at)
+            # A failed seed must not redirect subsequent source records to a
+            # partially initialized journal. Publication happens after all commits.
+            self.current = target
             return old
 
     def finish(self, segment: Segment, at: datetime) -> dict[str, object]:

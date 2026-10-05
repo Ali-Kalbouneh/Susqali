@@ -98,6 +98,57 @@ def test_failed_batch_keeps_sink_cursor_and_existing_prefix(
     assert (sink.count, sink.last_at) == original and journal.verify()[0] == 1
 
 
+def test_batched_quotes_preserve_individual_events_and_checksum_chain(tmp_path: Path) -> None:
+    quote = event().quote
+    assert quote is not None
+    quotes = tuple(
+        replace(quote, market=item.market)
+        for item in load_competition_markets()
+        if item.market is not None
+    )
+    individual = JournalSink(LiveJournal(tmp_path / "individual.sqlite3"), "same")
+    batch = JournalSink(LiveJournal(tmp_path / "batch.sqlite3"), "same")
+    boundary = NOW + timedelta(seconds=60)
+    for current in quotes:
+        individual.quote(current, "snapshot", delivered_at=boundary)
+    batch.quote_many(quotes, "snapshot", delivered_at=boundary)
+    assert batch.journal.events() == individual.journal.events()
+    assert batch.journal.verify() == individual.journal.verify()
+    assert (batch.count, batch.last_at) == (individual.count, individual.last_at)
+    assert all(
+        row.quote is None or row.quote.received_timestamp == quote.received_timestamp
+        for row in batch.journal.events()
+    )
+
+
+def test_failed_quote_batch_rolls_back_events_and_sink_cursor(tmp_path: Path) -> None:
+    quote = event().quote
+    assert quote is not None
+    sink = JournalSink(LiveJournal(tmp_path / "batch.sqlite3"), "same")
+    sink.quote(quote, "snapshot")
+    cursor = sink.count, sink.last_at
+    before = sink.journal.events()
+    with closing(sink.journal.connect()) as connection:
+        connection.execute(
+            "CREATE TRIGGER reject_sixth BEFORE INSERT ON events WHEN NEW.revision=6 "
+            "BEGIN SELECT RAISE(ABORT, 'test_failure'); END"
+        )
+    with pytest.raises(JournalError, match="write_failed"):
+        sink.quote_many((quote, quote), "snapshot")
+    assert sink.journal.events() == before and (sink.count, sink.last_at) == cursor
+
+
+def test_quote_batch_bound_and_empty_batch_preserve_cursor(tmp_path: Path) -> None:
+    quote = event().quote
+    assert quote is not None
+    sink = JournalSink(LiveJournal(tmp_path / "batch.sqlite3"), "same")
+    sink.quote_many((), "snapshot")
+    assert sink.count == 0 and sink.last_at is None
+    with pytest.raises(JournalError, match="event_invalid"):
+        sink.quote_many((quote,) * 513, "snapshot")
+    assert sink.journal.verify()[0] == 0
+
+
 def test_roundtrip_restart_backup_and_export(tmp_path: Path) -> None:
     path = tmp_path / "live.sqlite3"
     store = LiveJournal(path)

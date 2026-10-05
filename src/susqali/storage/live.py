@@ -228,23 +228,42 @@ class JournalSink:
     def quote(
         self, quote: MarketDataQuote, kind: str, *, delivered_at: datetime | None = None
     ) -> None:
-        self.count += 1
-        delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{self.count}"))
-        snapshot = RecordedEvent(
-            delivered.event_id,
-            self.at(delivered_at or quote.received_timestamp),
-            kind,
-            quote.market,
-            quote=delivered,
-        )
-        self.count += 1
-        evaluation = RecordedEvent(
-            Identifier(f"evaluate:{self.session_id}:{self.count}"),
-            self.at(delivered_at or quote.received_timestamp),
-            "evaluate",
-            quote.market,
-        )
-        self.journal.append_many((snapshot, evaluation))
+        self.quote_many((quote,), kind, delivered_at=delivered_at)
+
+    def quote_many(
+        self,
+        quotes: tuple[MarketDataQuote, ...],
+        kind: str,
+        *,
+        delivered_at: datetime | None = None,
+    ) -> None:
+        """Commit quote/evaluation pairs in order, preserving original quote clocks."""
+        if not isinstance(quotes, tuple) or len(quotes) > 512:
+            raise JournalError("journal_event_invalid")
+        if not quotes:
+            return
+        count, last_at = self.count, self.last_at
+        events = []
+        for quote in quotes:
+            proposed = utc(delivered_at or quote.received_timestamp)
+            count += 1
+            delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{count}"))
+            at = max(proposed, last_at + timedelta(microseconds=1)) if last_at else proposed
+            events.append(
+                RecordedEvent(delivered.event_id, at, kind, quote.market, quote=delivered)
+            )
+            count += 1
+            last_at = at + timedelta(microseconds=1)
+            events.append(
+                RecordedEvent(
+                    Identifier(f"evaluate:{self.session_id}:{count}"),
+                    last_at,
+                    "evaluate",
+                    quote.market,
+                )
+            )
+        self.journal.append_many(tuple(events))
+        self.count, self.last_at = count, last_at
 
     def invalidate(
         self, venue: Venue, identifier: Identifier, market: MarketKey, at: datetime

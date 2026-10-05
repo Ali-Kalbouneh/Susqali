@@ -1195,3 +1195,20 @@ thread pool with slow network operations. Use one dedicated canonical-write work
 and one dedicated immutable archive worker; keep network concurrency/read budgets,
 queue bounds, durable-before-publication and fault latching unchanged. Regression
 requires publication and archival while the default network executor is occupied.
+
+## 2026-10-05 — D093: record stale transitions once while retaining every raw hint
+
+The 180-second worker timing run retained 7,257 raw records, but repeated stale
+hints produced 6,653 invalidation calls occupying 111.292 seconds, versus 187
+quotes occupying 3.226 seconds. Canonical disconnects describe transitions from
+a usable observation to an invalidated one. Coalesce repeated invalidation hints
+per market and venue until another quote is queued; source callbacks still commit
+every raw message first. Never coalesce quotes, distinct venue/market faults, or
+a new disconnect following recovery. Preserve the hard bounded-queue fault.
+
+Batch rotation seed quote/evaluation pairs in bounded transactions, retaining
+original source and receipt clocks, deterministic order and checksum format.
+Switch the writer target only after all seed commits succeed; retain the previous
+target if seeding fails. The changed capture sequence is pinned by code revision;
+previous archives retain their existing immutable replay path. This is a data-plane
+throughput change, not mapping, model or submission authorization.

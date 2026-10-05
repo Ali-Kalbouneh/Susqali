@@ -69,7 +69,8 @@
     "MICRO-DATA-COMPETITION-CANONICAL-CAPTURE",
     "MICRO-DATA-KALSHI-SHARED-SUBSCRIPTIONS",
     "MICRO-DATA-CAPTURE-WRITER-THROUGHPUT",
-    "MICRO-EXEC-CONNECTED-FEED-SUPERVISION"
+    "MICRO-EXEC-CONNECTED-FEED-SUPERVISION",
+    "MICRO-DATA-CANONICAL-TRANSITIONS"
   ],
   "completed_macro_checkpoints": [
     {
@@ -115,20 +116,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2205,
-    "coverage_percent": "95.39",
+    "tests_passed": 2212,
+    "coverage_percent": "95.40",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 236,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #41 exact 5ed3c0b both CI runs passed (37230996302, 37230998996); merged fe8931d. Connected controller changes pending CI",
+    "remote_ci": "PR #42 exact 22efac9 both CI runs passed (37232514743, 37232517171); merged 075414d",
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "fe8931d",
-    "working_tree": "codex/connected-canary-supervision",
-    "integrated_commit": "fe8931d62f4332a0c59b99e88e774c3850cf715a"
+    "base_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf",
+    "working_tree": "codex/capture-rotation-batching",
+    "integrated_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -184,7 +185,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-04T20:12:50.398838+00:00",
+  "updated_at": "2026-10-04T20:39:56.578092+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1113,7 +1114,7 @@
     "automatic_cancel_on_halt_connected": false,
     "live_ready": false,
     "live_orders_sent": 0,
-    "integrated_pull_request": 35,
+    "integrated_pull_request": 42,
     "connected_feed_supervisor": true,
     "recording_fault_permanently_latched": true,
     "inflight_blocking_operations_drained": true
@@ -1178,12 +1179,12 @@
     "local_archive_restore_verified": true,
     "production_worker_connected": false,
     "live_authority": false,
-    "integrated_pull_request": 41,
+    "integrated_pull_request": 42,
     "stage_verified": true,
-    "staged_release": "a48626a",
-    "stage_command": "0a047ac2-5eb4-4ff0-ad9c-1b6b2ad584ac",
-    "acceptance_command": "3a6942fe-b904-4dfa-abde-4835a2890db1",
-    "acceptance_status": "source_matched_a48626a_failed_writer_overload",
+    "staged_release": "22efac9",
+    "stage_command": "5cd9944a-7b19-427a-9cd0-56c8fe369a6b",
+    "acceptance_command": "ef3b1d49-981d-4909-8dd3-0443334dcdd3",
+    "acceptance_status": "failed_competition_capture_writer_overloaded",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
@@ -1202,7 +1203,29 @@
     "rebuilt_stage_command": "ff1c71a0-1c4a-450f-be57-605d0a9df955",
     "dedicated_canonical_worker": true,
     "dedicated_archive_worker": true,
-    "executor_contention_regression_tested": true
+    "executor_contention_regression_tested": true,
+    "timing_diagnostic_status": "completed_180_seconds_read_only_not_shadow_acceptance",
+    "latest_service_restoration_independently_verified": false,
+    "timing_diagnostic_command": "f7a9db24-3fd8-44ce-89b9-f94cf057d642",
+    "timing_diagnostic_evidence": {
+      "seconds": 180,
+      "canonical_events": 19504,
+      "source_records": 7257,
+      "segments": 6,
+      "initialized_markets": 132,
+      "watched_markets": 237,
+      "queue_peak": 581,
+      "invalidation_calls": 6653,
+      "invalidation_seconds": "111.292",
+      "quote_calls": 187,
+      "quote_seconds": "3.226",
+      "initialization_complete": false
+    },
+    "timing_restore_command": "777679f3-ac4b-4016-8d4b-ece4c3936e99",
+    "timing_restore_status": "in_progress",
+    "coalesced_repeated_stale_hints": true,
+    "batched_rotation_seed": true,
+    "rotation_target_changes_only_after_seed_commit": true
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",
