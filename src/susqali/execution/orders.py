@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from decimal import Context, Decimal, localcontext
 from enum import StrEnum
 
-from susqali.domain.values import Identifier, Quantity
+from susqali.domain.values import FractionalFillQuantity, Identifier, Quantity, fill_quantity
 
 
 class OrderStateError(ValueError):
@@ -45,23 +46,25 @@ class OrderEventKind(StrEnum):
 @dataclass(frozen=True, slots=True)
 class OrderFill:
     fill_id: Identifier
-    quantity: Quantity
+    quantity: Quantity | FractionalFillQuantity
 
     def __post_init__(self) -> None:
         if (
             not isinstance(self.fill_id, Identifier)
-            or not isinstance(self.quantity, Quantity)
+            or not isinstance(self.quantity, (Quantity, FractionalFillQuantity))
             or self.quantity.units == 0
         ):
             raise OrderStateError("Fill identity and positive quantity must be validated")
 
 
-def _validate_fills(fills: tuple[OrderFill, ...], total: Quantity) -> None:
+def _validate_fills(fills: tuple[OrderFill, ...], total: Quantity | FractionalFillQuantity) -> None:
     if type(fills) is not tuple or any(not isinstance(item, OrderFill) for item in fills):
         raise OrderStateError("Fill ledger must be an immutable tuple of typed fills")
     if len({item.fill_id for item in fills}) != len(fills):
         raise OrderStateError("Fill identities must be unique")
-    if sum(item.quantity.units for item in fills) != total.units:
+    with localcontext(Context(prec=80)):
+        summed = sum((Decimal(item.quantity.units) for item in fills), Decimal(0))
+    if summed != total.units:
         raise OrderStateError("Fill ledger must reconcile with cumulative quantity")
 
 
@@ -70,7 +73,7 @@ class OrderState:
     order_id: Identifier
     requested_quantity: Quantity
     status: OrderStatus = OrderStatus.PLANNED
-    filled_quantity: Quantity = field(default_factory=lambda: Quantity(0))
+    filled_quantity: Quantity | FractionalFillQuantity = field(default_factory=lambda: Quantity(0))
     venue_order_id: Identifier | None = None
     fills: tuple[OrderFill, ...] = ()
     uncertain_from: OrderStatus | None = None
@@ -84,7 +87,7 @@ class OrderState:
         if (
             not isinstance(self.order_id, Identifier)
             or not isinstance(self.requested_quantity, Quantity)
-            or not isinstance(self.filled_quantity, Quantity)
+            or not isinstance(self.filled_quantity, (Quantity, FractionalFillQuantity))
         ):
             raise OrderStateError("Order identifiers and quantities must be validated")
         _validate_fills(self.fills, self.filled_quantity)
@@ -149,14 +152,16 @@ class OrderState:
 @dataclass(frozen=True, slots=True)
 class OrderEvent:
     kind: OrderEventKind
-    fill_quantity: Quantity | None = None
+    fill_quantity: Quantity | FractionalFillQuantity | None = None
     venue_order_id: Identifier | None = None
     fill_id: Identifier | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.kind, OrderEventKind):
             raise OrderStateError("Order event kind must be typed")
-        if self.fill_quantity is not None and not isinstance(self.fill_quantity, Quantity):
+        if self.fill_quantity is not None and not isinstance(
+            self.fill_quantity, (Quantity, FractionalFillQuantity)
+        ):
             raise OrderStateError("Fill quantity must be validated")
         if self.venue_order_id is not None and not isinstance(self.venue_order_id, Identifier):
             raise OrderStateError("Venue order ID must be validated")
@@ -183,14 +188,14 @@ class VenueOrderSnapshot:
     order_id: Identifier
     found: bool
     status: OrderStatus | None = None
-    filled_quantity: Quantity = field(default_factory=lambda: Quantity(0))
+    filled_quantity: Quantity | FractionalFillQuantity = field(default_factory=lambda: Quantity(0))
     venue_order_id: Identifier | None = None
     fills: tuple[OrderFill, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.order_id, Identifier) or type(self.found) is not bool:
             raise OrderStateError("Reconciliation identity and found flag must be valid")
-        if not isinstance(self.filled_quantity, Quantity):
+        if not isinstance(self.filled_quantity, (Quantity, FractionalFillQuantity)):
             raise OrderStateError("Reconciled quantity must be validated")
         if self.venue_order_id is not None and not isinstance(self.venue_order_id, Identifier):
             raise OrderStateError("Reconciled venue order ID must be validated")
@@ -260,9 +265,12 @@ def transition_order(state: OrderState, event: OrderEvent) -> OrderState:
     filled = state.filled_quantity.units
     fills = state.fills
     if event.fill_quantity is not None:
-        if filled + event.fill_quantity.units > state.executable_quantity.units:
+        with localcontext(Context(prec=80)):
+            combined = Decimal(filled) + Decimal(event.fill_quantity.units)
+        if combined > state.executable_quantity.units:
             raise OrderStateError("Fill event exceeds remaining order quantity")
-        filled += event.fill_quantity.units
+        with localcontext(Context(prec=80)):
+            filled = Decimal(filled) + Decimal(event.fill_quantity.units)
         partial = filled < state.executable_quantity.units
         if (event.kind is OrderEventKind.PARTIAL_FILL) != partial:
             raise OrderStateError("Fill event quantity does not match event kind")
@@ -281,7 +289,7 @@ def transition_order(state: OrderState, event: OrderEvent) -> OrderState:
         state.order_id,
         state.requested_quantity,
         new_status,
-        Quantity(filled),
+        fill_quantity(filled),
         event.venue_order_id if event.kind is OrderEventKind.ACKNOWLEDGE else state.venue_order_id,
         fills,
         state.status if new_status is OrderStatus.UNKNOWN else None,

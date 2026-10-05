@@ -190,3 +190,19 @@ replay export without overwriting existing state. `check-health <directory>`
 checks disk reserve and completed-segment heartbeat, not market readiness.
 See [the review guide](docs/reviews/MACRO-DATA-02.md) for tested evidence and
 remaining gaps, and [the AWS runbook](infra/README.md) for review-only definitions.
+
+
+The connected first-order runner is available as:
+
+```sh
+SUSQALI_RELEASE_REVISION=<40-character-source-revision> susqali run-bot --instance-role --duration 300 --directory /private/runtime/bot
+```
+
+The command defaults to shadow. `--execute` enables the authorized bounded first
+order: one share, one attempt, existing spending caps, fresh mapping/account/feed
+checks, durable decisions and order recovery. `--market-id` selects validated
+reference mappings; the initial default is AL-02 Democratic and Republican.
+Create `HALT` in the runtime directory to stop new exposure. An executing session
+reconciles and cancels known open orders on exit. An unresolved order preserves
+its reservation and prevents another attempt. This first-order controller does
+not repeatedly trade an already traded portfolio.

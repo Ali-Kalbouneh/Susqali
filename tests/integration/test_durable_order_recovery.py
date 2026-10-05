@@ -170,7 +170,6 @@ def test_lost_acknowledgement_stays_unknown_without_reading_or_replacing(tmp_pat
         "exchange",
         "expiration",
         "limit",
-        "fractional",
     ],
 )
 def test_conflicting_or_incomplete_evidence_preserves_unknown(tmp_path: Path, fault: str) -> None:
@@ -181,6 +180,23 @@ def test_conflicting_or_incomplete_evidence_preserves_unknown(tmp_path: Path, fa
     )
     assert result.intent == pending and result.intent.state.status is OrderStatus.UNKNOWN
     assert store.latest(LOCAL) == pending and not result.order_submission_available
+
+
+def test_fractional_execution_recovers_exactly_and_survives_journal_replay(tmp_path: Path) -> None:
+    path = tmp_path / "fractional.sqlite3"
+    store = setup(path)
+    result = recover_known_order(
+        store,
+        WitnessReader(fault="fractional"),
+        LOCAL,
+        Identifier("recover"),
+        clock=lambda: CHECKED,
+    )
+    assert result.intent.state.status is OrderStatus.PARTIALLY_FILLED
+    assert result.intent.state.filled_quantity.units == Decimal("2.5")
+    assert result.intent.state.fills[0].quantity.units == Decimal("2.5")
+    assert result.intent.command.quantity == Quantity(4)
+    assert SQLiteIntentStore(path).latest(LOCAL) == result.intent
 
 
 def test_observed_fill_identity_cannot_be_rewritten(tmp_path: Path) -> None:

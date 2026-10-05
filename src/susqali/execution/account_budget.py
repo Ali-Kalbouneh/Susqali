@@ -193,11 +193,13 @@ def purchase_account_budget(
             if intent.abandoned_before_submission:
                 reservations.append(CashReservation(state.order_id, Decimal(0)))
                 continue
-            remaining = state.requested_quantity.units
+            remaining = Decimal(state.requested_quantity.units)
             if state.status in _TERMINAL:
-                remaining = 0
+                remaining = Decimal(0)
             elif state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
-                remaining = state.executable_quantity.units - state.filled_quantity.units
+                remaining = Decimal(state.executable_quantity.units) - Decimal(
+                    state.filled_quantity.units
+                )
             reservations.append(
                 CashReservation(
                     state.order_id,

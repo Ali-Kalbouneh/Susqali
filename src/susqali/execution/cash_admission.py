@@ -126,9 +126,11 @@ def assess_cash_admission(
                 raise CashAdmissionError("cash_admission_opposite_resting_order")
             if item.cash_admission is None:
                 raise CashAdmissionError("cash_admission_prior_reservation_missing")
-            remaining = state.requested_quantity.units
+            remaining = Decimal(state.requested_quantity.units)
             if state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
-                remaining = state.executable_quantity.units - state.filled_quantity.units
+                remaining = Decimal(state.executable_quantity.units) - Decimal(
+                    state.filled_quantity.units
+                )
             held += prior.limit_price.decimal() * remaining + item.cash_admission.fee_reserve
         available = account.snapshot.balance - held
         if (

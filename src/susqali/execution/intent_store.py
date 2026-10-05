@@ -28,7 +28,15 @@ from susqali.adapters.susq.receipts import (
     parse_cancellation_receipt,
     parse_placement_receipt,
 )
-from susqali.domain.values import Identifier, Price, Quantity, utc
+from susqali.domain.values import (
+    Identifier,
+    Price,
+    Quantity,
+    decoded_fill_quantity,
+    encoded_fill_quantity,
+    fill_quantity,
+    utc,
+)
 from susqali.execution.cash_admission import (
     CashAdmission,
     CashAdmissionLimits,
@@ -223,7 +231,7 @@ def _provenance(value: IntentProvenance) -> dict[str, Any]:
 def _event(value: OrderEvent) -> dict[str, Any]:
     return {
         "kind": value.kind.value,
-        "quantity": value.fill_quantity.units if value.fill_quantity else None,
+        "quantity": encoded_fill_quantity(value.fill_quantity) if value.fill_quantity else None,
         "venue_id": value.venue_order_id.value if value.venue_order_id else None,
         "fill_id": value.fill_id.value if value.fill_id else None,
     }
@@ -232,7 +240,7 @@ def _event(value: OrderEvent) -> dict[str, Any]:
 def _read_event(value: dict[str, Any]) -> OrderEvent:
     event = OrderEvent(
         OrderEventKind(value["kind"]),
-        Quantity(value["quantity"]) if value["quantity"] is not None else None,
+        decoded_fill_quantity(value["quantity"]) if value["quantity"] is not None else None,
         Identifier(value["venue_id"]) if value["venue_id"] is not None else None,
         Identifier(value["fill_id"]) if value["fill_id"] is not None else None,
     )
@@ -365,7 +373,6 @@ def recovery_snapshot(
                 fill.side != command.side.value
                 or (fill.signed_quantity > 0) != (fill.side == "yes")
                 or quantity == 0
-                or quantity != quantity.to_integral_value()
                 or fill.price is None
                 or not 0 <= fill.price <= 1
                 or fill.filled_at < order.created_at
@@ -375,7 +382,7 @@ def recovery_snapshot(
             effective = fill.price if fill.side == "yes" else 1 - fill.price
             if effective > command.limit_price.decimal():
                 raise IntentStoreError("intent_fill_limit_conflict")
-            fills.append(OrderFill(Identifier(str(fill.fill_id)), Quantity(int(quantity))))
+            fills.append(OrderFill(Identifier(str(fill.fill_id)), fill_quantity(quantity)))
             weighted += fill.signed_quantity * fill.price
         if (total == 0 and witness.average_price is not None) or (
             total != 0
@@ -384,7 +391,7 @@ def recovery_snapshot(
             raise IntentStoreError("intent_fill_average_mismatch")
         amount = total.copy_abs()
         executable = state.executable_quantity.units
-        if amount != amount.to_integral_value() or amount > executable:
+        if amount > executable:
             raise IntentStoreError("intent_fill_quantity_conflict")
         if (order.open and order.reported_quantity + amount > executable) or (
             not order.open and not amount <= order.reported_quantity <= executable
@@ -409,7 +416,7 @@ def recovery_snapshot(
                     state.order_id,
                     True,
                     OrderStatus.EXPIRED,
-                    Quantity(int(amount)),
+                    fill_quantity(amount),
                     state.venue_order_id,
                     tuple(fills),
                 )
@@ -440,7 +447,7 @@ def recovery_snapshot(
         else:
             return None
     return VenueOrderSnapshot(
-        state.order_id, True, status, Quantity(int(amount)), state.venue_order_id, tuple(fills)
+        state.order_id, True, status, fill_quantity(amount), state.venue_order_id, tuple(fills)
     )
 
 
