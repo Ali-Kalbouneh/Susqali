@@ -1270,3 +1270,13 @@ to 30 seconds beyond the observation duration. Exceeding the allowance follows
 the existing raw-retention/failure path; do not convert dropped application work
 into a successful readiness claim. This fixes completion semantics, not the
 remaining market initialization/reference/production-execution gates.
+
+## 2026-10-05 — D098: respect documented optional Kalshi subtitle metadata
+
+Fresh official control-market responses omit subtitle; the current official
+OpenAPI Market schema lists it as an optional string. Treat an absent subtitle
+as empty display metadata, while rejecting a present non-string value. Keep
+ticker, event relation, title, side labels, active status, source update time
+and rules mandatory for our mapping validation. Do not infer freshness or
+contract identity from the optional display field. Official schema retrieved
+from https://docs.kalshi.com/openapi.yaml on 2026-10-05.

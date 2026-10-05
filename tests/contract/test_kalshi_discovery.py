@@ -43,6 +43,20 @@ def test_empty_secondary_descriptive_fields_are_preserved() -> None:
     assert parsed.rules_secondary == ""
 
 
+def test_documented_optional_subtitle_does_not_block_required_identity() -> None:
+    raw = json.loads(FIXTURE.read_text())
+    market = raw["events"][0]["markets"][0]
+    del market["subtitle"]
+    parsed = parse_discovery_page(json.dumps(raw)).events[0].markets[0]
+    assert parsed.subtitle == ""
+    assert parsed.title == market["title"]
+    assert parsed.rules_primary == market["rules_primary"]
+    assert parsed.updated_time == datetime(2026, 9, 29, 16, tzinfo=UTC)
+    del market["title"]
+    with pytest.raises(KalshiDiscoveryError, match="required metadata"):
+        parse_discovery_page(json.dumps(raw))
+
+
 @pytest.mark.parametrize(
     "raw",
     [
@@ -91,6 +105,8 @@ def test_event_fields_are_validated(field: str, value: object) -> None:
     ("field", "value"),
     [
         ("ticker", "bad ticker"),
+        ("subtitle", None),
+        ("subtitle", 1),
         ("title", ""),
         ("status", 3),
         ("updated_time", "2026-09-29 16:00:00"),

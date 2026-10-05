@@ -2941,3 +2941,44 @@ ACKs and overflow. Full local gate and actual worker acceptance pending.
 Full local gate PASS: 2,252 tests in 51.06 seconds, 95.47% coverage, Ruff,
 strict mypy on 236 files, secret boundaries, configuration/mapping audit and
 frozen foundation replay. Worker acceptance and exact-head CI remain pending.
+
+Rebuilt source-matched wheel/clean installed replay smoke PASS. Immutable
+cd1459e staging efe43280-17ff-4e2c-b72a-4d1d436d1c67 PASS. PR #47 exact
+cd1459e both CI runs 37380693567 and 37380669036 PASS; merged without bypass.
+Full-reference acceptance ad683da6-7bf3-430c-9eb2-c4e17ecee56c terminal FAILED
+with competition_capture_writer_overloaded. Scope: 237 contracts, 220 references;
+no full shadow acceptance, no new launch authority. Do not reuse this terminal
+handle or claim its failed capture as a verified archive.
+
+Current official public pages for all four controls and all eight external
+control legs retrieved successfully on 2026-10-05. Each Susquehanna freeform
+description explicitly names November 3, 2026; title, chamber, party, tournament
+and settlement metadata match the expected contract identities. External titles
+and parties match; all eight external markets are active. Canonical control
+identity/parser integration and live mapping authority remain pending. Public
+metadata downloaded to private temporary files; no account data or credentials.
+
+## 2026-10-05 — MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE
+
+Fresh control metadata revealed a real parser mismatch: current Kalshi responses
+omit optional subtitle. Verified optional status against the current official
+OpenAPI schema; accept absence as empty and reject present non-string values.
+Identity/rule/time requirements are unchanged. Contract gate 22 tests PASS;
+production parsers successfully read all four fresh Kalshi and four Polymarket
+control responses. Full local gate pending.
+
+Full-reference timing 00a9bf0f-f394-4897-bc76-2ff1cbb0f7c5 terminal Failed
+with writer overload. First sample: 1,250 queue arrivals, 811 consumed, backlog
+439; final sample: 2,412 arrivals, 1,388 consumed, backlog 1,024. 1,369
+canonical commits cost 13.305 seconds; quote/invalidate calls cost 41.932
+seconds including lock wait, and one archive finalization cost 36.8 seconds.
+No authority or source-data weakening: the full-scope writer needs real throughput
+improvement, not a larger queue or a claim that pilot acceptance proves scale.
+Original service restoration after full acceptance failure independently PASS
+(62efee21-de14-4dea-ba9f-00492b645a79); timing restoration remains to verify.
+
+Optional-subtitle full gate PASS: 2,255 tests in 50.64 seconds, 95.48%
+coverage, strict types/Ruff/secrets, config/mapping audit and frozen replay.
+Timing diagnostic restoration independently verified by
+46675309-9c90-4146-b5fe-ec5759ab1ebe: original capture active on 253148f.
+PR #47 merged commit f843f64aa683c65da4482ad083d2f7b6e6dc7ffa.
