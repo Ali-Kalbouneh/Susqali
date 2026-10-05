@@ -873,3 +873,69 @@ def test_cancel_drains_accepted_raw_frames_before_disconnect(repo_root: Path) ->
         assert records == ["susq_batch", "susq_batch", "disconnected", "disconnected"]
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("drain_seconds", [30, 0.05], ids=["drained", "drain_timeout"])
+def test_normal_deadline_applies_accepted_prefix_before_disconnect(
+    repo_root: Path, monkeypatch: pytest.MonkeyPatch, drain_seconds: float
+) -> None:
+    monkeypatch.setattr(
+        "susqali.adapters.susq.competition_stream._NORMAL_DRAIN_SECONDS", drain_seconds
+    )
+
+    async def run() -> None:
+        entered = Event()
+        released = Event()
+        records: list[str] = []
+
+        class BufferedSocket(Socket):
+            async def send(self, raw: str) -> None:
+                await super().send(raw)
+                item = json.loads(raw)
+                if item["event"] == "phx_join" and item["topic"].endswith(":318"):
+                    for _ in range(2):
+                        self.queue.put_nowait(
+                            json.dumps(
+                                {
+                                    "topic": item["topic"],
+                                    "event": "broadcast",
+                                    "payload": {"event": "market_batch", "payload": batch()},
+                                },
+                                default=float,
+                            )
+                        )
+
+        @asynccontextmanager
+        async def connect(url: str, headers: dict[str, str]) -> AsyncIterator[BufferedSocket]:
+            yield BufferedSocket()
+
+        def source(
+            kind: str, raw: str | bytes, at: datetime, identifier: str, connection: int
+        ) -> None:
+            if kind == "susq_batch":
+                entered.set()
+                assert released.wait(2)
+                records.append(kind)
+            elif kind == "susq_connection" and json.loads(raw)["state"] == "disconnected":
+                records.append("disconnected")
+
+        async def release_after_deadline() -> None:
+            await asyncio.sleep(1.1)
+            assert entered.is_set()
+            released.set()
+
+        release_task = asyncio.create_task(release_after_deadline())
+        result = await run_competition_stream(
+            **arguments(repo_root), connector=connect, on_source=source
+        )
+        await release_task
+        if drain_seconds == 30:
+            assert result["updates"] == 2
+            assert not result["fault_counts"]
+        else:
+            assert result["updates"] == 0
+            assert result["fault_counts"] == {"source_shutdown_unprocessed": 1}
+            assert result["failed_market_ids"] == ["318", "319"]
+        assert records == ["susq_batch", "susq_batch", "disconnected", "disconnected"]
+
+    asyncio.run(run())
