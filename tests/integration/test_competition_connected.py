@@ -2,6 +2,7 @@ import asyncio
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ import pytest
 
 from susqali.adapters.streaming import StreamError, StreamResult
 from susqali.adapters.susq.catalog import TournamentCatalog
-from susqali.app.capture_rotation import CaptureRotation, Segment
+from susqali.app.capture_rotation import CaptureRotation, InvalidationDelivery, Segment
 from susqali.app.competition_connected import capture_competition_connected
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Venue
@@ -19,13 +20,51 @@ from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.competition_markets import CompetitionMarket, load_competition_markets
 from susqali.operations.research_config import load_research_config
 from susqali.operations.secrets import ApiCredential
+from susqali.simulation.recorded import RecordedEvent
 from susqali.storage.archive import archive_journal, restore_archive
 from susqali.storage.capture_context import capture_context, decode_context
-from susqali.storage.live import LiveJournal
+from susqali.storage.live import JournalError, LiveJournal, QuoteDelivery
 from susqali.storage.source import SourceJournal
 from tests.integration.test_live_journal import event
 from tests.unit.test_susq_multiplex import mux
 from tests.unit.test_susq_stream import TID, state
+
+
+def test_rotation_mixed_delivery_state_changes_only_after_full_commit(tmp_path: Path) -> None:
+    quote = event().quote
+    assert quote is not None
+    rotation = CaptureRotation(tmp_path, load_research_config(Path("config/research.toml")))
+    deliveries = (
+        QuoteDelivery(quote, "snapshot"),
+        InvalidationDelivery(quote.market, quote.venue, quote.received_timestamp),
+        QuoteDelivery(quote, "update"),
+    )
+    with closing(rotation.current.sink.journal.connect()) as connection:
+        connection.execute(
+            "CREATE TRIGGER reject_gap BEFORE INSERT ON events WHEN NEW.revision=3 "
+            "BEGIN SELECT RAISE(ABORT, 'test_failure'); END"
+        )
+    with pytest.raises(JournalError):
+        rotation.deliver_many(deliveries)
+    assert not rotation.latest and not rotation.identities and not rotation.markets
+    assert rotation.current.sink.count == 0 and rotation.current.sink.last_at is None
+    with closing(rotation.current.sink.journal.connect()) as connection:
+        connection.execute("DROP TRIGGER reject_gap")
+    rotation.deliver_many(deliveries)
+    assert rotation.latest == {(quote.market, quote.venue): quote}
+    assert [row.kind for row in rotation.current.sink.journal.events()] == [
+        "snapshot",
+        "evaluate",
+        "disconnect",
+        "update",
+        "evaluate",
+    ]
+    before = rotation.current.sink.journal.verify()
+    invalid_cases: tuple[object, ...] = ([], ("invalid",), deliveries * 43)
+    for invalid in invalid_cases:
+        with pytest.raises(StreamError, match="batch_invalid"):
+            rotation.deliver_many(invalid)  # type: ignore[arg-type]
+    assert rotation.current.sink.journal.verify() == before
 
 
 def options(repo_root: Path, tmp_path: Path) -> dict[str, Any]:
@@ -162,6 +201,15 @@ def test_full_eligible_reference_scope_uses_bounded_shared_groups_and_preserves_
     repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     feeds(repo_root, monkeypatch)
+    commits: list[int] = []
+    original_append = LiveJournal.append_many
+
+    def append_many(self: LiveJournal, events: tuple[RecordedEvent, ...]) -> int:
+        revision = original_append(self, events)
+        commits.append(len(events))
+        return revision
+
+    monkeypatch.setattr(LiveJournal, "append_many", append_many)
     rows = json.loads((repo_root / "config/market_mappings.json").read_bytes())["contracts"]
     identifiers = tuple(
         str(row["susq_market_id"])
@@ -215,6 +263,8 @@ def test_full_eligible_reference_scope_uses_bounded_shared_groups_and_preserves_
     assert summary["reference_market_ids"] == list(identifiers)
     assert decode_context(capture_context(summary))["reference_market_ids"] == list(identifiers)
     assert int(str(report["events"])) >= 880
+    assert sum(commits) == report["events"]
+    assert len(commits) < len(selected) // 4
     assert not report["shadow_ready"] and not report["order_submission_available"]
 
 

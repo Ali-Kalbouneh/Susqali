@@ -21,9 +21,9 @@ from susqali.adapters.susq.catalog import TournamentCatalog
 from susqali.adapters.susq.competition_stream import run_competition_stream
 from susqali.adapters.susq.stream import TournamentStreamState
 from susqali.app.capture_rotation import CaptureRotation, Segment
+from susqali.app.capture_rotation import InvalidationDelivery as _Invalidate
 from susqali.app.competition_capture import CompetitionSourceCapture
 from susqali.app.polymarket_stream import probe_polymarket_stream
-from susqali.domain.events import MarketDataQuote
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import MarketKey, Venue
 from susqali.operations.capture_markets import CaptureMarket
@@ -31,19 +31,7 @@ from susqali.operations.competition_markets import CompetitionMarket, competitio
 from susqali.operations.research_config import ResearchConfig
 from susqali.operations.secrets import ApiCredential
 from susqali.storage.capture_context import CaptureProvenance
-
-
-@dataclass(frozen=True, slots=True)
-class _Quote:
-    quote: MarketDataQuote
-    kind: str
-
-
-@dataclass(frozen=True, slots=True)
-class _Invalidate:
-    market: MarketKey
-    venue: Venue
-    at: datetime
+from susqali.storage.live import QuoteDelivery as _Quote
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,29 +236,48 @@ async def capture_competition_connected(
     async def writer() -> None:
         nonlocal state
         next_rotation = time.monotonic() + 60
+        pending: _Tick | _Stop | None = None
 
         try:
             while True:
-                item = await queue.get()
+                if pending is None:
+                    item = await queue.get()
+                else:
+                    item, pending = pending, None
+                acknowledgements = 1
                 try:
                     if isinstance(item, _Stop):
                         break
-                    if isinstance(item, _Quote):
-                        await write(rotation.quote, item.quote, item.kind, item.quote.market)
-                        state = (
-                            state.accept_update(item.quote)
-                            if item.kind == "update"
-                            else state.accept_snapshot(item.quote)
-                        )
-                        on_state(state)
-                    elif isinstance(item, _Invalidate):
-                        await write(rotation.invalidate, item.market, item.venue, item.at)
-                        for stream in state.streams:
-                            if stream.market == item.market and stream.key.venue == item.venue:
-                                state = state.invalidate_stream(
-                                    item.venue, stream.key.venue_market_id
+                    if isinstance(item, (_Quote, _Invalidate)):
+                        batch: list[_Quote | _Invalidate] = [item]
+                        while len(batch) < 128:
+                            try:
+                                following = queue.get_nowait()
+                            except asyncio.QueueEmpty:
+                                break
+                            if isinstance(following, (_Tick, _Stop)):
+                                pending = following
+                                break
+                            batch.append(following)
+                        acknowledgements = len(batch)
+                        await write(rotation.deliver_many, tuple(batch))
+                        for delivery in batch:
+                            if isinstance(delivery, _Quote):
+                                state = (
+                                    state.accept_update(delivery.quote)
+                                    if delivery.kind == "update"
+                                    else state.accept_snapshot(delivery.quote)
                                 )
-                        on_state(state)
+                            else:
+                                for stream in state.streams:
+                                    if (
+                                        stream.market == delivery.market
+                                        and stream.key.venue == delivery.venue
+                                    ):
+                                        state = state.invalidate_stream(
+                                            delivery.venue, stream.key.venue_market_id
+                                        )
+                            on_state(state)
                     else:
                         await write(rotation.evaluate, item.at)
                     if (
@@ -281,7 +288,8 @@ async def capture_competition_connected(
                         finish_later(await write(rotate))
                         next_rotation = time.monotonic() + 60
                 finally:
-                    queue.task_done()
+                    for _ in range(acknowledgements):
+                        queue.task_done()
             # A source/control-only tail still archives with a genuine blocked
             # evaluation of the known reference markets, rather than dropping
             # its source records because no new quote arrived after rotation.

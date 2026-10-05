@@ -2982,3 +2982,24 @@ coverage, strict types/Ruff/secrets, config/mapping audit and frozen replay.
 Timing diagnostic restoration independently verified by
 46675309-9c90-4146-b5fe-ec5759ab1ebe: original capture active on 253148f.
 PR #47 merged commit f843f64aa683c65da4482ad083d2f7b6e6dc7ffa.
+
+## 2026-10-05 — MICRO-DATA-MIXED-DELIVERY-BATCHES
+
+Full-scope timing proved the canonical queue cannot drain arrivals fast enough.
+Collect up to 128 contiguous quote/invalidation deliveries in exact FIFO order;
+ticks and stop remain ordering barriers. Commit quote/evaluation pairs and known
+gap identities together in one FULL-synchronous transaction, then publish each
+state transition in order. Rotation latest/identity/market state changes only
+after the entire transaction commits. No source-clock, raw retention, capture
+scope, queue-bound or live-authority changes. Existing single-quote/gap APIs
+retain the same event IDs, timestamps and checksum chains. Gap sink cursors now
+also remain unchanged on commit failure.
+
+Targeted gate: 27 journal/capture tests PASS, including mixed individual/batch
+checksum equality, source clocks, one-commit behavior, failed-gap rollback and
+rotation-state atomicity. Full gate: 2,258 tests in 50.13 seconds, 95.47%
+coverage, strict mypy on 236 files, Ruff, secret boundaries, config/mapping audit
+and frozen replay. Added full 220-reference burst commit bound subsequently
+PASS in the 13-test connected-capture suite, strict types/Ruff PASS. Actual
+full-reference acceptance and new exact-head CI remain pending. PR #48 merged
+after both required checks passed as 318fe05ef8234c156e2343845cb37a90d801084a.

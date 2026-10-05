@@ -75,7 +75,8 @@
     "MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS",
     "MICRO-DATA-COMPETITION-REFERENCE-SCOPE",
     "MICRO-DATA-NORMAL-SHUTDOWN-DRAIN",
-    "MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE"
+    "MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE",
+    "MICRO-DATA-MIXED-DELIVERY-BATCHES"
   ],
   "completed_macro_checkpoints": [
     {
@@ -121,20 +122,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2255,
-    "coverage_percent": "95.48",
+    "tests_passed": 2258,
+    "coverage_percent": "95.47",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 236,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Prior PR #47 both exact-head CI runs passed and merged; optional-subtitle CI pending",
+    "remote_ci": "Prior PR #48 exact head both CI checks passed and merged; mixed-delivery batching CI pending",
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "cd1459e6a09eb7d8a79cc238c50f7300b50ff3e1",
-    "working_tree": "codex/kalshi-optional-subtitle",
-    "integrated_commit": "f843f64aa683c65da4482ad083d2f7b6e6dc7ffa"
+    "base_commit": "7401aedb4fa8dc01c6ca66ff4c9d7d7fe51a7018",
+    "working_tree": "codex/competition-mixed-batches",
+    "integrated_commit": "318fe05ef8234c156e2343845cb37a90d801084a"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -190,7 +191,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-05T22:16:54.625405+00:00",
+  "updated_at": "2026-10-05T22:21:13.889083+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1423,6 +1424,19 @@
     "fresh_control_responses_parsed": 4,
     "contract_tests_passed": 22,
     "full_local_gate_passed": true,
+    "live_authority": false
+  },
+  "competition_mixed_delivery_batches": {
+    "maximum_writer_deliveries": 128,
+    "maximum_sink_deliveries": 512,
+    "quote_evaluation_pairs_preserved": true,
+    "gap_order_preserved": true,
+    "source_clocks_preserved": true,
+    "publication_after_atomic_commit": true,
+    "rotation_state_after_atomic_commit": true,
+    "queue_capacity_unchanged": true,
+    "full_local_gate_passed": true,
+    "full_reference_acceptance": false,
     "live_authority": false
   }
 }

@@ -1280,3 +1280,15 @@ ticker, event relation, title, side labels, active status, source update time
 and rules mandatory for our mapping validation. Do not infer freshness or
 contract identity from the optional display field. Official schema retrieved
 from https://docs.kalshi.com/openapi.yaml on 2026-10-05.
+
+## 2026-10-05 — D099: commit mixed canonical transitions in bounded FIFO batches
+
+The 220-reference timing run consumed only 1,388 of 2,412 arrivals before the
+1,024-slot queue filled; 1,369 separate canonical transactions cost 13.305
+seconds. Group up to 128 already-queued quote/gap transitions into one atomic
+commit. Preserve each quote's evaluation, every material gap, FIFO order, source
+and receipt clocks, individual event IDs and per-event checksum chaining.
+Periodic evaluation and stop markers are barriers. Keep the existing overflow
+fault and queue bound. Publish canonical and rotation state only after commit,
+so transaction failure cannot expose a partial batch as current truth. This is
+a throughput repair, not approval to trade or proof of full-scale acceptance.

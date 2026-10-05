@@ -7,7 +7,7 @@ import json
 import os
 import sqlite3
 from contextlib import closing
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -208,6 +208,21 @@ class LiveJournal:
         return hashlib.sha256(payload).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class QuoteDelivery:
+    quote: MarketDataQuote
+    kind: str
+    delivered_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GapDelivery:
+    market: MarketKey
+    venue: Venue
+    identifier: Identifier
+    at: datetime
+
+
 class JournalSink:
     """Persist delivery order; original source/receipt clocks remain on the quote."""
 
@@ -240,17 +255,45 @@ class JournalSink:
         """Commit quote/evaluation pairs in order, preserving original quote clocks."""
         if not isinstance(quotes, tuple) or len(quotes) > 512:
             raise JournalError("journal_event_invalid")
-        if not quotes:
+        self.deliver_many(tuple(QuoteDelivery(q, kind, delivered_at) for q in quotes))
+
+    def deliver_many(self, deliveries: tuple[QuoteDelivery | GapDelivery, ...]) -> None:
+        """Commit mixed quote/gap transitions without changing delivery order."""
+        if (
+            not isinstance(deliveries, tuple)
+            or len(deliveries) > 512
+            or any(not isinstance(item, (QuoteDelivery, GapDelivery)) for item in deliveries)
+        ):
+            raise JournalError("journal_event_invalid")
+        if not deliveries:
             return
         count, last_at = self.count, self.last_at
         events = []
-        for quote in quotes:
-            proposed = utc(delivered_at or quote.received_timestamp)
+        for item in deliveries:
+            proposed = utc(
+                (item.delivered_at or item.quote.received_timestamp)
+                if isinstance(item, QuoteDelivery)
+                else item.at
+            )
             count += 1
-            delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{count}"))
             at = max(proposed, last_at + timedelta(microseconds=1)) if last_at else proposed
+            if isinstance(item, GapDelivery):
+                events.append(
+                    RecordedEvent(
+                        Identifier(f"gap:{self.session_id}:{count}"),
+                        at,
+                        "disconnect",
+                        item.market,
+                        venue=item.venue,
+                        venue_market_id=item.identifier,
+                    )
+                )
+                last_at = at
+                continue
+            quote = item.quote
+            delivered = replace(quote, event_id=Identifier(f"capture:{self.session_id}:{count}"))
             events.append(
-                RecordedEvent(delivered.event_id, at, kind, quote.market, quote=delivered)
+                RecordedEvent(delivered.event_id, at, item.kind, quote.market, quote=delivered)
             )
             count += 1
             last_at = at + timedelta(microseconds=1)
@@ -268,17 +311,7 @@ class JournalSink:
     def invalidate(
         self, venue: Venue, identifier: Identifier, market: MarketKey, at: datetime
     ) -> None:
-        self.count += 1
-        self.journal.append(
-            RecordedEvent(
-                Identifier(f"gap:{self.session_id}:{self.count}"),
-                self.at(at),
-                "disconnect",
-                market,
-                venue=venue,
-                venue_market_id=identifier,
-            )
-        )
+        self.deliver_many((GapDelivery(market, venue, identifier, at),))
 
     def evaluate(self, market: MarketKey, at: datetime) -> None:
         self.count += 1
