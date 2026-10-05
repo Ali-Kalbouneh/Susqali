@@ -1225,3 +1225,23 @@ and cursor/identity faults revoke the shard until reconnect. Keep a single pendi
 request, bounded refresh timing and strict source schema. No generic control frames
 or private reference-venue trading scope are added. This does not approve mappings
 or a production valuation model.
+
+## 2026-10-05 — D095: separate transport acknowledgements from durable processing
+
+The 600-second 5e6ba68 capture completed without writer overflow but recorded
+four unacknowledged heartbeat faults. The receive coroutine previously awaited
+each source write before reading protocol replies. Keep one socket reader and
+move ordered durable processing to a separate task with a 256-frame queue and
+a 1 MiB raw-byte bound per shard, including the in-flight frame in byte accounting.
+Keep actual receipt clocks captured at socket receipt; source commits still precede
+book processing and publication. REST bootstrap waits for a finite received
+watermark to be processed before publishing or replaying its snapshot.
+
+Overflow invalidates the shard and retains accepted frames plus the overflow
+frame in arrival order. Cancellation drains in-flight source writes and queued
+raw evidence before recording disconnects, without publishing more books.
+Unprocessed accepted frames prevent a healthy end-of-run claim. Storage failure
+still halts the entire capture. No endpoints, financial authority, source-clock
+semantics, market scope, or risk limits change. Local regressions cover blocked
+source writes, heartbeat ACKs, bootstrap ordering, cancellation and both buffer
+bounds. Full local gate and actual-worker acceptance are required before release.
