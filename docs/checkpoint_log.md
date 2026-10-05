@@ -2905,3 +2905,39 @@ smoke PASS. Full external reference acceptance remains pending; mocked stream
 coverage does not establish network performance or freshness. Source-matched
 b0300ea reader acceptance is running as 3db46453-e6d8-434e-9b0d-3ba4c48337b6,
 600 seconds with one reference and automatic original-service restoration.
+
+PR #43 exact 5e6ba68 both required CI runs PASS; merged with preserved history
+as 3361f68ade0a965eb9daa1ca3207f9a68f20b7bd. PR #44 retargeted to main
+without changing source revision. PR #46 exact b300757 both CI runs PASS
+(37378170655, 37378153890); immutable staging 5b9b0082-15af-49c8-b92a-f394491f843d
+PASS, active worker unchanged. PR #44/#45 checks still completing; no bypass.
+Reader worker acceptance remains running as 3db46453-e6d8-434e-9b0d-3ba4c48337b6.
+
+PR #44, #45 and #46 both required exact-head CI checks PASS; merged in dependency
+order with preserved history as 4093ca67, 80b4ad14 and e9651261 respectively.
+Reader acceptance 3db46453-e6d8-434e-9b0d-3ba4c48337b6 terminal Success
+means capture completion, not full shadow acceptance: 600 seconds, 237 subscribed,
+199 initialized, one reference, 21 segments, 94,406 canonical events and 25,737
+source records. No heartbeat faults; all ten shards report unprocessed accepted
+data at shutdown. Kalshi reconnect failures nine, Polymarket failures two.
+Independent restoration a4b7f225-fd43-4095-bbb7-5b4895bb2b05 PASS: original
+capture active and current release still 253148f. No live orders or activation.
+
+## 2026-10-05 — MICRO-DATA-NORMAL-SHUTDOWN-DRAIN
+
+At a normal observation deadline, stop subscription, receipt, REST refresh and
+heartbeat tasks before draining the finite accepted broadcast watermark. Keep the
+ordered processor and socket context alive for at most 30 additional seconds;
+this allowance receives no new data. Only after every accepted broadcast is
+durably recorded and applied may normal completion verify shard state. External
+cancellation, protocol/storage failures and drain timeout retain the raw prefix
+and fail closed without publishing further queued books. Existing source clocks,
+queue bounds, endpoints and live authority stay unchanged.
+
+Targeted integration gate: 43 tests PASS, including blocked source writes crossing
+the observation deadline, bounded drain timeout, cancellation ordering, heartbeat
+ACKs and overflow. Full local gate and actual worker acceptance pending.
+
+Full local gate PASS: 2,252 tests in 51.06 seconds, 95.47% coverage, Ruff,
+strict mypy on 236 files, secret boundaries, configuration/mapping audit and
+frozen foundation replay. Worker acceptance and exact-head CI remain pending.

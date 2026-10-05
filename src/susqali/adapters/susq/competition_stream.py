@@ -30,6 +30,7 @@ from susqali.operations.secrets import ApiCredential
 BookObserver = Callable[[TournamentStreamState, datetime], None]
 MarketInvalidation = Callable[[str], None]
 CompetitionSourceObserver = Callable[[str, str | bytes, datetime, str, int], None]
+_NORMAL_DRAIN_SECONDS = 30
 
 _SOCKET_REASONS = frozenset(
     {
@@ -194,8 +195,12 @@ async def run_competition_stream(
             mux.invalidate_market(identifier)
             on_invalidate(identifier)
 
+        attempt_deadline = asyncio.get_running_loop().time() + seconds
         try:
-            async with asyncio.timeout(seconds):
+            # A normal observation deadline stops intake before draining the
+            # accepted prefix. The additional bounded allowance is for drain,
+            # not for receiving more market data.
+            async with asyncio.timeout(seconds + _NORMAL_DRAIN_SECONDS):
                 async with connector(active_session.websocket_url(), {}) as ws:
                     for identifier in ids:
                         await asyncio.to_thread(
@@ -406,11 +411,28 @@ async def run_competition_stream(
 
                     try:
                         async with asyncio.TaskGroup() as group:
-                            group.create_task(subscribe())
-                            group.create_task(receive())
-                            group.create_task(process())
-                            group.create_task(refresh())
-                            group.create_task(heartbeat())
+                            producers = (
+                                group.create_task(subscribe()),
+                                group.create_task(receive()),
+                                group.create_task(refresh()),
+                                group.create_task(heartbeat()),
+                            )
+                            processor = group.create_task(process())
+
+                            async def finish() -> None:
+                                await asyncio.sleep(
+                                    max(0, attempt_deadline - asyncio.get_running_loop().time())
+                                )
+                                for task in producers:
+                                    task.cancel()
+                                await asyncio.gather(*producers, return_exceptions=True)
+                                watermark = received
+                                async with committed:
+                                    while processed < watermark:
+                                        await committed.wait()
+                                processor.cancel()
+
+                            group.create_task(finish())
                     except* (ValueError, OSError, WebSocketException) as errors:
                         faults["socket_or_message_invalid"] += 1
                         _record_socket_reason(faults, errors)

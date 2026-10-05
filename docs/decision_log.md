@@ -1258,3 +1258,15 @@ reference identities load together and retain exact provenance; complete 224
 reference integration and actual-worker acceptance remain required. Report
 permanent disabled market IDs separately so runtime validation faults can be
 repaired from precise evidence rather than guessed from aggregate counters.
+
+## 2026-10-05 — D097: drain normal accepted prefixes before disconnect
+
+The b0300ea worker run has no heartbeat faults but every shard ends with accepted
+raw frames not applied because the observation timer cancels the processor.
+Distinguish normal observation completion from failure/cancellation: stop all
+producers, wait for the finite received watermark to be processed inside the
+open socket context, then stop the processor. Limit that processing allowance
+to 30 seconds beyond the observation duration. Exceeding the allowance follows
+the existing raw-retention/failure path; do not convert dropped application work
+into a successful readiness claim. This fixes completion semantics, not the
+remaining market initialization/reference/production-execution gates.
