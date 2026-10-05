@@ -18,7 +18,7 @@ from susqali.domain.values import Identifier, MarketKey, Venue
 from susqali.operations.health import write_health
 from susqali.operations.research_config import ResearchConfig
 from susqali.storage.capture_context import CaptureProvenance
-from susqali.storage.live import JournalSink, LiveJournal
+from susqali.storage.live import GapDelivery, JournalSink, LiveJournal, QuoteDelivery
 from susqali.storage.source import SourceJournal
 
 
@@ -28,6 +28,13 @@ class Segment:
     previous: str | None
     sink: JournalSink
     source: SourceJournal
+
+
+@dataclass(frozen=True, slots=True)
+class InvalidationDelivery:
+    market: MarketKey
+    venue: Venue
+    at: datetime
 
 
 class CaptureRotation:
@@ -88,6 +95,36 @@ class CaptureRotation:
             if key in self.identities:
                 self.current.sink.invalidate(venue, self.identities[key], market, at)
             self.latest.pop(key)
+
+    def deliver_many(self, deliveries: tuple[QuoteDelivery | InvalidationDelivery, ...]) -> None:
+        """Publish latest state only after the entire ordered batch commits."""
+        if not isinstance(deliveries, tuple) or len(deliveries) > 128:
+            raise StreamError("capture_delivery_batch_invalid")
+        with self.lock:
+            latest, identities, markets = (
+                dict(self.latest),
+                dict(self.identities),
+                set(self.markets),
+            )
+            records: list[QuoteDelivery | GapDelivery] = []
+            for item in deliveries:
+                if isinstance(item, QuoteDelivery):
+                    key = item.quote.market, item.quote.venue
+                    records.append(item)
+                    latest[key] = item.quote
+                    identities[key] = item.quote.venue_market_id
+                    markets.add(item.quote.market)
+                elif isinstance(item, InvalidationDelivery):
+                    key = item.market, item.venue
+                    if key in latest:
+                        records.append(
+                            GapDelivery(item.market, item.venue, identities[key], item.at)
+                        )
+                        latest.pop(key)
+                else:
+                    raise StreamError("capture_delivery_batch_invalid")
+            self.current.sink.deliver_many(tuple(records))
+            self.latest, self.identities, self.markets = latest, identities, markets
 
     def evaluate(self, at: datetime) -> None:
         with self.lock:

@@ -12,7 +12,15 @@ import pytest
 from susqali.domain.values import Identifier, Venue
 from susqali.operations.competition_markets import load_competition_markets
 from susqali.simulation.recorded import RecordedEvent, load_bot_recording
-from susqali.storage.live import JournalError, JournalSink, LiveJournal, decode_event, encode_event
+from susqali.storage.live import (
+    GapDelivery,
+    JournalError,
+    JournalSink,
+    LiveJournal,
+    QuoteDelivery,
+    decode_event,
+    encode_event,
+)
 from tests.integration.test_financial_pipeline import MARKET, NOW, normalized_three_venue_snapshot
 
 
@@ -147,6 +155,76 @@ def test_quote_batch_bound_and_empty_batch_preserve_cursor(tmp_path: Path) -> No
     with pytest.raises(JournalError, match="event_invalid"):
         sink.quote_many((quote,) * 513, "snapshot")
     assert sink.journal.verify()[0] == 0
+
+
+def test_mixed_delivery_commit_preserves_gap_order_and_original_clocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    quote = event().quote
+    assert quote is not None
+    individual = JournalSink(LiveJournal(tmp_path / "individual.sqlite3"), "same")
+    batch = JournalSink(LiveJournal(tmp_path / "batch.sqlite3"), "same")
+    individual.quote(quote, "snapshot")
+    individual.invalidate(quote.venue, quote.venue_market_id, quote.market, NOW)
+    individual.quote(quote, "update")
+    statements: list[str] = []
+    original = batch.journal.connect
+
+    def connect() -> sqlite3.Connection:
+        connection = original()
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(batch.journal, "connect", connect)
+    batch.deliver_many(
+        (
+            QuoteDelivery(quote, "snapshot"),
+            GapDelivery(quote.market, quote.venue, quote.venue_market_id, NOW),
+            QuoteDelivery(quote, "update"),
+        )
+    )
+    assert statements.count("COMMIT") == 1
+    assert batch.journal.events() == individual.journal.events()
+    assert batch.journal.verify() == individual.journal.verify()
+    assert [row.kind for row in batch.journal.events()] == [
+        "snapshot",
+        "evaluate",
+        "disconnect",
+        "update",
+        "evaluate",
+    ]
+    assert all(
+        row.quote is None or row.quote.received_timestamp == quote.received_timestamp
+        for row in batch.journal.events()
+    )
+
+
+def test_mixed_delivery_failure_keeps_gap_and_quote_cursor_unpublished(tmp_path: Path) -> None:
+    quote = event().quote
+    assert quote is not None
+    sink = JournalSink(LiveJournal(tmp_path / "batch.sqlite3"), "same")
+    with closing(sink.journal.connect()) as connection:
+        connection.execute(
+            "CREATE TRIGGER reject_gap BEFORE INSERT ON events WHEN NEW.revision=3 "
+            "BEGIN SELECT RAISE(ABORT, 'test_failure'); END"
+        )
+    with pytest.raises(JournalError, match="write_failed"):
+        sink.deliver_many(
+            (
+                QuoteDelivery(quote, "snapshot"),
+                GapDelivery(quote.market, quote.venue, quote.venue_market_id, NOW),
+                QuoteDelivery(quote, "update"),
+            )
+        )
+    assert sink.journal.verify()[0] == sink.count == 0 and sink.last_at is None
+    invalid_cases: tuple[object, ...] = (
+        [],
+        ("invalid",),
+        (QuoteDelivery(quote, "snapshot"),) * 513,
+    )
+    for invalid in invalid_cases:
+        with pytest.raises(JournalError, match="event_invalid"):
+            sink.deliver_many(invalid)  # type: ignore[arg-type]
 
 
 def test_roundtrip_restart_backup_and_export(tmp_path: Path) -> None:
