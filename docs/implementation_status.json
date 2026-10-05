@@ -122,14 +122,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2258,
-    "coverage_percent": "95.47",
+    "tests_passed": 2263,
+    "coverage_percent": "95.26",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 236,
+    "type_checked_files": 238,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Prior PR #48 exact head both CI checks passed and merged; mixed-delivery batching CI pending",
+    "remote_ci": "Both PR #50 checks passed; integrated as 63bdfca; execution-market bootstrap priority validation in progress",
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -1458,6 +1458,19 @@
     "remote_shadow_acceptance": false,
     "live_orders_sent": 0,
     "full_traded_portfolio_loop": false,
-    "full_local_gate": "in_progress"
+    "full_local_gate": "passed_for_a1935f0",
+    "review_pull_request": 50,
+    "integrated_commit": "63bdfcac0c3ad2d252a7b8e35711dafa622a8e14",
+    "staged_release": "a1935f0",
+    "shadow_command": "66a22a06-df3e-4a00-afa3-37f748cf56fc",
+    "remote_shadow_result": {
+      "passed": false,
+      "account_checks": 9,
+      "evaluations": 0,
+      "attempts": 0,
+      "reason": "selected_execution_books_not_bootstrapped"
+    },
+    "restoration_verified": true,
+    "bootstrap_priority_fix": "in_progress"
   }
 }

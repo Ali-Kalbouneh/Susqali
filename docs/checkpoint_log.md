@@ -3021,3 +3021,13 @@ Decimal precision. Full local gate and remote shadow acceptance are in progress;
 no live order has been sent. This milestone does not claim repeated trading of
 a traded portfolio or full 224-reference acceptance. User-directed launch-first
 priority is recorded as D100; optional research/architecture work is deferred.
+
+
+Connected runner verification: both PR #50 CI runs passed; immutable a1935f0
+installed successfully on the worker. Remote shadow command
+66a22a06-df3e-4a00-afa3-37f748cf56fc failed acceptance: 9 account checks, zero
+decisions and orders. Saved journals contained selected reference quotes but no
+selected Susquehanna books. Original capture service was independently verified
+active on 253148f. Repair bootstrap scheduling by retaining explicit catalog
+order and placing selected execution markets first; retain the complete catalog
+and all subscriptions. Full local and remote revalidation remain pending.

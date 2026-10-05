@@ -1318,3 +1318,13 @@ Preserve fractional fills as exact bounded Decimal values in lifecycle recovery
 and private journals. Keep whole-share order requests and existing integer
 journal encodings unchanged. Fractional journal values use fixed decimal strings;
 never round executed quantities or discard their fill identities.
+
+
+## 2026-10-05 — D102: bootstrap selected execution markets before unrelated books
+
+The connected AWS shadow runner obtained reference quotes and nine account
+checks but no selected execution books in its three-minute window. Preserve
+explicit deterministic catalog order when forming feed shards and place the
+selected trading markets first. Keep every catalog market and subscription;
+change startup scheduling rather than requiring whole-catalog initialization
+before the first trading decision. No source clock or freshness limit changes.

@@ -117,3 +117,13 @@ def test_bounded_shards_never_drop_a_market(repo_root: Path) -> None:
     ):
         with pytest.raises(StreamError):
             TournamentMultiplexer(TournamentCatalog("midterm-elections", rows, 1), tid)
+
+
+def test_explicit_catalog_priority_bootstraps_selected_market_first(repo_root: Path) -> None:
+    original = mux(repo_root)
+    rows = tuple(original.markets.values())
+    prioritized = TournamentMultiplexer(
+        TournamentCatalog("midterm-elections", tuple(reversed(rows)), 1), TID
+    )
+    assert prioritized.shards()[0] == ("319", "318")
+    assert set(prioritized.shards()[0]) == set(original.markets)

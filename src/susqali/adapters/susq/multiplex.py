@@ -102,5 +102,7 @@ class TournamentMultiplexer:
         """Bound channels per socket without multiplying credentials or polling."""
         if type(maximum_topics) is not int or not 1 <= maximum_topics <= 50:
             raise StreamError("competition_shard_size_invalid")
-        ids = tuple(sorted(self.markets))
+        # Catalog order is explicit and deterministic. Production can put its
+        # selected execution markets first without dropping the remaining feed.
+        ids = tuple(self.markets)
         return tuple(ids[i : i + maximum_topics] for i in range(0, len(ids), maximum_topics))
