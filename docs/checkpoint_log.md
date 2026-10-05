@@ -2779,3 +2779,46 @@ establish AWS throughput acceptance. No order or cancellation sent.
 Full local gate PASS: 2,212 tests in 43.89 seconds, 95.40% coverage, strict mypy
 on 236 source files, Ruff, secret scan and foundation replay. Clean installed
 source-matched wheel smoke PASS. Remote CI and updated release acceptance pending.
+
+Six-segment actual-worker archive restoration PASS (777679f3-ac4b-4016-8d4b-ece4c3936e99):
+19,504 canonical events and 7,257 source records, exact chains, original capture
+service active. Source-matched immutable 5e6ba68 staging PASS as
+b3f63fde-d3a1-47a6-8c42-d71cc98ea546. PR #43 opened; exact-head CI queued.
+
+Ten-minute source-matched 5e6ba68 capture acceptance running as
+994243c1-b6bf-4bd3-8c2d-6ce646e5e285; no active release switch or orders.
+Separate Kalshi-only diagnostic e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb tests documented
+get_snapshot refresh and actual control/cursor semantics on two public reference
+books. It does not consume the shared Susquehanna read budget or add order channels.
+
+Kalshi refresh diagnostic e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb PASS: two
+get_snapshot requests produced four additional snapshots on the same SID, with
+consecutive subscription sequence 1..6 and fresh actual sending_ts_ms. No OK
+control frame occurred in this test. Refreshed snapshots carry integer request
+id; the current raw-source allowlist rejects that field. Production refresh
+requires strict request-id validation, persisted raw snapshots and timeout/gap
+tests. No receipt-time freshness substitution or trading authority is permitted.
+Official orderbook documentation rechecked: supports get_snapshot without changing
+subscriptions (https://docs.kalshi.com/websockets/orderbook-updates).
+
+## 2026-10-05 — MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT
+
+Fresh official Kalshi orderbook and WebSocket documentation plus actual probe
+e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb verified get_snapshot on an existing SID:
+two refresh requests produced four additional snapshots, continuous sequence
+1..6, actual new sending_ts_ms and integer request ids. No OK control frame
+was observed. Add bounded three-second periodic snapshot requests to the shared
+adapter, with one request pending at a time and a two-second response deadline.
+Validate response request id, ticker scope, subscription cursor and original market
+identity. Partial, late, duplicate, wrong-id and gap responses invalidate the
+subscription before reconnect; unsupported control frames still fail closed.
+
+Parser and raw-source allowlist retain strictly bounded integer ids only on
+snapshots. Every accepted refresh frame commits before quote publication; source
+clocks remain venue-provided. A response without sending time remains degraded.
+Changed adapters/kalshi/multi_stream.py, adapters/kalshi/orderbook.py,
+storage/source.py and matching contract/integration tests. Full gate PASS:
+2,237 tests in 42.95 seconds, coverage 95.42%, strict mypy on 236 files, Ruff,
+secret scan and deterministic replay. Rebuilt source-matched wheel and clean
+installed replay/repeated-process/live-rejection smoke PASS. Production refresh
+acceptance and CI are pending; no order or cancellation called.
