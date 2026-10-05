@@ -3,7 +3,6 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -11,6 +10,7 @@ import pytest
 import susqali.app.production as production
 from susqali.adapters.public_http import PublicReadError
 from susqali.adapters.susq.catalog import TournamentCatalog
+from susqali.adapters.susq.readonly import TournamentExchange, TournamentMarket
 from susqali.app.canary_runtime import run_first_canary_session
 from susqali.app.cli import main
 from susqali.domain.market_state import CanonicalMarketState
@@ -105,9 +105,14 @@ def test_production_runs_real_controller_and_durable_decisions_with_explicit_sen
         lambda *a: TournamentCatalog(
             "midterm-elections",
             (
-                SimpleNamespace(
-                    market_id=Identifier("318"),
-                    exchanges=(SimpleNamespace(exchange_id=Identifier("36"), option="YES"),),
+                TournamentMarket(
+                    Identifier("318"),
+                    "synthetic",
+                    "open",
+                    (),
+                    False,
+                    False,
+                    (TournamentExchange(Identifier("36"), "YES", None, None),),
                 ),
             ),
             1,
