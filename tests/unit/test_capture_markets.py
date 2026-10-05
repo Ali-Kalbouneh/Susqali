@@ -40,3 +40,25 @@ def test_all_eligible_research_identities_load_in_bounded_batches(repo_root: Pat
 def test_capture_selection_rejects_ambiguity_unbounded_or_missing(ids: tuple[str, ...]) -> None:
     with pytest.raises(MappingArtifactError):
         load_capture_markets(ids)
+
+
+def test_explicit_whole_competition_scope_retains_all_eligible_identities(repo_root: Path) -> None:
+    rows = json.loads((repo_root / "config/market_mappings.json").read_bytes())["contracts"]
+    ids = tuple(
+        str(row["susq_market_id"])
+        for row in rows
+        if row["automation_action"] == "eligible_after_rule_checksum"
+    )
+    selected = load_capture_markets(ids, maximum_markets=224)
+    assert len(selected) == 220
+    assert tuple(row.susq_market_id for row in selected) == ids
+    assert len({row.market for row in selected}) == 220
+    for identifier in ("151", "152", "153", "154", "368", "276"):
+        with pytest.raises(MappingArtifactError):
+            load_capture_markets((identifier,), maximum_markets=224)
+
+
+@pytest.mark.parametrize("limit", [True, 0, -1, 225, 1.5, "224"])
+def test_capture_scope_limit_is_typed_and_bounded(limit: object) -> None:
+    with pytest.raises(MappingArtifactError):
+        load_capture_markets(("318",), maximum_markets=limit)  # type: ignore[arg-type]

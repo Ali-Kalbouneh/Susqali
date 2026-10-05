@@ -60,7 +60,7 @@ async def capture_live(
         or not 1 <= duration_seconds <= 86400
     ):
         raise StreamError("capture_duration_invalid")
-    watchlist = load_capture_markets(market_ids)
+    watchlist = load_capture_markets(market_ids, maximum_markets=224 if whole_competition else 4)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     research = load_research_config(policy_path)
     key_id = await asyncio.to_thread(

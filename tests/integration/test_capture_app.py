@@ -42,8 +42,12 @@ def fake_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(f"susqali.app.capture.{name}", feed)
 
 
+@pytest.mark.parametrize("market_ids", [("318",), ("318", "319", "197", "198", "199", "200")])
 def test_whole_competition_cli_passes_fresh_catalog_and_pinned_scope(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    market_ids: tuple[str, ...],
 ) -> None:
     fake_feeds(monkeypatch)
     catalog = object()
@@ -55,7 +59,7 @@ def test_whole_competition_cli_passes_fresh_catalog_and_pinned_scope(
 
     async def connected(*args: Any, **kwargs: Any) -> dict[str, object]:
         assert args[2] is watched and args[4] is catalog
-        assert args[3][0].susq_market_id == "318"
+        assert tuple(row.susq_market_id for row in args[3]) == market_ids
         assert args[5] == "tournament"
         assert kwargs["code_revision"] == "a" * 40
         return {"event": "competition_capture_completed", "order_submission_available": False}
@@ -71,6 +75,11 @@ def test_whole_competition_cli_passes_fresh_catalog_and_pinned_scope(
                 "1",
                 "--directory",
                 str(tmp_path),
+                *(
+                    argument
+                    for identifier in market_ids
+                    for argument in ("--market-id", identifier)
+                ),
             ]
         )
         == 0

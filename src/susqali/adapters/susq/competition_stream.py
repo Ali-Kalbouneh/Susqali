@@ -492,6 +492,7 @@ async def run_competition_stream(
         "subscribed_markets": len(subscribed),
         "initialized_markets": len(initialized),
         "failed_market_ids": sorted(failed),
+        "permanent_failed_market_ids": sorted(permanent_failed),
         "fault_counts": dict(sorted(faults.items())),
         "updates": updates,
         "rest_snapshots_superseded": superseded_rest_reads,

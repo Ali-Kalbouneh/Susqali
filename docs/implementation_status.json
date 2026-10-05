@@ -72,7 +72,8 @@
     "MICRO-EXEC-CONNECTED-FEED-SUPERVISION",
     "MICRO-DATA-CANONICAL-TRANSITIONS",
     "MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT",
-    "MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS"
+    "MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS",
+    "MICRO-DATA-COMPETITION-REFERENCE-SCOPE"
   ],
   "completed_macro_checkpoints": [
     {
@@ -118,8 +119,8 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2241,
-    "coverage_percent": "95.46",
+    "tests_passed": 2250,
+    "coverage_percent": "95.45",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
@@ -129,8 +130,8 @@
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "06b0db454b18ab034c0502932cfa4d193220e94b",
-    "working_tree": "codex/competition-transport-reader",
+    "base_commit": "b0300ea066a892c7ddb9a579ebcf8f378f38b3d5",
+    "working_tree": "codex/competition-reference-scope",
     "integrated_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf"
   },
   "current_mapping_version": {
@@ -1187,7 +1188,7 @@
     "stage_command": "b3f63fde-d3a1-47a6-8c42-d71cc98ea546",
     "acceptance_command": "994243c1-b6bf-4bd3-8c2d-6ce646e5e285",
     "acceptance_status": "completed_without_writer_overflow_but_incomplete_initialization_and_feed_faults",
-    "completed_segments": 4,
+    "completed_segments": 21,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
     "diagnostic_command": "9d4c8d42-533a-4c94-a336-e8891c8754f5",
@@ -1244,6 +1245,16 @@
       "schema_or_identity_faults": 1,
       "initialization_complete": false,
       "reference_markets": 1
+    },
+    "latest_service_check_command": "2e4f1208-5c35-4719-817c-8befdace5a5e",
+    "full_archive_restore_command": "11513245-e776-4a72-b5dd-f1bfc590bc41",
+    "full_archive_restore_status": "passed_all_21_segments",
+    "full_archive_restore_verified": true,
+    "full_archive_restore_evidence": {
+      "segments": 21,
+      "canonical_events": 99863,
+      "source_records": 25604,
+      "old_service_active": true
     }
   },
   "kalshi_multiplex_diagnostic": {
@@ -1311,6 +1322,34 @@
     "unprocessed_shutdown_prevents_health_claim": true,
     "local_gate_passed": true,
     "production_acceptance": false,
+    "live_authority": false,
+    "staged_release": "b0300ea",
+    "stage_verified": true,
+    "stage_command": "97d8584f-3382-4a4b-b3d1-230c7879de79",
+    "review_pull_request": 45,
+    "worker_acceptance_status": "in_progress_600_seconds_one_reference_market",
+    "production_acceptance_command": "3db46453-e6d8-434e-9b0d-3ba4c48337b6"
+  },
+  "competition_saved_diagnostics": {
+    "rest_schema_command": "537aa182-ee44-428e-93b9-d54e82ae9d8a",
+    "parsed_details": 641,
+    "rest_schema_faults": 0,
+    "transition_command": "b735dee9-4fd1-40e7-a890-4e33a8c38868",
+    "checked_batches": 23959,
+    "transition_faults": 0,
+    "scope": "offline_semantic_diagnostic_not_full_capture_replay",
+    "earlier_float_diagnostic_invalid": true,
+    "venue_reads": 0
+  },
+  "competition_reference_scope": {
+    "whole_competition_selection_maximum": 224,
+    "pilot_selection_maximum": 4,
+    "locally_validated_eligible_references": 220,
+    "kalshi_group_maximum": 50,
+    "full_scope_group_regression": true,
+    "full_scope_provenance_regression": true,
+    "control_metadata_validation_pending": 4,
+    "production_full_reference_acceptance": false,
     "live_authority": false
   }
 }
