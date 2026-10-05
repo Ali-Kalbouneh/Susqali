@@ -20,6 +20,22 @@ def fixture(repo_root: Path, venue: str, name: str) -> str:
     return (repo_root / f"tests/fixtures/{venue}/{name}.json").read_text()
 
 
+def test_snapshot_request_id_survives_raw_capture_and_replay(
+    repo_root: Path, tmp_path: Path
+) -> None:
+    raw = json.loads(fixture(repo_root, "kalshi", "orderbook_snapshot"))
+    raw["id"] = 2
+    journal = SourceJournal(tmp_path / "source.sqlite3")
+    journal.append("kalshi_snapshot", json.dumps(raw), event().at, event().market, 1)
+    saved = str(journal.records()[0]["body"])
+    assert json.loads(saved)["id"] == 2
+    assert KalshiOrderBook.from_snapshot(saved) == KalshiOrderBook.from_snapshot(json.dumps(raw))
+    raw["id"] = "private-credential"
+    with pytest.raises(JournalError):
+        journal.append("kalshi_snapshot", json.dumps(raw), event().at, event().market, 1)
+    assert journal.verify()[0] == 1
+
+
 def test_sanitized_susq_replays_identically_without_creator_identity(repo_root: Path) -> None:
     raw = fixture(repo_root, "susq", "tournament_market_detail")
     parsed = json.loads(raw)

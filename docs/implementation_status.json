@@ -70,7 +70,8 @@
     "MICRO-DATA-KALSHI-SHARED-SUBSCRIPTIONS",
     "MICRO-DATA-CAPTURE-WRITER-THROUGHPUT",
     "MICRO-EXEC-CONNECTED-FEED-SUPERVISION",
-    "MICRO-DATA-CANONICAL-TRANSITIONS"
+    "MICRO-DATA-CANONICAL-TRANSITIONS",
+    "MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT"
   ],
   "completed_macro_checkpoints": [
     {
@@ -116,8 +117,8 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2212,
-    "coverage_percent": "95.40",
+    "tests_passed": 2237,
+    "coverage_percent": "95.42",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
@@ -127,8 +128,8 @@
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf",
-    "working_tree": "codex/capture-rotation-batching",
+    "base_commit": "5e6ba68a2ddc79d0854b4043037a6ff57afe26bd",
+    "working_tree": "codex/kalshi-periodic-snapshots",
     "integrated_commit": "075414dcf81b92d7f9c8e1687fc52736a9717adf"
   },
   "current_mapping_version": {
@@ -1181,10 +1182,10 @@
     "live_authority": false,
     "integrated_pull_request": 42,
     "stage_verified": true,
-    "staged_release": "22efac9",
-    "stage_command": "5cd9944a-7b19-427a-9cd0-56c8fe369a6b",
-    "acceptance_command": "ef3b1d49-981d-4909-8dd3-0443334dcdd3",
-    "acceptance_status": "failed_competition_capture_writer_overloaded",
+    "staged_release": "5e6ba68",
+    "stage_command": "b3f63fde-d3a1-47a6-8c42-d71cc98ea546",
+    "acceptance_command": "994243c1-b6bf-4bd3-8c2d-6ce646e5e285",
+    "acceptance_status": "source_matched_transition_fix_ten_minute_acceptance_in_progress",
     "completed_segments": 4,
     "incomplete_prefix_replay_verified": true,
     "old_service_restored": true,
@@ -1205,7 +1206,7 @@
     "dedicated_archive_worker": true,
     "executor_contention_regression_tested": true,
     "timing_diagnostic_status": "completed_180_seconds_read_only_not_shadow_acceptance",
-    "latest_service_restoration_independently_verified": false,
+    "latest_service_restoration_independently_verified": true,
     "timing_diagnostic_command": "f7a9db24-3fd8-44ce-89b9-f94cf057d642",
     "timing_diagnostic_evidence": {
       "seconds": 180,
@@ -1222,10 +1223,15 @@
       "initialization_complete": false
     },
     "timing_restore_command": "777679f3-ac4b-4016-8d4b-ece4c3936e99",
-    "timing_restore_status": "in_progress",
+    "timing_restore_status": "passed_all_six_canonical_and_source_archives",
     "coalesced_repeated_stale_hints": true,
     "batched_rotation_seed": true,
-    "rotation_target_changes_only_after_seed_commit": true
+    "rotation_target_changes_only_after_seed_commit": true,
+    "review_pull_request": 43,
+    "kalshi_refresh_diagnostic_command": "e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb",
+    "kalshi_refresh_diagnostic_status": "passed_two_requests_six_snapshots_shared_sid_consecutive_seq_1_through_6",
+    "kalshi_refresh_snapshot_request_id_present": true,
+    "kalshi_refresh_production_implemented": false
   },
   "kalshi_multiplex_diagnostic": {
     "ssm_command": "df3627c1-5371-4718-96a1-a8fb264141c7",
@@ -1252,5 +1258,18 @@
     "wheel_source_equality_required": true,
     "pinned_git_source_equality_checked_before_packaging": true,
     "old_5ed3c0b_bundle_revision_label_invalid": true
+  },
+  "kalshi_periodic_snapshots": {
+    "snapshot_interval_seconds": 3,
+    "snapshot_timeout_seconds": 2,
+    "single_pending_request": true,
+    "strict_response_request_identity": true,
+    "raw_source_snapshot_request_id_preserved": true,
+    "real_source_clock_only": true,
+    "whole_shard_gap_or_refresh_failure_invalidation": true,
+    "local_gate_passed": true,
+    "actual_protocol_probe": "e34f6c04-a8d2-45b2-b4cc-c148c2dccdbb",
+    "production_refresh_acceptance": false,
+    "live_authority": false
   }
 }

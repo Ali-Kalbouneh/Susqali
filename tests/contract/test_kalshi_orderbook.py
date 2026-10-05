@@ -291,3 +291,26 @@ def test_live_snapshot_without_sending_time_is_valid_but_degraded() -> None:
     assert book.sending_timestamp is None
     assert quote.status is SourceStatus.DEGRADED
     assert not quote.is_fresh(received, 5000)
+
+
+def test_snapshot_refresh_request_identity_preserves_original_book() -> None:
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    before = KalshiOrderBook.from_snapshot(json.dumps(raw))
+    raw["id"] = 2
+    assert KalshiOrderBook.from_snapshot(json.dumps(raw)) == before
+
+
+@pytest.mark.parametrize("request_id", [None, True, "2", 2.0, 0, -1, 1_000_001])
+def test_invalid_snapshot_request_identity_rejected(request_id: object) -> None:
+    raw = json.loads((FIXTURES / "orderbook_snapshot.json").read_text())
+    raw["id"] = request_id
+    with pytest.raises(KalshiBookError, match="request identity"):
+        KalshiOrderBook.from_snapshot(json.dumps(raw))
+
+
+def test_request_identity_is_not_permitted_on_delta() -> None:
+    raw = json.loads((FIXTURES / "orderbook_delta.json").read_text())
+    raw["id"] = 2
+    book = KalshiOrderBook.from_snapshot((FIXTURES / "orderbook_snapshot.json").read_bytes())
+    with pytest.raises(KalshiBookError, match="request identity"):
+        book.apply_delta(json.dumps(raw))

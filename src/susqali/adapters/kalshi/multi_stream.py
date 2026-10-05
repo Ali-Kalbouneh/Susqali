@@ -45,6 +45,8 @@ async def run_kalshi_multi_stream(
     on_invalidate: Callable[[MarketKey], None] = lambda market: None,
     clock: Callable[[], datetime] = utc_now,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    snapshot_interval_seconds: int = 3,
+    snapshot_timeout_seconds: int = 2,
 ) -> StreamResult:
     validate_duration(duration_seconds, continuous=continuous)
     if (
@@ -58,6 +60,10 @@ async def run_kalshi_multi_stream(
         )
         or len({ticker for ticker, _ in markets}) != len(markets)
         or len({market for _, market in markets}) != len(markets)
+        or type(snapshot_interval_seconds) is not int
+        or not 1 <= snapshot_interval_seconds <= 60
+        or type(snapshot_timeout_seconds) is not int
+        or not 1 <= snapshot_timeout_seconds <= 10
     ):
         raise StreamError("kalshi_multi_scope_invalid")
     scope = dict(markets)
@@ -78,6 +84,10 @@ async def run_kalshi_multi_stream(
         ):
             state = KalshiBookMultiplexer(tuple(Identifier(ticker) for ticker in scope))
             acknowledged_sid = None
+            request_id = 1
+            refresh_pending: set[str] = set()
+            refresh_due = time.monotonic() + snapshot_interval_seconds
+            refresh_deadline = 0.0
             try:
                 async with asyncio.timeout(max(0.001, deadline - time.monotonic())):
                     async with connector(
@@ -97,8 +107,37 @@ async def run_kalshi_multi_stream(
                             )
                         )
                         while time.monotonic() < deadline and (continuous or quotes.total < 10000):
+                            now = time.monotonic()
+                            initialized = len(state.books) == len(scope)
+                            if refresh_pending and now >= refresh_deadline:
+                                raise StreamError("kalshi_multi_refresh_timeout")
+                            if initialized and not refresh_pending and now >= refresh_due:
+                                assert acknowledged_sid is not None
+                                request_id += 1
+                                refresh_pending = set(scope)
+                                refresh_deadline = now + snapshot_timeout_seconds
+                                await ws.send(
+                                    json.dumps(
+                                        {
+                                            "id": request_id,
+                                            "cmd": "update_subscription",
+                                            "params": {
+                                                "sids": [acknowledged_sid],
+                                                "market_tickers": list(scope),
+                                                "action": "get_snapshot",
+                                            },
+                                        }
+                                    )
+                                )
+                            timeout = (
+                                refresh_deadline - now
+                                if refresh_pending
+                                else refresh_due - now
+                                if initialized
+                                else 10
+                            )
                             try:
-                                raw = await asyncio.wait_for(ws.recv(), timeout=10)
+                                raw = await asyncio.wait_for(ws.recv(), timeout=max(0.001, timeout))
                             except TimeoutError:
                                 if len(state.books) != len(scope):
                                     raise StreamError("kalshi_multi_snapshot_timeout") from None
@@ -140,6 +179,17 @@ async def run_kalshi_multi_stream(
                             )
                             if acknowledged_sid is None or item.get("sid") != acknowledged_sid:
                                 raise StreamError("kalshi_multi_subscription_mismatch")
+                            if refresh_pending and time.monotonic() >= refresh_deadline:
+                                raise StreamError("kalshi_multi_refresh_timeout")
+                            response_id = item.get("id")
+                            initial_reply = response_id == 1 and not initialized
+                            refresh_reply = response_id == request_id and ticker in refresh_pending
+                            if "id" in item and (
+                                kind != "orderbook_snapshot"
+                                or type(response_id) is not int
+                                or not (initial_reply or refresh_reply)
+                            ):
+                                raise StreamError("kalshi_multi_refresh_scope_invalid")
                             book = state.accept(raw, snapshot=kind == "orderbook_snapshot")
                             quote = from_kalshi_book(
                                 book, market=market, received_timestamp=observed
@@ -152,6 +202,12 @@ async def run_kalshi_multi_stream(
                             quotes.append(quote)
                             snapshots += kind == "orderbook_snapshot"
                             updates += kind == "orderbook_delta"
+                            if response_id == request_id and ticker in refresh_pending:
+                                refresh_pending.remove(ticker)
+                                if not refresh_pending:
+                                    refresh_due = time.monotonic() + snapshot_interval_seconds
+                            elif not initialized and len(state.books) == len(scope):
+                                refresh_due = time.monotonic() + snapshot_interval_seconds
                             fault = None
             except (TimeoutError, OSError, WebSocketException, StreamError, ValueError):
                 invalidate()

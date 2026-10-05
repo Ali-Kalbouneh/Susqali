@@ -135,8 +135,14 @@ def _envelope(
 ) -> tuple[int, int, datetime | None, dict[str, object]]:
     envelope = _load(raw)
     required = {"type", "sid", "seq", "msg"}
-    if set(envelope) not in (required, required | {"sending_ts_ms"}):
+    if not required <= envelope.keys() or not envelope.keys() <= required | {"sending_ts_ms", "id"}:
         raise KalshiBookError("Unsupported envelope fields")
+    if "id" in envelope and (
+        expected_type != "orderbook_snapshot"
+        or type(envelope["id"]) is not int
+        or not 1 <= envelope["id"] <= 1_000_000
+    ):
+        raise KalshiBookError("Invalid snapshot request identity")
     if envelope["type"] != expected_type:
         raise KalshiBookError("Unexpected message type")
     return (

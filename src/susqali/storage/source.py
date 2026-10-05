@@ -59,6 +59,8 @@ def sanitized_body(kind: str, raw: str | bytes) -> str:
     body = message_object(raw)
     if kind in {"kalshi_snapshot", "kalshi_delta"}:
         allowed = {"type", "sid", "seq", "sending_ts_ms", "msg"}
+        if kind == "kalshi_snapshot":
+            allowed.add("id")
         msg = body.get("msg")
         fields = {"market_ticker", "market_id"}
         fields |= (

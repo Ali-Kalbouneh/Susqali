@@ -1212,3 +1212,16 @@ Switch the writer target only after all seed commits succeed; retain the previou
 target if seeding fails. The changed capture sequence is pinned by code revision;
 previous archives retain their existing immutable replay path. This is a data-plane
 throughput change, not mapping, model or submission authorization.
+
+## 2026-10-05 — D094: refresh quiet references with actual snapshot clocks
+
+Use documented get_snapshot requests on the existing Kalshi subscription rather
+than granting freshness from receipt time or silently loosening the age gate.
+Actual two-market testing verified consecutive shared cursors and fresh server
+sending times; each response also carries its request id. Permit that bounded
+integer field in snapshot parsing/capture, match it to the pending request, and
+retain the original source frame before publication. Missing/partial/late replies
+and cursor/identity faults revoke the shard until reconnect. Keep a single pending
+request, bounded refresh timing and strict source schema. No generic control frames
+or private reference-venue trading scope are added. This does not approve mappings
+or a production valuation model.
