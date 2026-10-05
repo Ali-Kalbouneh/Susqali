@@ -158,6 +158,66 @@ def test_whole_capture_publishes_only_durable_state_and_archives_scoped_sources(
     assert SourceJournal(restored / "source.sqlite3").records() == SourceJournal(source).records()
 
 
+def test_full_eligible_reference_scope_uses_bounded_shared_groups_and_preserves_provenance(
+    repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds(repo_root, monkeypatch)
+    rows = json.loads((repo_root / "config/market_mappings.json").read_bytes())["contracts"]
+    identifiers = tuple(
+        str(row["susq_market_id"])
+        for row in rows
+        if row["automation_action"] == "eligible_after_rule_checksum"
+    )
+    selected = load_capture_markets(identifiers, maximum_markets=224)
+    watched = tuple(row for row in load_competition_markets() if row.susq_market_id in identifiers)
+    settings = options(repo_root, tmp_path)
+    template = settings["catalog"].markets[0]
+    settings.update(
+        references=selected,
+        watchlist=watched,
+        catalog=TournamentCatalog(
+            "midterm-elections",
+            tuple(
+                replace(
+                    template,
+                    market_id=type(template.market_id)(row.susq_market_id),
+                    title=row.susq_title,
+                )
+                for row in watched
+            ),
+            1,
+        ),
+    )
+    groups: list[tuple[str, ...]] = []
+
+    async def shared(*args: Any, **kwargs: Any) -> StreamResult:
+        scope = kwargs["markets"]
+        groups.append(tuple(ticker for ticker, _ in scope))
+        quote = event().quote
+        assert quote is not None
+        for _, market in scope:
+            kwargs["on_quote"](replace(quote, market=market, venue=Venue.KALSHI), "snapshot")
+        await asyncio.sleep(0)
+        for _, market in scope:
+            kwargs["on_invalidate"](market)
+        return StreamResult("kalshi", 1, 1, len(scope), 0, 0, 0, (), None)
+
+    monkeypatch.setattr("susqali.app.competition_connected.run_kalshi_multi_stream", shared)
+    report = asyncio.run(capture_competition_connected(**settings))
+    assert sorted(len(group) for group in groups) == [20, 50, 50, 50, 50]
+    assert {ticker for group in groups for ticker in group} == {
+        row.kalshi_ticker for row in selected
+    }
+    assert report["reference_markets"] == 220
+    streams = report["reference_streams"]
+    assert isinstance(streams, list) and len(streams) == 225
+    summary = json.loads(next(tmp_path.glob("summary-*.json")).read_text())
+    assert summary["reference_market_ids"] == list(identifiers)
+    assert decode_context(capture_context(summary))["reference_market_ids"] == list(identifiers)
+    assert int(str(report["events"])) >= 880
+    assert not report["shadow_ready"] and not report["order_submission_available"]
+
+
 def test_rotation_and_periodic_evaluation_keep_reference_and_competition_sources_connected(
     repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

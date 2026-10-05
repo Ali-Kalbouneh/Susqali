@@ -169,10 +169,14 @@ def load_capture_markets(
     *,
     registry: Path = Path("config/market_mappings.json"),
     csv: Path = Path("research/market_mappings.csv"),
+    maximum_markets: int = 4,
 ) -> tuple[CaptureMarket, ...]:
     if (
-        not ids
-        or len(ids) > 4
+        type(maximum_markets) is not int
+        or not 1 <= maximum_markets <= 224
+        or not isinstance(ids, tuple)
+        or not ids
+        or len(ids) > maximum_markets
         or len(set(ids)) != len(ids)
         or any(not isinstance(i, str) or re.fullmatch(r"[0-9]{1,20}", i) is None for i in ids)
     ):

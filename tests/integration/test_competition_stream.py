@@ -180,6 +180,7 @@ def test_faults_invalidate_shard_and_never_leak_private_errors(repo_root: Path, 
         run_competition_stream(**options, connector=Connector(fault), on_invalidate=invalid.append)
     )
     assert result["failed_market_ids"] == ["318", "319"]
+    assert result["permanent_failed_market_ids"] == (["318", "319"] if fault == "detail" else [])
     assert set(invalid) == {"318", "319"}
     assert "private" not in json.dumps(result)
     expected = {

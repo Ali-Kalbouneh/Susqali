@@ -2860,3 +2860,48 @@ Full gate: 2,241 tests PASS in 44.46 seconds, 95.46% coverage, strict mypy on
 236 files, Ruff, secret boundaries, mapping audit and frozen foundation replay.
 Actual-worker acceptance and required CI remain pending. No orders or active
 release switch.
+
+Rebuilt source-matched wheel and clean installed replay/repeated-process/live
+rejection smoke PASS. PR #45 opened against PR #44 to isolate transport scope.
+Immutable b0300ea staging PASS (97d8584f-3382-4a4b-b3d1-230c7879de79);
+active worker unchanged. Await completion of ongoing archive verification before
+the next isolated full-market capture acceptance to avoid competing disk/CPU load.
+
+Archive command 758c4b83-13b3-4d55-acd8-9f8277b7beff terminal TimedOut
+at its 600-second deadline. Independent check 2e4f1208-5c35-4719-817c-8befdace5a5e
+found 12 proof archives/restore directories and original capture active. File
+counts do not prove complete restoration. Resume command
+11513245-e776-4a72-b5dd-f1bfc590bc41 reuses existing immutable archives,
+restores into separate new directories, creates only missing proofs and verifies
+all 21 paired chains; deadline 1,800 seconds. No existing data deleted/overwritten.
+Full restore and subsequent isolated b0300ea capture acceptance remain pending.
+
+Full 21-segment archive restoration PASS
+(11513245-e776-4a72-b5dd-f1bfc590bc41): exact 99,863 canonical events and
+25,604 source records, original capture active. Saved-data diagnostics:
+537aa182-ee44-428e-93b9-d54e82ae9d8a parsed 641 REST details with zero
+schema/registry-title/id faults; b735dee9-4fd1-40e7-a890-4e33a8c38868 applied
+23,959 saved batches with the production Decimal parser and zero transition
+faults. These are semantic diagnostics, not full capture replay or proof that
+the runtime bootstrap fault is resolved. Earlier diagnostic d4012728 used
+float conversion and is invalid as venue evidence. Zero venue requests made.
+
+## 2026-10-05 — MICRO-DATA-COMPETITION-REFERENCE-SCOPE
+
+Whole-competition capture now accepts explicit reference selections up to 224;
+pilot capture/rule probes retain the four-market default. Registry auditing,
+direct-party exclusions, canonical dates and identity checks remain mandatory.
+Locally load all 220 currently eligible identities together; four chamber-control
+entries still need fresh metadata validation and are not silently synthesized.
+Shared-feed regression runs five Kalshi groups (50/50/50/50/20) and 220 public
+Polymarket stream tasks, retaining every selected ID in archive provenance.
+Permanent failed market IDs are now separately reported for targeted repair.
+No new endpoint semantics, mapping approval, model authority or risk limits.
+
+Targeted 66 tests PASS before the additional six-market CLI case. Full gate:
+2,250 tests PASS in 49.64 seconds, 95.45% coverage, strict mypy on 236 files,
+Ruff, secrets and frozen replay. Rebuilt source-matched clean installed-wheel
+smoke PASS. Full external reference acceptance remains pending; mocked stream
+coverage does not establish network performance or freshness. Source-matched
+b0300ea reader acceptance is running as 3db46453-e6d8-434e-9b0d-3ba4c48337b6,
+600 seconds with one reference and automatic original-service restoration.

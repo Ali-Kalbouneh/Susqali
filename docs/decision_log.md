@@ -1245,3 +1245,16 @@ still halts the entire capture. No endpoints, financial authority, source-clock
 semantics, market scope, or risk limits change. Local regressions cover blocked
 source writes, heartbeat ACKs, bootstrap ordering, cancellation and both buffer
 bounds. Full local gate and actual-worker acceptance are required before release.
+
+## 2026-10-05 — D096: explicit whole-competition reference scope
+
+The connected writer already groups Kalshi subscriptions in batches of at most
+50 and maintains per-market Polymarket streams, but its capture entry point used
+the pilot loader ceiling of four. Permit an explicit bounded selection of up to
+224 only for whole-competition capture, leaving the pilot default at four.
+Do not infer mapping authority from monitoring scope, weaken identity validation,
+or silently invent canonical dates for the four control entries. The 220 eligible
+reference identities load together and retain exact provenance; complete 224
+reference integration and actual-worker acceptance remain required. Report
+permanent disabled market IDs separately so runtime validation faults can be
+repaired from precise evidence rather than guessed from aggregate counters.
