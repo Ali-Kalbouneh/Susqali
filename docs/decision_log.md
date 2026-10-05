@@ -1328,3 +1328,16 @@ explicit deterministic catalog order when forming feed shards and place the
 selected trading markets first. Keep every catalog market and subscription;
 change startup scheduling rather than requiring whole-catalog initialization
 before the first trading decision. No source clock or freshness limit changes.
+
+
+## 2026-10-05 — D103: keep the first-order operating feed scoped to its selected markets
+
+The prioritized whole-catalog trial did record healthy selected books, but only
+one snapshot per selected market and no usable decision across nine account
+checks. Whole-catalog bootstrap/repair competes with execution-book recovery.
+The bounded first-order runner now subscribes only to its explicitly selected
+execution and reference markets. Its catalog and mappings still receive fresh
+validation, and every required decision input is recorded. The existing complete
+catalog collector is retained and restored after bounded acceptance sessions;
+full-catalog operation remains a separate later expansion. This change does not
+relax synchronization or turn stale books into fresh observations.
