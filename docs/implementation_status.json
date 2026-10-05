@@ -74,7 +74,8 @@
     "MICRO-DATA-KALSHI-PERIODIC-SNAPSHOT",
     "MICRO-DATA-TRANSPORT-ACKNOWLEDGEMENTS",
     "MICRO-DATA-COMPETITION-REFERENCE-SCOPE",
-    "MICRO-DATA-NORMAL-SHUTDOWN-DRAIN"
+    "MICRO-DATA-NORMAL-SHUTDOWN-DRAIN",
+    "MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE"
   ],
   "completed_macro_checkpoints": [
     {
@@ -120,20 +121,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2252,
-    "coverage_percent": "95.47",
+    "tests_passed": 2255,
+    "coverage_percent": "95.48",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 236,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Prior PR #44/#45/#46 integrated after both required checks passed; normal shutdown drain new-head CI pending",
+    "remote_ci": "Prior PR #47 both exact-head CI runs passed and merged; optional-subtitle CI pending",
     "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "b0300ea066a892c7ddb9a579ebcf8f378f38b3d5",
-    "working_tree": "codex/competition-graceful-drain",
-    "integrated_commit": "e965126101f88e83e694d5ceb7dae787b5b61249"
+    "base_commit": "cd1459e6a09eb7d8a79cc238c50f7300b50ff3e1",
+    "working_tree": "codex/kalshi-optional-subtitle",
+    "integrated_commit": "f843f64aa683c65da4482ad083d2f7b6e6dc7ffa"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -189,7 +190,7 @@
     "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
     "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
   ],
-  "updated_at": "2026-10-05T22:08:11.866569+00:00",
+  "updated_at": "2026-10-05T22:16:54.625405+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1377,7 +1378,24 @@
     "stage_verified": true,
     "stage_command": "5b9b0082-15af-49c8-b92a-f394491f843d",
     "remote_ci_passed": true,
-    "integrated_commit": "e965126101f88e83e694d5ceb7dae787b5b61249"
+    "integrated_commit": "e965126101f88e83e694d5ceb7dae787b5b61249",
+    "full_reference_acceptance_command": "ad683da6-7bf3-430c-9eb2-c4e17ecee56c",
+    "full_reference_acceptance_status": "failed_canonical_writer_overloaded_with_220_references",
+    "fresh_external_control_metadata_retrieved": true,
+    "fresh_public_control_pages_retrieved": true,
+    "timing_diagnostic": {
+      "command": "00a9bf0f-f394-4897-bc76-2ff1cbb0f7c5",
+      "terminal_status": "failed_writer_overloaded",
+      "queue_arrivals": 2412,
+      "queue_consumed": 1388,
+      "queue_peak": 1024,
+      "canonical_commits": 1369,
+      "canonical_commit_seconds": "13.305",
+      "quote_and_invalidation_seconds": "41.932",
+      "archive_finalization_seconds": "36.8",
+      "service_restoration_verified": true,
+      "restoration_command": "46675309-9c90-4146-b5fe-ec5759ab1ebe"
+    }
   },
   "competition_normal_shutdown_drain": {
     "maximum_seconds": 30,
@@ -1389,6 +1407,22 @@
     "targeted_tests_passed": 43,
     "full_local_gate_passed": true,
     "remote_acceptance": false,
+    "live_authority": false,
+    "review_pull_request": 47,
+    "staged_release": "cd1459e",
+    "stage_verified": true,
+    "stage_command": "efe43280-17ff-4e2c-b72a-4d1d436d1c67",
+    "remote_ci_passed": true,
+    "integrated_commit": "f843f64aa683c65da4482ad083d2f7b6e6dc7ffa"
+  },
+  "kalshi_optional_subtitle": {
+    "official_schema_verified": "2026-10-05",
+    "absent_subtitle_is_empty": true,
+    "present_nonstring_rejected": true,
+    "identity_rules_time_required": true,
+    "fresh_control_responses_parsed": 4,
+    "contract_tests_passed": 22,
+    "full_local_gate_passed": true,
     "live_authority": false
   }
 }
