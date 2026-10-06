@@ -3031,3 +3031,100 @@ selected Susquehanna books. Original capture service was independently verified
 active on 253148f. Repair bootstrap scheduling by retaining explicit catalog
 order and placing selected execution markets first; retain the complete catalog
 and all subscriptions. Full local and remote revalidation remain pending.
+
+
+## 2026-10-05 — MICRO-APP-CONNECTED-ACCEPTANCE: selected trading path passes
+
+Immutable ececbfe passed 2,269 tests, 95.28% aggregate coverage, static/secret/
+configuration/replay checks, installed-wheel verification and both PR #52 CI
+checks. The code is integrated as a70e875. Staging command
+d5d1f248-45c9-4475-91ea-0a0efad5a59c verified its package manifest on the worker.
+Connected shadow command 4a1789e6-3336-4048-90d6-e2b587c4abf7 passed: 12 fresh
+account checks, 11 durable decisions, zero order attempts, and exact private
+replay of all 11 decisions. The original capture worker was restored and
+independently checked before the next stage.
+
+The authorized one-share, one-attempt first live stage is running under command
+f7823391-20d4-4aca-99e9-123c46d319f3, with fresh account/feed/risk gates and exit
+recovery/cancellation. This is an in-progress operating stage, not a verified
+fill or completion claim. Normal repeated trading and all 224 references are
+still outside this bounded runner's acceptance.
+
+
+First live-stage result: command f7823391-20d4-4aca-99e9-123c46d319f3
+completed successfully with execution enabled: 19 fresh account checks, 18
+replayable decisions, zero attempts, and orders_reconciled true. Thirteen
+decisions rejected missing/stale quotes and five rejected excessive valuation
+uncertainty. No live order or fill is verified. Original capture service was
+independently confirmed active on 253148f by restoration check
+21ae8aea-358f-46a6-ab2b-82ec358f916d. Feed timing diagnosis continues; no freshness
+or financial thresholds were relaxed to force an order.
+
+
+## 2026-10-05 — MICRO-APP-QUIET-REFERENCE: refresh the actual stale input
+
+Four-contract shadow command a3c40160-d801-4048-a3c6-fa770584d3d7 passed operating
+and exact replay checks: 11 account checks, nine decisions, zero attempts. Eight
+decisions rejected stale/missing quotes; one rejected valuation uncertainty.
+Original capture was restored. Public snapshot check
+64be8bbb-0b07-48d1-8e4b-3348be7c322f confirmed active capture and an 899-ms-old
+Polymarket snapshot timestamp.
+
+Added optional periodic public snapshots using the existing recovery mechanism;
+the production feed requests them every two seconds. Focused gate: 71 tests PASS,
+including quiet-stream refresh with exact source-clock preservation. Full checks,
+installed-wheel verification and remote operating acceptance remain pending.
+No live order or fill is verified.
+
+Full refresh gate PASS: 2,273 tests in 41.61 seconds, 95.28% coverage,
+strict mypy on 238 source files, Ruff, secret boundaries, configuration/mapping
+audit and frozen replay. Installed-wheel verification PASS.
+
+
+Snapshot experiment outcome: command 8dfda1e8-2d85-455b-ba4d-a15c517998c3
+completed with 11 account checks, seven replayable decisions and zero attempts;
+all seven decisions rejected stale inputs. Both PR #53 CI checks passed, but
+its source change was discarded and PR #53 closed because connected acceptance
+showed no freshness benefit. Read-only age replay aed4f106-397a-4925-be27-46b3dfe1276f
+found zero qualifying trades across 34 saved decisions at every tested reference
+age bound. Source restored exactly to the previously accepted ececbfe path;
+current production baseline is 2,269 tests, 95.28% coverage, not the discarded
+trial's 2,273-test baseline. No live threshold was changed and no order was sent.
+
+
+## 2026-10-05 — MICRO-APP-FIRST-LIVE-ACTIVE: accepted code is operating
+
+Start command 8d875dc8-461d-43e5-8e90-5edbb6ffac6c succeeded. Independent progress
+check d4c5feae-9958-4cd5-b896-db818eea25ab verified the first-stage unit active,
+full collector temporarily inactive, 19 recorded decisions and 22 account
+snapshots in the persistent runtime (including prior-session records). This
+proves new live processing beyond the preceding 18-decision/19-check session.
+The one-attempt allowance spans every bounded session through the same durable
+journal. No live order is verified; normal repeated trading and all 224 mappings
+remain unaccepted. Work is not marked fully complete on the basis of this
+bounded operating stage.
+
+
+## 2026-10-06 — MICRO-APP-REPEATED-TRADING: preserve actual portfolio state
+
+The prior bounded operating unit completed all six ten-minute sessions with
+218 account checks, 158 evaluations and zero attempts. Completion report
+310f2e1e-e01d-47bf-8554-d19be48fa720 and current service check
+c8d07132-8094-4f18-ab63-dfcb354dd879 verify the unit inactive and original
+collector active. Aggregate retained records are 176 decisions and 250 account
+snapshots, including earlier sessions. No live order or fill is verified.
+
+The explicit --repeated-trading path retains actual linked cash, positions,
+exact fractional holdings, cost basis and conservative fee holds. It waits for
+terminal orders and a new account proof before replanning. The existing first
+order default remains one attempt; shadow mode does not reserve or send.
+Confirmed multiple fills, restart continuation, unknown-send blocking and
+known-open-order management passed integration tests using durable stores.
+Required held-market marks are bound and checked for freshness at submission.
+Full local checks, installed-wheel verification, exact-release connected shadow
+acceptance and continuous worker operation remain pending.
+
+Full local gate PASS: 2,294 tests in 51.76 seconds, 95.26% coverage, strict
+mypy on 241 files, Ruff, secret scan, public configuration and mapping audits,
+and unchanged frozen replay. The account-to-finance bridge has 98% branch-aware
+coverage. Source-matched wheel built; installed-wheel and worker checks pending.

@@ -1341,3 +1341,79 @@ validation, and every required decision input is recorded. The existing complete
 catalog collector is retained and restored after bounded acceptance sessions;
 full-catalog operation remains a separate later expansion. This change does not
 relax synchronization or turn stale books into fresh observations.
+
+
+## 2026-10-05 — D104: refresh quiet public reference books for the first trading path
+
+The executed two-contract trial rejected all 18 decisions: Polymarket source
+quotes exceeded five seconds in 12 samples while every Kalshi sample remained
+fresh. A four-contract shadow trial similarly rejected nine decisions. A fresh
+public REST book carried an 899-ms-old source timestamp, proving an authoritative
+refresh can supply current information without rewriting venue time.
+
+Enable a two-second public Polymarket snapshot refresh only in the selected
+production feed. Reuse existing public book parsing, identity/version checks,
+source-before-canonical persistence, recovery timeout, and buffered-frame barrier.
+Preserve the socket and original source timestamps. Default collectors retain
+their existing scheduling. Do not change financial thresholds, execution scope,
+account read limits, or first-stage caps. Official public book documentation
+was rechecked at https://docs.polymarket.com/market-data/prices-order-books.md.
+
+
+## 2026-10-05 — D105: discard the snapshot experiment after no measured benefit
+
+The connected six-contract trial on 4cb3a23 passed operating and replay checks
+but all seven decisions still rejected stale inputs. REST snapshots also carried
+old source timestamps. Read-only replay of 34 saved decisions at reference age
+limits of 5, 30, 60, 120 and 300 seconds produced no qualifying trade at any limit
+while keeping execution freshness at five seconds. Do not retain extra public
+polling or relax financial/data thresholds to manufacture an order. Restore the
+source validated in production ececbfe and close PR #53. The bounded first stage
+can wait for a qualifying opportunity using its existing authority and limits.
+
+
+## 2026-10-05 — D106: operate the accepted first stage while waiting for a signal
+
+Run the already accepted ececbfe entry point on the existing worker through a
+transient bounded operating unit. Up to six ten-minute sessions share the same
+private account/intent journal; stop after any intent or a nonzero runner exit.
+The existing controller blocks further attempts after a durable claim, receipt,
+unknown result or filled position, so the total first-stage allowance remains
+one one-share attempt. Revalidate rules/account state on each session startup.
+Keep all financial, freshness, spending and scope gates. HALT stops new exposure
+and the Python runner performs its existing scoped recovery/cancellation. Restore
+the full collector on normal unit exit. No new AWS resource, public service or
+portfolio-wide repeated trading is authorized or claimed by this operating unit.
+
+
+## 2026-10-06 — D107: connect actual holdings to the existing trading controller
+
+Use the existing financial engine, risk gates, durable admission and order
+transport for repeated one-share BUY limits. Bind verified account holdings
+instead of replacing them with an empty portfolio. Replan only after terminal
+orders and a fresh linked purchase proof; unknown orders remain blocked and
+known open orders are cancelled before the next account observation. Preserve
+the current notional, cash, gross and outstanding-order limits. The default
+first-stage runner remains limited to one attempt; the new explicit repeated
+mode is shadow by default and does not itself grant live authority.
+
+For the initial validated House D/R scope, include D, R and neither-party
+outcomes per race. Enumerate the candidate race while retaining the minimum
+payout across each other race; exhaustive joint-enumeration tests verify this
+exact loss bound. No probabilistic political model or independence assumption
+is added. Mark held YES at bid and NO at complementary ask, only to executable
+visible depth; mark unavailable depth at zero. Missing/stale held books reject.
+
+Within the linked BUY-only ledger (no sales, netting, fees or settlements), cash
+plus full held payouts bounds historical equity peaks conservatively. Retain
+that bound after restart rather than assuming no previous drawdown. Keep exact
+fractional holdings in private financial replay and allow 24 decimal places in
+risk amounts to retain six-place canonical prices times 18-place fills. Monetary
+caps do not increase. Source gates also bind every held execution quote and
+reject age expiry at the HTTP edge.
+
+Official trading and tournament guides rechecked on October 6:
+https://sig.thesuper.market/docs/markets-and-trading and
+https://sig.thesuper.market/docs/tournaments-and-organizations.
+Live order/fill acceptance and normal repeated-stage operating acceptance are
+not claimed by the local implementation.

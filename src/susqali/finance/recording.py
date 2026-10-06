@@ -9,6 +9,7 @@ from enum import Enum
 from types import UnionType
 from typing import Any, get_args, get_origin, get_type_hints
 
+from susqali.domain.values import FractionalFillQuantity, Quantity
 from susqali.finance.decision import (
     FinancialDecision,
     FinancialDecisionRequest,
@@ -70,6 +71,11 @@ def _typed(value: object, expected: Any, depth: int = 0) -> Any:
         if value is None and type(None) in args:
             return None
         candidates = [item for item in args if item is not type(None)]
+        if set(candidates) == {Quantity, FractionalFillQuantity}:
+            if type(value) is not dict or set(value) != {"units"}:
+                raise DecisionRecordingError("decision_record_quantity_invalid")
+            kind = Quantity if type(value["units"]) is int else FractionalFillQuantity
+            return _typed(value, kind, depth + 1)
         if len(candidates) != 1:
             raise DecisionRecordingError("decision_record_union_unsupported")
         return _typed(value, candidates[0], depth + 1)

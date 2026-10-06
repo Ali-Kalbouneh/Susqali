@@ -1,6 +1,7 @@
 """Bind a freshly evaluated first-canary proposal to durable cash admission.
 
-This prepares one order from a flat account. It neither promotes a strategy nor
+The default prepares one order from a flat account; explicit bindings retain
+verified holdings for subsequent proposals. It neither promotes a strategy nor
 grants submission authority. Production callers still need the reviewed mapping,
 model and live-stage controls required by the submission coordinator.
 """
@@ -10,6 +11,7 @@ from datetime import datetime
 from decimal import Context, Decimal, localcontext
 
 from susqali.domain.values import Identifier, MarketKey, utc
+from susqali.execution.account_finance import MarketBindings, bind_account_financial_inputs
 from susqali.execution.intent_store import DurableIntent, IntentProvenance, SQLiteIntentStore
 from susqali.execution.state_store import StoredSnapshot
 from susqali.execution.susq_orders import IdempotencyKey, OrderAction, PlaceOrderCommand
@@ -80,6 +82,7 @@ def prepare_first_canary(
     fee_reserve: Decimal,
     expiration_at: datetime,
     at: datetime,
+    market_bindings: MarketBindings | None = None,
 ) -> FirstCanaryPlan:
     """Reevaluate at the actual planning time, then atomically reserve exact size.
 
@@ -94,8 +97,18 @@ def prepare_first_canary(
     journal = store.all()
     if (
         execution_market != inputs.market
-        or account.snapshot.positions
-        or any(not item.unsent_abandonment_verified for item in journal)
+        or (market_bindings is None and bool(account.snapshot.positions))
+        or (
+            market_bindings is None
+            and any(not item.unsent_abandonment_verified for item in journal)
+        )
+        or (
+            market_bindings is not None
+            and (
+                exchange_id not in market_bindings
+                or market_bindings[exchange_id][1] != execution_market
+            )
+        )
         or account.snapshot.orders != tuple(item.state for item in journal)
         or provenance.account_revision != account.revision
         or provenance.configuration_hash != policy.configuration_hash
@@ -103,10 +116,14 @@ def prepare_first_canary(
         or inputs.portfolio_limits.maximum_scenario_loss > policy.cash.maximum_gross_exposure
     ):
         raise CanaryPlanError("first_canary_scope_or_policy_mismatch")
-    # Reconciliation here describes only this flat, linked purchase-budget scope.
+    # Reconciliation here describes only the linked purchase-budget scope.
     # The subsequent reserve validates that proof; it is not a global lifecycle
     # reconciliation claim or permission to place the research proposal.
-    current = bind_first_canary_inputs(inputs, account, policy, at=at)
+    current = (
+        bind_first_canary_inputs(inputs, account, policy, at=at)
+        if market_bindings is None
+        else bind_account_financial_inputs(inputs, account, journal, policy, market_bindings, at=at)
+    )
     decision = evaluate_financial_decision(current)
     if decision.disposition is not FinanceDisposition.PROPOSE or decision.intent is None:
         raise CanaryPlanError("first_canary_financial_gates_not_ready")

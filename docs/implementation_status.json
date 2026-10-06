@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Run the connected reference-value bot on the existing worker; bounded first order before refinements",
+  "active_workstream": "Finish position-aware repeated trading and connected acceptance on existing worker",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -122,20 +122,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2263,
+    "tests_passed": 2294,
     "coverage_percent": "95.26",
     "coverage_floor_percent": "95",
-    "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
+    "checkpoint": "MICRO-APP-REPEATED-TRADING local full gate; connected acceptance pending",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 238,
+    "type_checked_files": 241,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both PR #50 checks passed; integrated as 63bdfca; execution-market bootstrap priority validation in progress",
-    "build": "Rebuilt wheel source identity verified against package files; clean installed-wheel smoke PASS"
+    "remote_ci": "Position-aware release CI pending; previous release CI passed",
+    "build": "Source-matched wheel built; installed-wheel network verification in progress"
   },
   "current_code_revision": {
-    "base_commit": "7401aedb4fa8dc01c6ca66ff4c9d7d7fe51a7018",
-    "working_tree": "codex/competition-mixed-batches",
-    "integrated_commit": "318fe05ef8234c156e2343845cb37a90d801084a"
+    "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
+    "working_tree": "codex/position-aware-trading",
+    "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -183,15 +183,13 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Validate whole-competition stream against current API, integrate durable full-market capture and reference subscriptions, and finish risk-to-dispatch path for today target",
-    "Integrate production startup recovery, risk/scenario controls and final dispatch gates using atomic cash admission",
-    "Complete source control/gap capture and source-specific reboot recovery; expand bounded market coverage and run sustained whole-system shadow acceptance",
-    "Validate settlement equivalence and the observed Susquehanna settlement-date mutation before approving any mapping",
-    "Build exact traded-account economic ledger reconciliation and integrate it with execution recovery; initial flat account reconciliation is verified",
-    "Fit and freeze valuation parameters with provenance, integrate production risk configuration and validate live-data strategy behavior",
-    "Finish AWS and whole-system acceptance; validate canary order lifecycle and UNKNOWN recovery before requesting explicit canary-stage approval"
+    "Finish full regression and installed-wheel checks for position-aware controller",
+    "Stage exact pinned artifact and run repeated-mode connected shadow acceptance",
+    "Verify first actual order lifecycle under existing one-share one-attempt authority",
+    "Operate supervised continuous trading after canary acceptance; retain current caps",
+    "Expand validated mapping scope after initial launch"
   ],
-  "updated_at": "2026-10-05T22:21:13.889083+00:00",
+  "updated_at": "2026-10-06T04:37:31.303199+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1455,22 +1453,141 @@
     "existing_risk_and_account_gates": true,
     "cleanup_on_session_exit": true,
     "fractional_execution_recovery": true,
-    "remote_shadow_acceptance": false,
+    "remote_shadow_acceptance": true,
     "live_orders_sent": 0,
     "full_traded_portfolio_loop": false,
-    "full_local_gate": "passed_for_a1935f0",
-    "review_pull_request": 50,
-    "integrated_commit": "63bdfcac0c3ad2d252a7b8e35711dafa622a8e14",
-    "staged_release": "a1935f0",
-    "shadow_command": "66a22a06-df3e-4a00-afa3-37f748cf56fc",
+    "full_local_gate": "passed",
+    "review_pull_request": 52,
+    "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
+    "staged_release": "ececbfe",
+    "shadow_command": "4a1789e6-3336-4048-90d6-e2b587c4abf7",
     "remote_shadow_result": {
-      "passed": false,
-      "account_checks": 9,
-      "evaluations": 0,
+      "passed": true,
+      "account_checks": 12,
+      "evaluations": 11,
       "attempts": 0,
-      "reason": "selected_execution_books_not_bootstrapped"
+      "reason": "shadow_evaluation",
+      "decisions_replayed": 11
     },
     "restoration_verified": true,
-    "bootstrap_priority_fix": "in_progress"
+    "bootstrap_priority_fix": "passed",
+    "first_live_stage": "completed_zero_attempts",
+    "live_command": "f7823391-20d4-4aca-99e9-123c46d319f3",
+    "live_order_result": "not_yet_verified",
+    "operating_feed_scope": "explicitly selected first-order markets",
+    "full_catalog_collector_retained": true,
+    "remote_live_result": {
+      "passed_operating_checks": true,
+      "account_checks": 19,
+      "evaluations": 18,
+      "attempts": 0,
+      "reason": "financial_wait_or_rejection",
+      "orders_reconciled": true,
+      "decisions_replayed": 18,
+      "decision_reasons": {
+        "required_quote_missing_or_stale": 13,
+        "valuation_uncertainty_over_limit": 5
+      },
+      "first_live_order_verified": false
+    },
+    "quiet_public_reference_refresh": {
+      "interval_seconds": 2,
+      "source_timestamps_preserved": true,
+      "default_collector_unchanged": true,
+      "focused_tests_passed": 71,
+      "full_gate": "passed",
+      "remote_acceptance": "operating_run_passed_but_freshness_problem_remained",
+      "installed_wheel": "passed",
+      "tests_passed": 2273,
+      "state": "discarded_after_connected_trial",
+      "retained_in_production": false,
+      "trial_revision": "4cb3a235b91f42e57cbb62db778af9f8f8a71252",
+      "trial_command": "8dfda1e8-2d85-455b-ba4d-a15c517998c3",
+      "trial_evaluations": 7,
+      "trial_stale_rejections": 7,
+      "review_pull_request": 53,
+      "review_status": "closed"
+    },
+    "expanded_shadow_result": {
+      "command": "a3c40160-d801-4048-a3c6-fa770584d3d7",
+      "market_ids": [
+        "235",
+        "236",
+        "330",
+        "331"
+      ],
+      "account_checks": 11,
+      "evaluations": 9,
+      "attempts": 0,
+      "decisions_replayed": 9,
+      "decision_reasons": {
+        "required_quote_missing_or_stale": 8,
+        "valuation_uncertainty_over_limit": 1
+      }
+    },
+    "reference_age_replay": {
+      "command": "aed4f106-397a-4925-be27-46b3dfe1276f",
+      "records": 34,
+      "reference_age_limits_ms": [
+        5000,
+        30000,
+        60000,
+        120000,
+        300000
+      ],
+      "execution_age_ms": 5000,
+      "qualifying_trades": 0,
+      "live_thresholds_changed": false
+    },
+    "bounded_live_worker": {
+      "unit": "susqali-first-live-stage.service",
+      "release": "ececbfe40900636895c003e8dfa2116309dd3284",
+      "start_command": "8d875dc8-461d-43e5-8e90-5edbb6ffac6c",
+      "progress_command": "d4c5feae-9958-4cd5-b896-db818eea25ab",
+      "active_verified": false,
+      "market_ids": [
+        "318",
+        "319",
+        "235",
+        "236",
+        "330",
+        "331"
+      ],
+      "session_seconds": 600,
+      "maximum_sessions": 6,
+      "maximum_total_order_attempts": 1,
+      "requested_quantity": 1,
+      "persistent_account_directory": "/var/lib/susqali/live-ececbfe",
+      "kill_file": "/var/lib/susqali/live-ececbfe/HALT",
+      "stop_after_intent_or_recovery_failure": true,
+      "restore_full_collector_on_normal_exit": true,
+      "latest_recorded_decisions_including_prior_session": 176,
+      "latest_account_snapshots_including_prior_session": 250,
+      "full_repeated_trading_accepted": false,
+      "completion_command": "310f2e1e-e01d-47bf-8554-d19be48fa720",
+      "latest_service_check_command": "c8d07132-8094-4f18-ab63-dfcb354dd879",
+      "completed_sessions": 6,
+      "completed_account_checks": 218,
+      "completed_evaluations": 158,
+      "completed_attempts": 0
+    },
+    "collector_suspended_for_live_stage": false,
+    "repeated_trading": {
+      "flag": "--repeated-trading",
+      "shadow_default": true,
+      "implementation": "full_local_gate_passed",
+      "actual_positions_and_cash": true,
+      "fractional_holdings_retained": true,
+      "fees_reserved": true,
+      "maximum_open_orders": 1,
+      "no_opposite_side_netting": true,
+      "scope": "freshly validated House party contracts",
+      "confirmed_fill_then_next_order_restart_tests": "passed",
+      "unknown_never_replaced_test": "passed",
+      "connected_acceptance": false,
+      "live_order_lifecycle_verified": false,
+      "continuous_operation_verified": false,
+      "full_local_gate": true
+    }
   }
 }

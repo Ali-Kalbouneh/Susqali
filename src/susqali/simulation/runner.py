@@ -155,10 +155,10 @@ def _marked_equity(
 ) -> Decimal | None:
     """Executable-side marks; unavailable evidence never invents a portfolio value."""
     equity = cash - sum((lot.settlement_fee for lot in lots), Decimal(0))
-    held: dict[tuple[MarketKey, ContractSide], int] = {}
+    held: dict[tuple[MarketKey, ContractSide], Decimal] = {}
     for lot in lots:
         key = (lot.position.market, lot.position.side)
-        held[key] = held.get(key, 0) + lot.position.quantity.units
+        held[key] = held.get(key, Decimal(0)) + Decimal(lot.position.quantity.units)
     for lot in lots:
         book = _quote(state, lot.position.market)
         if (
@@ -180,7 +180,7 @@ def _marked_equity(
         mark = (
             book.best_bid if lot.position.side is ContractSide.YES else book.best_ask.complement()
         )
-        equity += mark.cost(lot.position.quantity)
+        equity += mark.decimal() * Decimal(lot.position.quantity.units)
     return equity
 
 
@@ -477,11 +477,14 @@ def run_bot_recording(
 
         if cash < 0:
             raise BotSimulationError("Account cash became negative")
-        aggregates: dict[tuple[Identifier, MarketKey, ContractSide], tuple[int, Decimal]] = {}
+        aggregates: dict[tuple[Identifier, MarketKey, ContractSide], tuple[Decimal, Decimal]] = {}
         for lot in lots:
             position_key = (lot.venue_market_id, lot.position.market, lot.position.side)
-            qty, cost = aggregates.get(position_key, (0, Decimal(0)))
-            aggregates[position_key] = (qty + lot.position.quantity.units, cost + lot.position.cost)
+            qty, cost = aggregates.get(position_key, (Decimal(0), Decimal(0)))
+            aggregates[position_key] = (
+                qty + Decimal(lot.position.quantity.units),
+                cost + lot.position.cost,
+            )
         positions = tuple(
             PositionRecord(
                 venue_id,

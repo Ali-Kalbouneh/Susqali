@@ -34,11 +34,15 @@ def first_canary_financial_gate(
     """
 
     def sources(state: CanonicalMarketState) -> tuple[StreamState, ...]:
+        held_markets = {p.market for p in plan.inputs.portfolio_snapshot.positions}
         return tuple(
             stream
             for stream in state.streams
-            if stream.market == plan.inputs.market
-            and stream.key.venue in (Venue.KALSHI, Venue.POLYMARKET, Venue.SUSQ)
+            if (
+                stream.market == plan.inputs.market
+                and stream.key.venue in (Venue.KALSHI, Venue.POLYMARKET, Venue.SUSQ)
+            )
+            or (stream.market in held_markets and stream.key.venue is Venue.SUSQ)
         )
 
     def gate(saved: DurableIntent, at: datetime) -> None:
@@ -62,6 +66,14 @@ def first_canary_financial_gate(
             plan.inputs.state
         ):
             raise SubmissionError("first_canary_source_evidence_changed")
+        held_markets = {p.market for p in plan.inputs.portfolio_snapshot.positions}
+        if any(
+            stream.quote is None
+            or not stream.quote.is_fresh(at, plan.inputs.edge_config.maximum_age_ms)
+            for stream in sources(current)
+            if stream.market in held_markets and stream.key.venue is Venue.SUSQ
+        ):
+            raise SubmissionError("first_canary_position_mark_stale")
         # Missing, unreadable or non-boolean control state cannot mean 'off'.
         if kill_switch() is not False:
             raise SubmissionError("first_canary_kill_switch_not_clear")
