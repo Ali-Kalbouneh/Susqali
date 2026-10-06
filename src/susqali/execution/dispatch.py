@@ -5,6 +5,7 @@ the live-stage, strategy, mapping, feed, scenario-risk and kill-switch gate. Cas
 reservation alone is insufficient. Tests use an in-memory venue substitute.
 """
 
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ from susqali.execution.intent_store import DurableIntent, SQLiteIntentStore
 from susqali.execution.orders import OrderStatus
 from susqali.execution.state_store import SQLiteStateStore
 from susqali.execution.susq_orders import PreparedHttpRequest, build_place_order_request
+
+_LOG = logging.getLogger(__name__)
 
 
 class SubmissionError(RuntimeError):
@@ -79,10 +82,13 @@ def dispatch_reserved_submission(
     request = build_place_order_request(prior.command, now=prepared_at)
     digest = placement_request_digest(prior.command, prepared_at=prepared_at)
     claimed = store.claim_submission(local_id, at=prepared_at, expected_revision=prior.revision)
+    phase = "post_claim_gate"
     try:
         gate(claimed, utc(clock()))
         check_claimed_submission_state(store, claimed, at=utc(clock()))
+        phase = "transport"
         response = send(request)
+        phase = "response_validation"
         if (
             not isinstance(response, SubmissionResponse)
             or type(response.status) is not int
@@ -91,6 +97,7 @@ def dispatch_reserved_submission(
             or not 0 < len(response.body) <= 5_000_000
         ):
             raise SubmissionError("submission_response_uncertain")
+        phase = "receipt_ingestion"
         return store.placement_response(
             local_id,
             Identifier("receipt-" + uuid.uuid4().hex),
@@ -100,6 +107,7 @@ def dispatch_reserved_submission(
             expected_revision=claimed.revision,
         )
     except Exception:
+        _LOG.warning("submission_requires_reconciliation phase=%s", phase)
         # Never interpret an HTTP error, broken receipt or lost connection as
         # proof of rejection. A concurrent recovery may already have advanced
         # this record; recover_inflight safely preserves that newer state.

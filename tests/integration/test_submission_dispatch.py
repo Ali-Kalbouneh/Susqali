@@ -123,7 +123,11 @@ def test_claim_is_committed_before_transport_and_receipt_requires_reconciliation
 
 
 @pytest.mark.parametrize("fault", ["timeout", "http", "schema", "type", "large"])
-def test_uncertain_responses_never_retry_or_release_money(tmp_path: Path, fault: str) -> None:
+def test_uncertain_responses_never_retry_or_release_money(
+    tmp_path: Path,
+    fault: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     store, account = prepare(tmp_path / "shared.sqlite3")
     saved = admit(store, account)
     calls = 0
@@ -146,6 +150,13 @@ def test_uncertain_responses_never_retry_or_release_money(tmp_path: Path, fault:
     current = store.latest(saved.state.order_id)
     assert current is not None and current.state.status is OrderStatus.UNKNOWN
     assert current.cash_admission == saved.cash_admission and calls == 1
+    phase = (
+        "transport"
+        if fault == "timeout"
+        else ("receipt_ingestion" if fault == "schema" else "response_validation")
+    )
+    assert f"submission_requires_reconciliation phase={phase}" in caplog.text
+    assert "private credential" not in caplog.text
 
 
 @pytest.mark.parametrize("fault", ["stale", "future", "account_revision", "legacy", "gate"])

@@ -1677,7 +1677,7 @@
     }
   },
   "launch_completion": {
-    "status": "full_local_gate_passed_connected_shadow_pending",
+    "status": "canary_attempt_unresolved_continuous_disabled",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1689,9 +1689,44 @@
     "minimum_net_edge": "0.02",
     "risk_caps_changed": false,
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
-    "connected_candidate_validated": false,
+    "connected_candidate_validated": true,
     "real_order_lifecycle_verified": false,
     "continuous_live_enabled": false,
-    "tests_passed": 2316
+    "tests_passed": 2316,
+    "release": "dfd9c90f2610359992b432f1d203466133fc1fdd",
+    "shadow_acceptance": {
+      "command": "a17976c1-26b1-446d-8060-7e32a33e5d33",
+      "account_checks": 12,
+      "evaluations": 12,
+      "attempts": 0,
+      "exact_replays": 12,
+      "eligible_intents": 5,
+      "stale_rejections": 7,
+      "orders_reconciled": true
+    },
+    "live_attempt": {
+      "command": "63e05072-2cb8-4071-aa0d-48977f647517",
+      "progress_command": "27ba4bf0-9feb-452b-bde5-9bd279fe6b5e",
+      "account_checks": 4,
+      "evaluations": 3,
+      "attempts": 1,
+      "orders_reconciled": false,
+      "state": "unknown_without_venue_identity",
+      "quantity": 1,
+      "side": "no",
+      "market_id": "210",
+      "exchange_id": "899",
+      "limit_price": "0.765000",
+      "original_key": "runtime-3a7baffb33d94d5d8939dcfb72f4d08b",
+      "expires_at": "2026-10-06T23:40:51.763260+00:00",
+      "diagnostic_command": "4382146d-daef-470a-aa49-c71d116ea8eb",
+      "read_only_venue_result": "complete order/fill history empty; positions empty; does not resolve original unknown identity",
+      "original_key_recovery_command": "a30f8327-fefd-43e1-9934-6971f4f9df14",
+      "original_key_recovery_result": "400 VALIDATION_ERROR expirationDate must be in the future; no original receipt recovered",
+      "new_attempt_allowed": false
+    },
+    "diagnostic_fix": "allowlisted HTTP codes, preflight refusal classification, submission phase; no state release or retry change",
+    "diagnostic_fix_tests_passed": 2323,
+    "diagnostic_fix_coverage_percent": "95.08"
   }
 }

@@ -1503,3 +1503,19 @@ retain their existing YES basis; do not complement stored witnesses on replay.
 New regression covers NO purchase cash/cost basis, known-order recovery/restart
 and both YES/NO reader semantics. Official source refreshed:
 https://sig.thesuper.market/api/v1/docs.
+
+
+## 2026-10-06 — D114: preserve safe execution failure diagnostics
+
+The first live claim on dfd9c90 became UNKNOWN without a placement receipt.
+The coordinator hid every post-claim exception and the fixed transport discarded
+all HTTP errors, preventing diagnosis of preflight refusal versus venue error
+versus receipt schema failure. Add fixed phase diagnostics and only allowlisted
+constant error codes/reasons. Keep raw bodies, callback exception text and
+credentials private. These diagnostics grant no retry, no rejection inference,
+no abandonment of claimed unknown orders and no extra submission allowance.
+
+Read-only complete histories after the attempt were empty. An identical original
+key/payload replay after expiry returned expiration validation, not an original
+receipt. Preserve the journal and hold; do not reset to a flat journal to launch
+continuous trading. Resolve this identity/outcome before any fresh submission.
