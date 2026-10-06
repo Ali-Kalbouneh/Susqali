@@ -78,7 +78,8 @@
     "MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE",
     "MICRO-DATA-MIXED-DELIVERY-BATCHES",
     "MICRO-APP-REPEATED-TRADING",
-    "MICRO-OPS-TRADING-SUPERVISION"
+    "MICRO-OPS-TRADING-SUPERVISION",
+    "MICRO-OPS-DASHBOARD-01"
   ],
   "completed_macro_checkpoints": [
     {
@@ -124,15 +125,15 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2294,
-    "coverage_percent": "95.26",
+    "tests_passed": 2311,
+    "coverage_percent": "95.08",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-APP-REPEATED-TRADING local full gate; connected acceptance pending",
+    "checkpoint": "MICRO-OPS-DASHBOARD-01 full local gate; 17 targeted dashboard/control tests",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 241,
+    "type_checked_files": 244,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both PR #54 offline-foundation checks passed for 95d2671",
-    "build": "Source-pinned wheel and fresh installed-wheel smoke PASS for 95d2671"
+    "remote_ci": "Dashboard integration CI pending; previously accepted trading release 95d2671 CI passed",
+    "build": "Dashboard wheel builds offline and includes HTML; accepted worker wheel remains 95d2671"
   },
   "current_code_revision": {
     "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
@@ -1625,5 +1626,34 @@
       "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc"
     },
     "full_traded_portfolio_loop_accepted_live": false
+  },
+  "operator_dashboard": {
+    "checkpoint": "MICRO-OPS-DASHBOARD-01",
+    "status": "local_running_connected_snapshot_and_browser_verified",
+    "url": "http://127.0.0.1:8765/",
+    "command": ".venv/bin/python scripts/monitor_bot.py",
+    "refresh_seconds": 30,
+    "new_cloud_resources": false,
+    "public_access": false,
+    "venue_requests": false,
+    "orders_positions_cash_and_decisions": true,
+    "remote_snapshots_verified": true,
+    "read_only_sqlite": true,
+    "kill_switch": "explicit local button sets existing HALT files and stops both trading services",
+    "kill_requires_host_origin_and_token": true,
+    "kill_success_requires_observed_files_and_stopped_services": true,
+    "kill_button_browser_test": "intercepted request; real trading not stopped",
+    "actual_remote_kill_invoked_for_testing": false,
+    "live_authority_changed": false,
+    "limitations": [
+      "Local Mac only; monitor process and AWS login must remain available",
+      "30-second observer, not live venue connection health",
+      "No P&L or complete section-19 metrics",
+      "Bounded display; no resume/order-entry/risk controls"
+    ],
+    "full_gate_tests": 2311,
+    "coverage_percent": "95.08",
+    "targeted_tests": 17,
+    "browser_security": "Invalid-token real local POST rejected 403; valid click intercepted, no remote stop"
   }
 }
