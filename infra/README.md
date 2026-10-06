@@ -119,3 +119,52 @@ Repeated **live** submission requires successful canary lifecycle acceptance and
 an explicit reviewed unit override adding `--execute`; installing this shadow
 unit grants no additional order authority. The existing one-share/one-attempt
 first stage remains the path for the initial live lifecycle verification.
+
+### Private operator dashboard
+
+From the repository on your Mac, run:
+
+```sh
+.venv/bin/python scripts/monitor_bot.py
+```
+
+Open **http://127.0.0.1:8765/** in your browser. Keep the command running;
+Ctrl-C closes monitoring, **not** the trading bot. To obtain a static private
+snapshot without controls, use `--once`; the file is
+`data/runtime/dashboard/index.html`. Neither version needs new cloud resources.
+The web listener binds only to loopback and uses existing AWS profile `Susqali`
+in `us-east-2`. Do not port-forward or publicly expose it.
+
+The page refreshes every 30 seconds through SSM. It shows service state, durable
+orders (including UNKNOWN/cancel-pending states), positions, cash and local holds,
+recent deterministic decisions, and quotes from their recorded inputs. These are
+independently timestamped observations, not streaming venue probes. A delayed
+account view cannot hide newer intent states. Unavailable evidence is labeled;
+available cash is withheld if account/journal state differs or proof is missing.
+Latest sampled decision records are checksum-checked and individually replayed;
+monitoring does not assert verification of all historical journal segments.
+The display is bounded; truncation is explicit. P&L and unrecorded process/feed
+metrics are not yet provided. Local generated account views are private and ignored
+by Git. SSM transports selected normalized account fields; protect access to its
+private command output as well as the local page.
+
+**STOP TRADING** is a one-click emergency action. The local endpoint requires the
+exact loopback Host/Origin and a per-process secret token, rejects cross-origin
+requests, and cannot clear HALT or start trading. The action sets both existing
+`/var/lib/susqali/live-ececbfe/HALT` and `/var/lib/susqali/trading/HALT` files, then
+stops `susqali-first-live-stage.service` and `susqali-trading.service`. It reports
+requested until a new worker observation confirms both files and stopped services.
+It does not liquidate positions or imply all orders were cancelled: inspect any
+unresolved orders after the controller's existing graceful cleanup. Stopping the
+canary may restore the original read-only collector.
+
+If AWS access is unavailable, the button cannot guarantee a remote stop. In an
+existing AWS Session Manager session, the equivalent emergency procedure is:
+
+```sh
+sudo touch /var/lib/susqali/live-ececbfe/HALT /var/lib/susqali/trading/HALT
+sudo systemctl stop susqali-first-live-stage.service susqali-trading.service
+```
+
+Re-enabling trading is a separate operator action through the existing runbook;
+there is deliberately no dashboard resume, order-entry, or risk-edit endpoint.

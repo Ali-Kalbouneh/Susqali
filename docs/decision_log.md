@@ -1428,3 +1428,23 @@ processes from consuming the shared credential budget. The HALT condition blocks
 restarts; keep the original capture release available for rollback. Pin the
 CI-tested 95d2671 artifact and retain shadow operation until the actual canary
 lifecycle is accepted. This adds no AWS resource or public network service.
+
+## D109 — Private local monitoring and explicit emergency stop (2026-10-06)
+
+User requested an order/activity dashboard and then specifically requested the
+existing kill switch on it. Use one loopback-only standard-library HTTP listener
+on the Mac and existing AWS SSM access, without new cloud infrastructure or venue
+requests. Remote snapshots query SQLite read-only, reuse the existing verified
+intent fold, replay sampled decisions, and export only selected normalized fields.
+The trading release and authority are unchanged. Show stale/unavailable evidence
+rather than implying a current connection or reconciliation result.
+
+The dashboard has one write action: authenticated, same-origin POST /halt sets
+both existing persistent HALT files and stops both trading controllers. It never
+resumes trading, changes risk, submits orders, or liquidates positions. Require
+exact loopback Host/Origin plus a per-process secret token; confirmation requires
+fresh observations of both markers and stopped units, not mere SSM acceptance.
+Retain unknown orders in the display even ahead of the account snapshot. Browser
+kill testing intercepts the request so review does not stop the active canary.
+Sharing the localhost URL does not grant remote access; authenticated remote
+sharing is outside this change.

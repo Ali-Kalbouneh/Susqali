@@ -3185,3 +3185,34 @@ first canary unit active; original collector and repeated shadow unit inactive;
 178 total durable decisions and 254 account snapshots (176/250 preceded this
 release), zero durable intent events. The current one-attempt allowance remains
 unused. The new source is operating, but no actual submission or fill is claimed.
+
+## MICRO-OPS-DASHBOARD-01 — Private activity dashboard and emergency stop
+
+Date: 2026-10-06. Classification: MICRO. Status: PASS with stated limitations.
+
+Completed: local loopback dashboard, 30-second SSM observer, orders/positions/cash,
+recent decisions, recorded quote ages, private static snapshot fallback, and the
+user-requested existing kill switch. Reader never initializes SQLite writer stores.
+Account/intent divergence withholds available cash and preserves newer order state.
+Files: operations/dashboard.py + dashboard.html, scripts/monitor_bot.py,
+tests/integration/test_dashboard.py, infra/README.md, and project status/decision logs.
+
+Validation: full scripts/check.py passed 2,311 tests with 95.08% coverage, Ruff,
+mypy (244 files), secret/config/mapping audits, and frozen foundation replay.
+After final stop-status review: 17 targeted dashboard tests passed.
+Wheel builds offline and includes dashboard.html. Existing worker snapshots
+succeeded without venue calls; initial snapshot showed active first canary and zero
+orders. Headless desktop/mobile browser: no JS errors, no mobile overflow, button
+enabled, invalid-token POST rejected (403), valid UI click intercepted (202).
+No actual remote stop or live order was sent during these dashboard tests.
+
+Review: implementor reviewed reader mutation boundaries, unknown/acknowledged
+orders ahead of account state, corruption/missing journals, HTML injection, CSRF,
+Host/Origin restrictions, failure reporting, and confirmation semantics. Local HTTP
+security tests use an in-memory connection to respect the test network prohibition.
+
+Limitations: Mac-only UI needs its process and AWS credentials; 30-second sampled
+journal views are not streaming connection health. Display bounded with truncation
+notice. No P&L, full machine metrics, alerts, remote sharing, or resume control.
+Existing graceful controller cleanup handles stop; positions remain and unresolved
+orders must still be reconciled. Next: canary lifecycle acceptance remains separate.
