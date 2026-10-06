@@ -1471,11 +1471,11 @@
       "reason": "shadow_evaluation",
       "decisions_replayed": 11
     },
-    "restoration_verified": true,
+    "restoration_verified": false,
     "bootstrap_priority_fix": "passed",
-    "first_live_stage": "completed_without_order",
+    "first_live_stage": "active_bounded_waiting",
     "live_command": "f7823391-20d4-4aca-99e9-123c46d319f3",
-    "live_order_result": "no_qualifying_decision",
+    "live_order_result": "not_yet_verified",
     "operating_feed_scope": "explicitly selected first-order markets",
     "full_catalog_collector_retained": true,
     "remote_live_result": {
@@ -1540,6 +1540,33 @@
       "execution_age_ms": 5000,
       "qualifying_trades": 0,
       "live_thresholds_changed": false
-    }
+    },
+    "bounded_live_worker": {
+      "unit": "susqali-first-live-stage.service",
+      "release": "ececbfe40900636895c003e8dfa2116309dd3284",
+      "start_command": "8d875dc8-461d-43e5-8e90-5edbb6ffac6c",
+      "progress_command": "d4c5feae-9958-4cd5-b896-db818eea25ab",
+      "active_verified": true,
+      "market_ids": [
+        "318",
+        "319",
+        "235",
+        "236",
+        "330",
+        "331"
+      ],
+      "session_seconds": 600,
+      "maximum_sessions": 6,
+      "maximum_total_order_attempts": 1,
+      "requested_quantity": 1,
+      "persistent_account_directory": "/var/lib/susqali/live-ececbfe",
+      "kill_file": "/var/lib/susqali/live-ececbfe/HALT",
+      "stop_after_intent_or_recovery_failure": true,
+      "restore_full_collector_on_normal_exit": true,
+      "latest_recorded_decisions_including_prior_session": 19,
+      "latest_account_snapshots_including_prior_session": 22,
+      "full_repeated_trading_accepted": false
+    },
+    "collector_suspended_for_live_stage": true
   }
 }

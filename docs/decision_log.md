@@ -1370,3 +1370,17 @@ while keeping execution freshness at five seconds. Do not retain extra public
 polling or relax financial/data thresholds to manufacture an order. Restore the
 source validated in production ececbfe and close PR #53. The bounded first stage
 can wait for a qualifying opportunity using its existing authority and limits.
+
+
+## 2026-10-05 — D106: operate the accepted first stage while waiting for a signal
+
+Run the already accepted ececbfe entry point on the existing worker through a
+transient bounded operating unit. Up to six ten-minute sessions share the same
+private account/intent journal; stop after any intent or a nonzero runner exit.
+The existing controller blocks further attempts after a durable claim, receipt,
+unknown result or filled position, so the total first-stage allowance remains
+one one-share attempt. Revalidate rules/account state on each session startup.
+Keep all financial, freshness, spending and scope gates. HALT stops new exposure
+and the Python runner performs its existing scoped recovery/cancellation. Restore
+the full collector on normal unit exit. No new AWS resource, public service or
+portfolio-wide repeated trading is authorized or claimed by this operating unit.

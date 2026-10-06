@@ -3090,3 +3090,16 @@ found zero qualifying trades across 34 saved decisions at every tested reference
 age bound. Source restored exactly to the previously accepted ececbfe path;
 current production baseline is 2,269 tests, 95.28% coverage, not the discarded
 trial's 2,273-test baseline. No live threshold was changed and no order was sent.
+
+
+## 2026-10-05 — MICRO-APP-FIRST-LIVE-ACTIVE: accepted code is operating
+
+Start command 8d875dc8-461d-43e5-8e90-5edbb6ffac6c succeeded. Independent progress
+check d4c5feae-9958-4cd5-b896-db818eea25ab verified the first-stage unit active,
+full collector temporarily inactive, 19 recorded decisions and 22 account
+snapshots in the persistent runtime (including prior-session records). This
+proves new live processing beyond the preceding 18-decision/19-check session.
+The one-attempt allowance spans every bounded session through the same durable
+journal. No live order is verified; normal repeated trading and all 224 mappings
+remain unaccepted. Work is not marked fully complete on the basis of this
+bounded operating stage.
