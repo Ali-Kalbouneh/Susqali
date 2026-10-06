@@ -73,6 +73,7 @@ async def run_polymarket_stream(
     duration_seconds: int = 30,
     continuous: bool = False,
     book_transport: PublicTransport | None = None,
+    snapshot_refresh_seconds: int | None = None,
     connector: ConnectFactory = connect_readonly,
     on_quote: QuoteObserver = ignore_quote,
     on_source: SourceObserver = ignore_source,
@@ -81,6 +82,12 @@ async def run_polymarket_stream(
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StreamResult:
     validate_duration(duration_seconds, continuous=continuous)
+    if snapshot_refresh_seconds is not None and (
+        type(snapshot_refresh_seconds) is not int
+        or not 1 <= snapshot_refresh_seconds <= 60
+        or book_transport is None
+    ):
+        raise StreamError("polymarket_snapshot_refresh_invalid")
     if (
         re.fullmatch(r"[0-9]{1,100}", token_id.value) is None
         or re.fullmatch(r"0x[a-fA-F0-9]{64}", condition_id.value) is None
@@ -126,8 +133,19 @@ async def run_polymarket_stream(
                     initial_deadline = time.monotonic() + 10
                     awaiting_pong = False
                     counted_subscription = False
+                    next_refresh = time.monotonic() + (snapshot_refresh_seconds or 60)
                     while time.monotonic() < deadline and (continuous or quotes.total < 10000):
                         now = time.monotonic()
+                        if (
+                            snapshot_refresh_seconds is not None
+                            and book is not None
+                            and not refresh_required
+                            and now >= next_refresh
+                        ):
+                            refresh_required = True
+                            refresh_floor = book.timestamp
+                            refresh_started = now
+                            next_refresh = now + snapshot_refresh_seconds
                         if now >= heartbeat:
                             if awaiting_pong:
                                 raise StreamError("polymarket_heartbeat_timeout")
@@ -191,6 +209,11 @@ async def run_polymarket_stream(
                                         heartbeat,
                                         initial_deadline if book is None else deadline,
                                         last_rest_read + 1 if refresh_required else deadline,
+                                        next_refresh
+                                        if snapshot_refresh_seconds is not None
+                                        and book is not None
+                                        and not refresh_required
+                                        else deadline,
                                     )
                                     - now,
                                 ),

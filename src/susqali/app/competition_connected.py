@@ -58,6 +58,7 @@ async def capture_competition_connected(
     code_revision: str,
     on_state: Callable[[CanonicalMarketState], None] = lambda state: None,
     on_fault: Callable[[], None] = lambda: None,
+    polymarket_snapshot_refresh_seconds: int | None = None,
 ) -> dict[str, object]:
     """One durable canonical writer; all Susquehanna reads share the same budget.
 
@@ -378,6 +379,7 @@ async def capture_competition_connected(
                                     market=selected.market,
                                     duration_seconds=duration_seconds,
                                     continuous=True,
+                                    snapshot_refresh_seconds=polymarket_snapshot_refresh_seconds,
                                     on_quote=lambda quote, kind: enqueue(_Quote(quote, kind)),
                                     on_source=reference_source,
                                     on_invalidate=reference_invalidation(

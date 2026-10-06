@@ -3059,3 +3059,23 @@ uncertainty. No live order or fill is verified. Original capture service was
 independently confirmed active on 253148f by restoration check
 21ae8aea-358f-46a6-ab2b-82ec358f916d. Feed timing diagnosis continues; no freshness
 or financial thresholds were relaxed to force an order.
+
+
+## 2026-10-05 — MICRO-APP-QUIET-REFERENCE: refresh the actual stale input
+
+Four-contract shadow command a3c40160-d801-4048-a3c6-fa770584d3d7 passed operating
+and exact replay checks: 11 account checks, nine decisions, zero attempts. Eight
+decisions rejected stale/missing quotes; one rejected valuation uncertainty.
+Original capture was restored. Public snapshot check
+64be8bbb-0b07-48d1-8e4b-3348be7c322f confirmed active capture and an 899-ms-old
+Polymarket snapshot timestamp.
+
+Added optional periodic public snapshots using the existing recovery mechanism;
+the production feed requests them every two seconds. Focused gate: 71 tests PASS,
+including quiet-stream refresh with exact source-clock preservation. Full checks,
+installed-wheel verification and remote operating acceptance remain pending.
+No live order or fill is verified.
+
+Full refresh gate PASS: 2,273 tests in 41.61 seconds, 95.28% coverage,
+strict mypy on 238 source files, Ruff, secret boundaries, configuration/mapping
+audit and frozen replay. Installed-wheel verification PASS.

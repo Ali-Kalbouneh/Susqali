@@ -248,6 +248,7 @@ async def run_production_bot(
             code_revision=revision,
             on_state=publish,
             on_fault=halt,
+            polymarket_snapshot_refresh_seconds=2,
         )
 
     async def session(

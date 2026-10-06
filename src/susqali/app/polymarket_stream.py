@@ -39,6 +39,7 @@ async def probe_polymarket_stream(
     market_id: str = "1280801",
     expected_title: str = "Will the Democratic Party win the AL-02 House seat?",
     market: MarketKey = _DEFAULT_MARKET,
+    snapshot_refresh_seconds: int | None = None,
 ) -> StreamResult:
     validate_duration(duration_seconds, continuous=continuous)
     client = transport if transport is not None else PublicHttpTransport()
@@ -71,6 +72,7 @@ async def probe_polymarket_stream(
         token_id=metadata.yes_token_id,
         condition_id=metadata.condition_id,
         sibling_token_id=metadata.no_token_id,
+        snapshot_refresh_seconds=snapshot_refresh_seconds,
         market=market,
         duration_seconds=duration_seconds,
         continuous=continuous,

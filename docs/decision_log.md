@@ -1341,3 +1341,20 @@ validation, and every required decision input is recorded. The existing complete
 catalog collector is retained and restored after bounded acceptance sessions;
 full-catalog operation remains a separate later expansion. This change does not
 relax synchronization or turn stale books into fresh observations.
+
+
+## 2026-10-05 — D104: refresh quiet public reference books for the first trading path
+
+The executed two-contract trial rejected all 18 decisions: Polymarket source
+quotes exceeded five seconds in 12 samples while every Kalshi sample remained
+fresh. A four-contract shadow trial similarly rejected nine decisions. A fresh
+public REST book carried an 899-ms-old source timestamp, proving an authoritative
+refresh can supply current information without rewriting venue time.
+
+Enable a two-second public Polymarket snapshot refresh only in the selected
+production feed. Reuse existing public book parsing, identity/version checks,
+source-before-canonical persistence, recovery timeout, and buffered-frame barrier.
+Preserve the socket and original source timestamps. Default collectors retain
+their existing scheduling. Do not change financial thresholds, execution scope,
+account read limits, or first-stage caps. Official public book documentation
+was rechecked at https://docs.polymarket.com/market-data/prices-order-books.md.

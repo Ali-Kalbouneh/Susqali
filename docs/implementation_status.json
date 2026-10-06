@@ -122,20 +122,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2269,
+    "tests_passed": 2273,
     "coverage_percent": "95.28",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 238,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "PR #52 exact ececbfe: both CI checks passed; code integrated as a70e875",
+    "remote_ci": "Prior production ececbfe passed both checks; quiet-reference fix exact-head CI pending",
     "build": "Source-pinned package manifest and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
-    "base_commit": "7401aedb4fa8dc01c6ca66ff4c9d7d7fe51a7018",
-    "working_tree": "codex/competition-mixed-batches",
-    "integrated_commit": "318fe05ef8234c156e2343845cb37a90d801084a"
+    "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
+    "working_tree": "codex/quiet-reference-refresh",
+    "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -1491,6 +1491,33 @@
         "valuation_uncertainty_over_limit": 5
       },
       "first_live_order_verified": false
+    },
+    "quiet_public_reference_refresh": {
+      "interval_seconds": 2,
+      "source_timestamps_preserved": true,
+      "default_collector_unchanged": true,
+      "focused_tests_passed": 71,
+      "full_gate": "passed",
+      "remote_acceptance": "pending",
+      "installed_wheel": "passed",
+      "tests_passed": 2273
+    },
+    "expanded_shadow_result": {
+      "command": "a3c40160-d801-4048-a3c6-fa770584d3d7",
+      "market_ids": [
+        "235",
+        "236",
+        "330",
+        "331"
+      ],
+      "account_checks": 11,
+      "evaluations": 9,
+      "attempts": 0,
+      "decisions_replayed": 9,
+      "decision_reasons": {
+        "required_quote_missing_or_stale": 8,
+        "valuation_uncertainty_over_limit": 1
+      }
     }
   }
 }

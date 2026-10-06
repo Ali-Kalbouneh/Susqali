@@ -514,3 +514,51 @@ def test_reporting_lag_stays_invalid_until_authoritative_refresh_or_timeout(
     assert result.connections == (1 if recovers else 2)
     assert len(result.quotes) == 2
     assert result.quotes[1].event_timestamp > result.quotes[0].event_timestamp
+
+
+def test_periodic_public_snapshot_refreshes_quiet_book_with_source_timestamps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    timer = VirtualClock()
+    monkeypatch.setattr(
+        "susqali.adapters.polymarket.stream.time", SimpleNamespace(monotonic=timer.monotonic)
+    )
+    transport = RecoveryTransport(
+        timer, [rest_response("1790712002000"), rest_response("1790712004000")]
+    )
+    sources: list[str] = []
+    socket = FakeSocket([json.dumps(book())], timer)
+    result = asyncio.run(
+        run_polymarket_stream(
+            token_id=TOKEN,
+            condition_id=CONDITION,
+            market=MARKET,
+            continuous=True,
+            duration_seconds=5,
+            snapshot_refresh_seconds=2,
+            connector=FakeConnector([socket]),
+            book_transport=transport,
+            on_source=lambda kind, *_: sources.append(kind),
+            clock=lambda: datetime(2026, 9, 29, 20, 0, 5, tzinfo=UTC),
+            sleeper=timer.sleep,
+        )
+    )
+    assert result.connections == 1 and result.failures == 0
+    assert transport.calls == [2, 4]
+    assert result.snapshots == 3
+    assert [q.event_timestamp.second for q in result.quotes] == [0, 2, 4]
+    assert all(q.received_timestamp.second == 5 for q in result.quotes)
+    assert sources == ["polymarket_book", "polymarket_rest", "polymarket_rest"]
+
+
+@pytest.mark.parametrize("interval", [0, 61, True])
+def test_periodic_snapshot_refresh_rejects_invalid_policy(interval: int) -> None:
+    with pytest.raises(StreamError, match="polymarket_snapshot_refresh_invalid"):
+        asyncio.run(
+            run_polymarket_stream(
+                token_id=TOKEN,
+                condition_id=CONDITION,
+                market=MARKET,
+                snapshot_refresh_seconds=interval,
+            )
+        )
