@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 from typing import Literal
 
 from susqali.adapters.susq.readonly import (
@@ -137,6 +137,8 @@ def _order(value: object) -> ReadOrder:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class ReadFill:
+    """REST fill normalized to the canonical YES price basis."""
+
     fill_id: int
     order_id: int | None
     exchange_id: Identifier
@@ -163,12 +165,16 @@ def _fill(value: object) -> ReadFill:
     quantity, side = _decimal(item["quantity"]), _side(item["side"])
     if quantity == 0 or (quantity > 0) != (side == "yes"):
         raise SusqContractError("invalid_fill_sign")
+    price = _optional_decimal(item["price"], probability=True)
+    if side == "no" and price is not None:
+        with localcontext(Context(prec=80)):
+            price = Decimal(1) - price
     return ReadFill(
         _id(item["id"]),
         _id(item["orderId"]) if item["orderId"] is not None else None,
         _identifier(item["exchangeId"]),
         _identifier(item["marketId"]),
-        _optional_decimal(item["price"], probability=True),
+        price,
         quantity,
         side,
         _time(item["filledAt"]),

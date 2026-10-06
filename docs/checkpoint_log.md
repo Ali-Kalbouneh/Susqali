@@ -3238,3 +3238,36 @@ replay. CI is tracked with the change.
 Not yet complete: approved remote installation, systemd/sudoers verification,
 public TLS issuance/login, sharing credentials privately, and operational checks.
 No remote service installation or firewall mutation occurred during preparation.
+
+
+## MICRO-OPS-HOSTED-DASHBOARD-02 — Approved publication verified
+
+2026-10-06: User explicitly approved publication on the existing worker and possible
+usage charges. PR #56 passed both CI gates and merged as 5413966. Immutable dashboard
+source 447ef35 installed by 841f595e-4d3b-4218-acc4-012e46f08b75; trading stays on
+95d2671. Caddyfile root:web-group 0640, configuration directory 0750; credential
+environment root-only 0600. Sudoers/Caddy/systemd validation passed. Both dashboard
+units active. Only TCP443 opened: sgr-01d2c9872dd5b9667. Let's Encrypt TLS-ALPN
+certificate issued; HTTP80 and backend8765 are not exposed. Public HTTPS checks
+passed with normal certificate verification: anonymous401, owner/viewer200, forged
+viewer role cannot obtain control token, viewer stop403, bad Origin403, bad token403.
+No valid real halt request sent. Independent private credentials saved only in ignored
+data/private/dashboard-access.txt (0600). Website needs no running Mac monitor.
+First canary remained active; repeated trading remained inactive. Public IP changes
+require an address/configuration update. Trading lifecycle acceptance remains pending.
+
+
+## MICRO-LAUNCH-01 — Signal policy and REST NO-fill correction
+
+2026-10-06: Diagnosed current canary and scanned 92 mapped House contracts read-only.
+No order or limit increase performed. Adjusted only production execution allowance
+and age uncertainty scaling (D112), and corrected REST NO fill normalization
+(D113). Targeted production, account-proof and durable-recovery tests pass; complete
+gate in progress. Candidate CO-08 contracts 209/210 require fresh rule/book/account
+validation in connected shadow before any one-share attempt. Repeated live remains
+inactive until canary lifecycle and reconciliation pass.
+
+Full local gate PASS: 2,316 tests (51.61s), 95%+ branch-aware coverage, strict
+mypy on 244 source files, Ruff, secret/config/mapping audits and frozen replay.
+All synthetic execution/recovery/failure tests passed; actual lifecycle remains
+pending connected shadow and one-share canary.

@@ -84,6 +84,7 @@ def test_exact_account_projection_and_hidden_representation() -> None:
     assert item.price == Decimal("0.42") and item.expires_at is None
     filled = parse_history(encoded(page([fill()])), "fills").rows[0]
     assert isinstance(filled, ReadFill) and filled.signed_quantity == Decimal("-1.25")
+    assert filled.price == Decimal("0.58")
     assert "1.25" not in repr(filled)
     raw = fill()
     raw["orderId"] = None
