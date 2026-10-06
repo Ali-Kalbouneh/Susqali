@@ -3079,3 +3079,14 @@ No live order or fill is verified.
 Full refresh gate PASS: 2,273 tests in 41.61 seconds, 95.28% coverage,
 strict mypy on 238 source files, Ruff, secret boundaries, configuration/mapping
 audit and frozen replay. Installed-wheel verification PASS.
+
+
+Snapshot experiment outcome: command 8dfda1e8-2d85-455b-ba4d-a15c517998c3
+completed with 11 account checks, seven replayable decisions and zero attempts;
+all seven decisions rejected stale inputs. Both PR #53 CI checks passed, but
+its source change was discarded and PR #53 closed because connected acceptance
+showed no freshness benefit. Read-only age replay aed4f106-397a-4925-be27-46b3dfe1276f
+found zero qualifying trades across 34 saved decisions at every tested reference
+age bound. Source restored exactly to the previously accepted ececbfe path;
+current production baseline is 2,269 tests, 95.28% coverage, not the discarded
+trial's 2,273-test baseline. No live threshold was changed and no order was sent.

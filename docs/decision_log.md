@@ -1358,3 +1358,15 @@ Preserve the socket and original source timestamps. Default collectors retain
 their existing scheduling. Do not change financial thresholds, execution scope,
 account read limits, or first-stage caps. Official public book documentation
 was rechecked at https://docs.polymarket.com/market-data/prices-order-books.md.
+
+
+## 2026-10-05 — D105: discard the snapshot experiment after no measured benefit
+
+The connected six-contract trial on 4cb3a23 passed operating and replay checks
+but all seven decisions still rejected stale inputs. REST snapshots also carried
+old source timestamps. Read-only replay of 34 saved decisions at reference age
+limits of 5, 30, 60, 120 and 300 seconds produced no qualifying trade at any limit
+while keeping execution freshness at five seconds. Do not retain extra public
+polling or relax financial/data thresholds to manufacture an order. Restore the
+source validated in production ececbfe and close PR #53. The bounded first stage
+can wait for a qualifying opportunity using its existing authority and limits.

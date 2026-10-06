@@ -122,14 +122,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2273,
+    "tests_passed": 2269,
     "coverage_percent": "95.28",
     "coverage_floor_percent": "95",
     "checkpoint": "Production shadow MICRO work; MACRO-SHADOW acceptance incomplete",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 238,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Prior production ececbfe passed both checks; quiet-reference fix exact-head CI pending",
+    "remote_ci": "Restored production source matches ececbfe; both PR #52 checks passed; PR #53 trial passed CI but was closed after no operating benefit",
     "build": "Source-pinned package manifest and fresh installed-wheel smoke PASS"
   },
   "current_code_revision": {
@@ -1498,9 +1498,17 @@
       "default_collector_unchanged": true,
       "focused_tests_passed": 71,
       "full_gate": "passed",
-      "remote_acceptance": "pending",
+      "remote_acceptance": "operating_run_passed_but_freshness_problem_remained",
       "installed_wheel": "passed",
-      "tests_passed": 2273
+      "tests_passed": 2273,
+      "state": "discarded_after_connected_trial",
+      "retained_in_production": false,
+      "trial_revision": "4cb3a235b91f42e57cbb62db778af9f8f8a71252",
+      "trial_command": "8dfda1e8-2d85-455b-ba4d-a15c517998c3",
+      "trial_evaluations": 7,
+      "trial_stale_rejections": 7,
+      "review_pull_request": 53,
+      "review_status": "closed"
     },
     "expanded_shadow_result": {
       "command": "a3c40160-d801-4048-a3c6-fa770584d3d7",
@@ -1518,6 +1526,20 @@
         "required_quote_missing_or_stale": 8,
         "valuation_uncertainty_over_limit": 1
       }
+    },
+    "reference_age_replay": {
+      "command": "aed4f106-397a-4925-be27-46b3dfe1276f",
+      "records": 34,
+      "reference_age_limits_ms": [
+        5000,
+        30000,
+        60000,
+        120000,
+        300000
+      ],
+      "execution_age_ms": 5000,
+      "qualifying_trades": 0,
+      "live_thresholds_changed": false
     }
   }
 }
