@@ -1,0 +1,38 @@
+[Unit]
+Description=Susqali authenticated dashboard journal reader
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=susqali
+Group=susqali
+WorkingDirectory=/opt/susqali/dashboard/current
+ExecStart=/opt/susqali/releases/95d2671/.venv/bin/python scripts/monitor_bot.py --worker --output /var/lib/susqali/dashboard/index.html
+Environment=PYTHONPATH=/opt/susqali/dashboard/current/src
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+KillSignal=SIGINT
+UMask=0077
+MemoryMax=192M
+CPUQuota=10%
+TasksMax=32
+LimitNOFILE=512
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/susqali/dashboard /var/lib/susqali/live-ececbfe /var/lib/susqali/trading
+# The exact root-owned halt helper is the sole sudo grant. NoNewPrivileges must
+# remain false for this intentionally restricted privilege transition.
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

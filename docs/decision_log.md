@@ -1448,3 +1448,19 @@ Retain unknown orders in the display even ahead of the account snapshot. Browser
 kill testing intercepts the request so review does not stop the active canary.
 Sharing the localhost URL does not grant remote access; authenticated remote
 sharing is outside this change.
+
+## D110 — Hosted HTTPS dashboard with owner/viewer roles (2026-10-06)
+
+User explicitly requested an accessible website and delegated the domain choice.
+Prepare susqali.3.145.14.189.nip.io on the existing EC2 worker, with Caddy HTTPS,
+independent owner/viewer logins, loopback backend, and a fixed privileged halt helper.
+No new paid resources or domain purchase are needed. AWS usage charges remain
+possible; publication waits for cost approval per the user's standing instruction.
+The website request authorizes its intended authenticated network scope but does
+not waive that cost instruction. Do not publish account views anonymously.
+
+Keep the trading process/release untouched. Hosted snapshots read journals locally,
+while Caddy overwrites authenticated role headers. Both proxy and app deny viewer
+stop requests; original HTTPS Origin, method and per-process token are enforced.
+Bound web CPU/memory/tasks. The free address depends on the existing public IP;
+change it if that IP changes. A custom domain remains an optional later refinement.

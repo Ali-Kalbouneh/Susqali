@@ -347,6 +347,16 @@ def test_local_control_rejects_cross_origin_requests_and_requires_secret_token()
     assert server.kill_request == "confirmed"
     server.update({"services": {"susqali-first-live-stage.service": "active"}, "halt_files": {}})
     assert server.kill_request == "unconfirmed"
+    # Hosted mode trusts only the local authentication proxy's overwritten role.
+    server.worker = True
+    assert request("GET", "/", {"Host": host})[0] == 403
+    status, viewer = request("GET", "/", {"Host": host, "X-Susqali-Role": "viewer"})
+    assert status == 200
+    assert server.token.encode() not in viewer
+    assert request("POST", "/halt", dict(valid, **{"X-Susqali-Role": "viewer"}))[0] == 403
+    status, owner = request("GET", "/", {"Host": host, "X-Susqali-Role": "owner"})
+    assert status == 200
+    assert server.token.encode() in owner
 
 
 def test_successful_stop_command_still_needs_observed_halt_and_service_state(
@@ -386,3 +396,20 @@ def test_failed_stop_request_never_claims_confirmation(monkeypatch: pytest.Monke
     monkeypatch.setattr(monitor_bot, "request_halt", fail)
     server.halt()
     assert server.kill_request == "failed"
+
+
+def test_worker_stop_uses_only_fixed_privileged_helper(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = object.__new__(monitor_bot.DashboardServer)
+    server.worker = True
+    server.kill_request = "requested"
+    server.lock = threading.Lock()
+    commands: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr("scripts.monitor_bot.subprocess.run", run)
+    server.halt()
+    assert commands == [["sudo", "-n", "/usr/local/sbin/susqali-dashboard-halt"]]
+    assert server.kill_request == "requested"

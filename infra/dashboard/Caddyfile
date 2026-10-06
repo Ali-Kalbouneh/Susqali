@@ -1,0 +1,43 @@
+{
+    admin off
+    auto_https disable_redirects
+    servers {
+        protocols h1 h2
+        max_header_size 16kb
+        timeouts {
+            read_header 10s
+            read_body 5s
+            write 20s
+            idle 30s
+        }
+    }
+}
+
+{$SUSQALI_DASHBOARD_DOMAIN} {
+    tls {
+        issuer acme {
+            disable_http_challenge
+        }
+    }
+    @blocked_stop {
+        path /halt
+        not {
+            method POST
+            header Origin https://{$SUSQALI_DASHBOARD_DOMAIN}
+            expression `{http.auth.user.id} == "owner"`
+        }
+    }
+    route {
+        basic_auth {
+            owner {$SUSQALI_OWNER_HASH}
+            viewer {$SUSQALI_VIEWER_HASH}
+        }
+        respond @blocked_stop "Forbidden" 403
+        reverse_proxy 127.0.0.1:8765 {
+            header_up Host 127.0.0.1:8765
+            header_up Origin http://127.0.0.1:8765
+            header_up X-Susqali-Role {http.auth.user.id}
+            header_up -Authorization
+        }
+    }
+}
