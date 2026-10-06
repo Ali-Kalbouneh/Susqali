@@ -76,8 +76,7 @@ class WitnessReader(Reader):
         self.full, self.fault = full, fault
         if full:
             row["data"][0]["quantity"] = row["totalQuantityFilled"] = 4 if side == "yes" else -4
-        if side == "no":
-            row["data"][0]["price"] = row["avgFillPrice"] = Decimal(".58")
+        # Order-specific REST fills are side-relative for both YES and NO.
         if fault == "fractional":
             row["data"][0]["quantity"] = row["totalQuantityFilled"] = Decimal("2.5")
         if fault == "limit":

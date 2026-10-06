@@ -82,7 +82,9 @@ def test_whole_order_totals_do_not_reconstruct_original_submitted_quantity(side:
     result = read_order_witness(Reader([row]), order_id=1, tournament_id=UUID)
     assert result.order.reported_quantity == 1
     assert result.signed_total.copy_abs() == 3
-    assert result.fills[0].side == side and result.average_price == Decimal(".42")
+    expected = Decimal(".42") if side == "yes" else Decimal(".58")
+    assert result.fills[0].side == side and result.average_price == expected
+    assert result.fills[0].price == expected
     # A repr=False private DTO uses the object representation, which can contain
     # arbitrary hexadecimal digits in its memory address. Inspect the complete
     # representation contract rather than matching a two-digit account value.

@@ -1,14 +1,14 @@
 # Authenticated hosted dashboard
 
-Prepared hostname: `susqali.3.145.14.189.nip.io`, using the existing worker's
+Published hostname: `susqali.3.145.14.189.nip.io`, using the existing worker's
 current public IPv4 address. No domain purchase, extra EC2 instance, load balancer,
 Cognito pool, or other paid resource is required. The address depends on nip.io and
 must change if EC2's public IP changes after a stop/start. An owned domain can be
 substituted later without changing the app.
 
-The new website is prepared, not published by these files. Publication requires
-approval of possible additional AWS traffic/CPU usage charges under the user's
-standing cost instruction. The selected Region remains us-east-2. The existing
+Publication was explicitly approved, including possible additional AWS traffic/CPU
+usage charges. HTTPS and owner/viewer access were verified on October 6, 2026.
+The selected Region remains us-east-2. The existing
 project is on the active PAID plan. Do not assume its remaining credits eliminate
 usage charges or that its shared free internet-transfer allowance is unused.
 

@@ -1464,3 +1464,42 @@ while Caddy overwrites authenticated role headers. Both proxy and app deny viewe
 stop requests; original HTTPS Origin, method and per-process token are enforced.
 Bound web CPU/memory/tasks. The free address depends on the existing public IP;
 change it if that IP changes. A custom domain remains an optional later refinement.
+
+
+## D111 — Approved hosted dashboard publication (2026-10-06)
+
+The user approved the concrete existing-worker deployment and possible AWS usage
+costs. Publish the authenticated HTTPS website described in D110. No domain or
+additional server was purchased. Owner controls the existing kill switch; viewer
+access is read-only. This authorization does not change live trading authority or
+financial limits. Preserve private credentials outside version control and retain
+the pinned trading release while deploying the dashboard separately.
+
+
+## D112 — Replace first-stage signal placeholders within existing caps (2026-10-06)
+
+User authorized completion of the launch checks and continuous trading within
+existing limits. The current 95d2671 canary has 150 recorded decisions, no intents:
+123 stale/missing, 26 uncertainty failures, one maker/taker wait. Read-only scan
+of all 92 directly mapped House contracts found headline discrepancies up to
+0.0925, insufficient for the placeholder 0.10 cost buffer before uncertainty.
+These discovery prices do not prove depth, freshness, rules or an executable edge.
+Use a provisional 0.01 per-share execution allowance and matching fee hold, and
+0.02 age-uncertainty scale, retaining full-spread/disagreement penalties, 0.01
+mapping floor, strict five-second source/receipt freshness and 0.02 minimum net
+edge. This replaces uncalibrated first-stage placeholders; it is not an empirical
+fee/slippage model or proof of profitability. Validate in shadow, then a one-share
+canary before repeated operation. Preserve all agreed notional/cash/gross caps.
+No future larger sizing or new venue authority is implied.
+
+## D113 — Normalize REST NO fills separately from realtime (2026-10-06)
+
+Fresh official API documentation explicitly describes REST Fill.price and
+/orders/{id}/fills prices/averages as side-relative, while realtime prices are
+YES-denominated. Earlier recovery assumed REST prices were already on the YES
+basis. Normalize NO portfolio fill prices at the account parser and NO order fill
+prices/average at the live witness reader. Internal ledgers and durable witnesses
+retain their existing YES basis; do not complement stored witnesses on replay.
+New regression covers NO purchase cash/cost basis, known-order recovery/restart
+and both YES/NO reader semantics. Official source refreshed:
+https://sig.thesuper.market/api/v1/docs.

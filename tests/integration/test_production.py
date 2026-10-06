@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Identifier, Price, Quantity, Venue
 from susqali.execution.dispatch import SubmissionResponse
 from susqali.execution.intent_store import SQLiteIntentStore
+from susqali.finance.decision import evaluate_financial_decision
 from susqali.operations.capture_markets import load_capture_markets
 from susqali.operations.secrets import ApiCredential
 from susqali.storage.decisions import DecisionJournal
@@ -25,6 +26,48 @@ from tests.contract.test_susq_account import UUID as TID
 from tests.contract.test_susq_receipts import response
 from tests.integration.test_canary_startup import Reader
 from tests.integration.test_first_canary_plan import setup
+
+
+@pytest.mark.parametrize("age_ms", [1000, 4000, 6000])
+def test_production_canary_distinguishes_age_uncertainty_from_stale_data(
+    tmp_path: Path, age_ms: int
+) -> None:
+    _, options = setup(tmp_path / "template.sqlite3")
+    at = options["at"]
+    observed = at - timedelta(milliseconds=age_ms)
+    state = CanonicalMarketState()
+    for stream in options["inputs"].state.streams:
+        assert stream.quote is not None
+        reference = stream.key.venue is not Venue.SUSQ
+        state = state.accept_snapshot(
+            replace(
+                stream.quote,
+                event_timestamp=observed,
+                received_timestamp=observed,
+                best_bid=Price.from_string("0.135" if reference else "0.235"),
+                best_ask=Price.from_string("0.145" if reference else "0.240"),
+            )
+        )
+    candidate = production.reference_candidate(
+        load_capture_markets(("318",))[0],
+        state,
+        options["account"],
+        at,
+        tournament_id=TID,
+        mapping_hash="b" * 64,
+        model_hash="c" * 64,
+    )
+    assert candidate is not None
+    decision = evaluate_financial_decision(candidate.inputs)
+    if age_ms > 5000:
+        assert decision.reason.value == "required_quote_missing_or_stale"
+        assert decision.intent is None
+    else:
+        assert decision.intent is not None
+        assert decision.intent.side.value == "no"
+        assert decision.uncertainty is not None
+        assert Decimal("0.01") <= decision.uncertainty.value <= Decimal("0.02")
+        assert candidate.fee_reserve == candidate.inputs.edge_config.per_contract_cost
 
 
 def test_reference_candidate_uses_existing_engine_and_keeps_whole_order_size(

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Verify actual canary order lifecycle on accepted 95d2671; repeated controller and supervised shadow restart passed",
+  "active_workstream": "Validate launch signal policy and REST NO-fill normalization, then connected canary lifecycle",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -1629,34 +1629,34 @@
   },
   "operator_dashboard": {
     "checkpoint": "MICRO-OPS-DASHBOARD-01",
-    "status": "local_running_connected_snapshot_and_browser_verified",
-    "url": "http://127.0.0.1:8765/",
+    "status": "hosted_authenticated_dashboard_running",
+    "url": "https://susqali.3.145.14.189.nip.io",
     "command": ".venv/bin/python scripts/monitor_bot.py",
     "refresh_seconds": 30,
     "new_cloud_resources": false,
-    "public_access": false,
+    "public_access": true,
     "venue_requests": false,
     "orders_positions_cash_and_decisions": true,
     "remote_snapshots_verified": true,
     "read_only_sqlite": true,
-    "kill_switch": "explicit local button sets existing HALT files and stops both trading services",
+    "kill_switch": "Owner-only button sets existing HALT files and stops both trading services",
     "kill_requires_host_origin_and_token": true,
     "kill_success_requires_observed_files_and_stopped_services": true,
     "kill_button_browser_test": "intercepted request; real trading not stopped",
     "actual_remote_kill_invoked_for_testing": false,
     "live_authority_changed": false,
     "limitations": [
-      "Local Mac only; monitor process and AWS login must remain available",
       "30-second observer, not live venue connection health",
       "No P&L or complete section-19 metrics",
-      "Bounded display; no resume/order-entry/risk controls"
+      "Bounded display; no resume/order-entry/risk controls",
+      "Hosted hostname depends on existing worker public IP and nip.io"
     ],
     "full_gate_tests": 2311,
     "coverage_percent": "95.08",
     "targeted_tests": 17,
     "browser_security": "Invalid-token real local POST rejected 403; valid click intercepted, no remote stop",
     "hosted_website": {
-      "status": "prepared_not_published_cost_approval_pending",
+      "status": "published_https_owner_viewer_verified",
       "hostname": "susqali.3.145.14.189.nip.io",
       "existing_worker_reused": true,
       "new_paid_resources": false,
@@ -1664,10 +1664,34 @@
       "https_proxy": "Caddy 2.11.7 official release SHA-512 verified",
       "owner_and_viewer_roles": true,
       "local_https_end_to_end": "PASS with synthetic credentials and fake stop",
-      "firewall_changed": false,
-      "remote_services_installed": false,
+      "firewall_changed": true,
+      "remote_services_installed": true,
       "full_gate_tests": 2312,
-      "targeted_tests": 18
+      "targeted_tests": 18,
+      "cost_approval": "explicit user approved existing worker publication and possible usage charges",
+      "release": "447ef353476007c403bfe9e642e28971c6ac2b7e",
+      "install_command": "841f595e-4d3b-4218-acc4-012e46f08b75",
+      "security_group_rule": "sgr-01d2c9872dd5b9667",
+      "public_https_checks": "PASS: certificate, anonymous 401, owner/viewer 200, role spoof and viewer/origin/token stop denial",
+      "real_halt_invoked_for_testing": false
     }
+  },
+  "launch_completion": {
+    "status": "full_local_gate_passed_connected_shadow_pending",
+    "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
+    "current_release_decisions": 150,
+    "current_release_attempts": 0,
+    "discovery_command": "094aa350-42ea-4037-b88e-4da4e491f892",
+    "house_markets_scanned": 92,
+    "proposed_execution_allowance": "0.01",
+    "proposed_age_uncertainty_scale": "0.02",
+    "hard_freshness_ms": 5000,
+    "minimum_net_edge": "0.02",
+    "risk_caps_changed": false,
+    "rest_no_fill_normalization": "canonical YES at REST reader boundary",
+    "connected_candidate_validated": false,
+    "real_order_lifecycle_verified": false,
+    "continuous_live_enabled": false,
+    "tests_passed": 2316
   }
 }

@@ -142,6 +142,32 @@ class Purchases(Opening):
         return PublicResponse(200, exact_json(normalized).encode())
 
 
+def test_rest_no_fill_keeps_side_relative_purchase_cost_after_normalization(
+    tmp_path: Path,
+) -> None:
+    class NoPurchases(Purchases):
+        def get(self, endpoint: TournamentEndpoint, *args: Any, **kwargs: Any) -> PublicResponse:
+            response = super().get(endpoint, *args, **kwargs)
+            data = json.loads(response.body, parse_float=Decimal)
+            if endpoint is TournamentEndpoint.POSITIONS:
+                data["positions"][0]["quantity"] = -3
+            elif endpoint in (TournamentEndpoint.ORDERS, TournamentEndpoint.FILLS):
+                data["data"][0]["side"] = "no"
+                if endpoint is TournamentEndpoint.FILLS:
+                    data["data"][0]["quantity"] = -3
+            elif endpoint is TournamentEndpoint.TRANSACTIONS:
+                data["data"][0]["quantity"] = -3
+            return PublicResponse(200, exact_json(data).encode())
+
+    store = SQLiteStateStore(tmp_path / "no-purchase.sqlite3")
+    result = probe_account(NoPurchases(), economic=True, purchase_store=store)
+    assert result["purchase_ledger_persisted"] is True
+    saved = store.latest()
+    assert saved is not None and saved.snapshot.balance == Decimal("99998.74")
+    assert saved.snapshot.positions[0].side.value == "no"
+    assert saved.snapshot.positions[0].cost_basis == Decimal("1.26")
+
+
 def test_purchase_cash_and_positions_match_and_recover_without_account_authority(
     tmp_path: Path,
 ) -> None:

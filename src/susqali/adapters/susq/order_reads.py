@@ -3,7 +3,7 @@
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
 from typing import Protocol
@@ -44,6 +44,13 @@ class OrderFillPage:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class OrderReadWitness:
+    """Verified order history with fill prices normalized to the YES basis.
+
+    The order-specific REST endpoint uses side-relative prices, unlike the
+    portfolio/realtime fill feeds. Normalize only at this live reader boundary;
+    durable witnesses already use the canonical YES basis.
+    """
+
     order: ReadOrder
     fills: tuple[OrderFillRecord, ...]
     signed_total: Decimal
@@ -253,11 +260,20 @@ def read_order_witness(
             assert first.average_price is not None
             if weighted != total * first.average_price:
                 raise SusqContractError("order_fill_average_mismatch")
+        normalized = tuple(sorted(records.values(), key=lambda f: f.fill_id))
+        average = first.average_price
+        if before.side == "no":
+            normalized = tuple(
+                replace(fill, price=Decimal(1) - fill.price)
+                for fill in normalized
+                if fill.price is not None
+            )
+            average = Decimal(1) - average if average is not None else None
     return OrderReadWitness(
         before,
-        tuple(sorted(records.values(), key=lambda f: f.fill_id)),
+        normalized,
         total,
-        first.average_price,
+        average,
         repeated.projection_sequence,
         clock(),
     )

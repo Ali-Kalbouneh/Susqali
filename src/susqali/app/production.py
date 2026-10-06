@@ -87,12 +87,15 @@ def reference_candidate(
             ((Venue.KALSHI, Decimal(1)), (Venue.POLYMARKET, Decimal(1))),
             50,
         ),
+        # Age is a probability penalty of at most two cents within the hard
+        # five-second bound, not a 0-to-1 probability error over five seconds.
         uncertainty_config=UncertaintyConfig(
-            5000, Decimal("0.01"), Decimal(1), Decimal(1), Decimal(1), Decimal("0.5"), 50
+            5000, Decimal("0.01"), Decimal(1), Decimal(1), Decimal("0.02"), Decimal("0.5"), 50
         ),
+        # Provisional one-share allowance, not a measured venue fee schedule.
         edge_config=EdgeConfig(
             maximum_age_ms=5000,
-            per_contract_cost=Decimal("0.10"),
+            per_contract_cost=Decimal("0.01"),
             uncertainty_aversion=Decimal(1),
             minimum_edge=Decimal("0.02"),
             decimal_precision=50,
@@ -122,7 +125,7 @@ def reference_candidate(
         Identifier(tournament_id),
         mapping_hash,
         model_hash,
-        Decimal("0.10"),
+        Decimal("0.01"),
         at + timedelta(seconds=60),
     )
 
