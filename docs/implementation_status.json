@@ -125,14 +125,14 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2311,
+    "tests_passed": 2312,
     "coverage_percent": "95.08",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-OPS-DASHBOARD-01 full local gate; 17 targeted dashboard/control tests",
+    "checkpoint": "MICRO-OPS-HOSTED-DASHBOARD-01 full local gate; 18 dashboard/control tests",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 244,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Dashboard integration CI pending; previously accepted trading release 95d2671 CI passed",
+    "remote_ci": "Hosted dashboard CI pending; local dashboard PR #55 CI passed and merged",
     "build": "Dashboard wheel builds offline and includes HTML; accepted worker wheel remains 95d2671"
   },
   "current_code_revision": {
@@ -1654,6 +1654,20 @@
     "full_gate_tests": 2311,
     "coverage_percent": "95.08",
     "targeted_tests": 17,
-    "browser_security": "Invalid-token real local POST rejected 403; valid click intercepted, no remote stop"
+    "browser_security": "Invalid-token real local POST rejected 403; valid click intercepted, no remote stop",
+    "hosted_website": {
+      "status": "prepared_not_published_cost_approval_pending",
+      "hostname": "susqali.3.145.14.189.nip.io",
+      "existing_worker_reused": true,
+      "new_paid_resources": false,
+      "additional_usage_charges_possible": true,
+      "https_proxy": "Caddy 2.11.7 official release SHA-512 verified",
+      "owner_and_viewer_roles": true,
+      "local_https_end_to_end": "PASS with synthetic credentials and fake stop",
+      "firewall_changed": false,
+      "remote_services_installed": false,
+      "full_gate_tests": 2312,
+      "targeted_tests": 18
+    }
   }
 }

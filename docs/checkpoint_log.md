@@ -3216,3 +3216,25 @@ journal views are not streaming connection health. Display bounded with truncati
 notice. No P&L, full machine metrics, alerts, remote sharing, or resume control.
 Existing graceful controller cleanup handles stop; positions remain and unresolved
 orders must still be reconciled. Next: canary lifecycle acceptance remains separate.
+
+## MICRO-OPS-HOSTED-DASHBOARD-01 — Authenticated website preparation
+
+Date: 2026-10-06. Status: local implementation/tests passed; publication pending
+explicit approval of possible usage costs. User requested website access and asked
+the implementor to choose a domain. Prepared hostname:
+susqali.3.145.14.189.nip.io. Existing worker is PAID/ACTIVE in us-east-2, has public
+IPv4 and empty ingress, and has no existing Caddy/nginx. Inventory changed nothing.
+
+Completed worker-local journal reads, separate owner/viewer authority, exact fixed
+sudo halt helper, restricted systemd units, Caddy HTTPS configuration, pinned release
+checksum manifest, and deployment/rollback guide. Local Caddy 2.11.7 validation
+passed. Complete HTTPS proxy test passed: anonymous 401, viewer token omitted,
+forged-role viewer still read-only, bad Origin/token 403, owner fake halt 202. The
+temporary CA test explicitly disables trust installation. No real halt invoked.
+Eighteen targeted dashboard tests pass; shared full gate passed 2,312 tests at
+95.08% coverage, Ruff/mypy (244 files), secret/config/mapping audits and frozen
+replay. CI is tracked with the change.
+
+Not yet complete: approved remote installation, systemd/sudoers verification,
+public TLS issuance/login, sharing credentials privately, and operational checks.
+No remote service installation or firewall mutation occurred during preparation.

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from susqali.operations.dashboard import render_dashboard
+from susqali.operations.dashboard import render_dashboard, worker_snapshot
 
 PROJECT = Path(__file__).resolve().parents[1]
 
@@ -63,12 +63,15 @@ class DashboardServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self, port: int, instance: str, profile: str, region: str) -> None:
+    def __init__(
+        self, port: int, instance: str, profile: str, region: str, *, worker: bool = False
+    ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.snapshot: dict[str, Any] | None = None
         self.kill_request = "idle"
         self.lock = threading.Lock()
         self.instance, self.profile, self.region = instance, profile, region
+        self.worker = worker
         super().__init__(("127.0.0.1", port), DashboardHandler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
 
@@ -88,6 +91,16 @@ class DashboardServer(ThreadingHTTPServer):
 
     def halt(self) -> None:
         try:
+            if getattr(self, "worker", False):
+                stopped = subprocess.run(
+                    ["sudo", "-n", "/usr/local/sbin/susqali-dashboard-halt"],
+                    capture_output=True,
+                    timeout=130,
+                    check=False,
+                )
+                if stopped.returncode:
+                    raise MonitorError("worker_stop_unconfirmed")
+                return  # The observer must still confirm markers and stopped services.
             command = request_halt(self.instance, self.profile, self.region)
             deadline = time.monotonic() + 150
             while time.monotonic() < deadline:
@@ -114,7 +127,7 @@ class DashboardServer(ThreadingHTTPServer):
             with self.lock:
                 if self.kill_request != "confirmed":
                     self.kill_request = "unconfirmed"
-        except (MonitorError, KeyError, TypeError):
+        except (MonitorError, KeyError, TypeError, OSError, subprocess.TimeoutExpired):
             with self.lock:
                 if self.kill_request != "confirmed":
                     self.kill_request = "failed"
@@ -146,9 +159,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _host_valid(self) -> bool:
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
+    def _owner(self) -> bool:
+        return (
+            not getattr(self.server, "worker", False)
+            or self.headers.get("X-Susqali-Role") == "owner"
+        )
+
     def do_GET(self) -> None:
         if not self._host_valid() or self.path != "/":
             self._respond(404, b"Not found", "text/plain")
+            return
+        if getattr(self.server, "worker", False) and self.headers.get("X-Susqali-Role") not in {
+            "owner",
+            "viewer",
+        }:
+            self._respond(403, b"Authentication proxy required", "text/plain")
             return
         with self.server.lock:
             snapshot = self.server.snapshot
@@ -158,14 +183,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 503, b"Waiting for the first AWS snapshot. Reload in a few seconds.", "text/plain"
             )
             return
-        page = render_dashboard(
-            dict(snapshot, control_token=self.server.token, kill_request=request)
-        ).encode()
+        view = dict(snapshot, kill_request=request)
+        if self._owner():
+            view["control_token"] = self.server.token
+        page = render_dashboard(view).encode()
         self._respond(200, page, "text/html; charset=utf-8")
 
     def do_POST(self) -> None:
         if (
             not self._host_valid()
+            or not self._owner()
             or self.path != "/halt"
             or self.headers.get("Origin") != self.server.origin
             or self.headers.get("Content-Length") != "0"
@@ -297,6 +324,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
+        "--worker",
+        action="store_true",
+        help="Read journals on EC2; requires the authenticated local reverse proxy",
+    )
+    parser.add_argument(
         "--output", type=Path, default=PROJECT / "data/runtime/dashboard/index.html"
     )
     args = parser.parse_args(argv)
@@ -306,7 +338,9 @@ def main(argv: list[str] | None = None) -> int:
     print("Keep running for updates; Ctrl-C stops monitoring, not the trading bot.", flush=True)
     server = None
     if not args.once:
-        server = DashboardServer(args.port, args.instance, args.profile, args.region)
+        server = DashboardServer(
+            args.port, args.instance, args.profile, args.region, worker=args.worker
+        )
         threading.Thread(target=server.serve_forever, daemon=True).start()
         print(f"Open {server.origin}/ — Stop trading activates the remote kill switch.", flush=True)
     last: dict[str, Any] | None = None
@@ -314,7 +348,11 @@ def main(argv: list[str] | None = None) -> int:
         while True:
             started = time.monotonic()
             try:
-                snapshot = fetch_snapshot(args.instance, args.profile, args.region)
+                snapshot = (
+                    worker_snapshot()
+                    if args.worker
+                    else fetch_snapshot(args.instance, args.profile, args.region)
+                )
                 write_page(args.output, snapshot)
                 last = snapshot
                 if server:
