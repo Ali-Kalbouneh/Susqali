@@ -3128,3 +3128,11 @@ Full local gate PASS: 2,294 tests in 51.76 seconds, 95.26% coverage, strict
 mypy on 241 files, Ruff, secret scan, public configuration and mapping audits,
 and unchanged frozen replay. The account-to-finance bridge has 98% branch-aware
 coverage. Source-matched wheel built; installed-wheel and worker checks pending.
+
+Fresh installed-wheel smoke PASS and both PR #54 CI gates PASS for pinned
+95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d. Package source equality verified,
+archive checksum 35179ffb86bc03f51511ec58a028538e0e50e1a64460f211270e7c60933df163.
+Worker upload/staging did not complete because AWS reported an expired session.
+Browser-control session was stopped on a restricted page; a native Terminal
+window was opened for user-completed AWS browser sign-in in Ali. No worker
+release or trading authority was changed by this staging attempt.

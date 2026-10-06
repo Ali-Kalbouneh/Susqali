@@ -129,8 +129,8 @@
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 241,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Position-aware release CI pending; previous release CI passed",
-    "build": "Source-matched wheel built; installed-wheel network verification in progress"
+    "remote_ci": "Both PR #54 offline-foundation checks passed for 95d2671",
+    "build": "Source-pinned wheel and fresh installed-wheel smoke PASS for 95d2671"
   },
   "current_code_revision": {
     "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
@@ -183,7 +183,7 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Finish full regression and installed-wheel checks for position-aware controller",
+    "Renew expired AWS session through user browser sign-in, then stage pinned 95d2671",
     "Stage exact pinned artifact and run repeated-mode connected shadow acceptance",
     "Verify first actual order lifecycle under existing one-share one-attempt authority",
     "Operate supervised continuous trading after canary acceptance; retain current caps",
@@ -1587,7 +1587,12 @@
       "connected_acceptance": false,
       "live_order_lifecycle_verified": false,
       "continuous_operation_verified": false,
-      "full_local_gate": true
+      "full_local_gate": true,
+      "review_pull_request": 54,
+      "candidate_release": "95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d",
+      "installed_wheel_verified": true,
+      "remote_ci_passed": true,
+      "worker_staging": "pending_AWS_session_renewal"
     }
   }
 }
