@@ -94,3 +94,28 @@ using that saved policy. Maintenance compares the context before verification
 receipts and pruning; legacy archives do not gain a policy-history claim. Source
 deltas may still depend on earlier segments, and original control-frame coverage
 remains incomplete.
+
+### Position-aware controller
+
+`infra/susqali-trading.service` pins tested release `95d2671` and runs repeated
+House-party decisions in **shadow mode**. It has no `--execute` flag. Each
+10-minute session refreshes mapping rules and account proof; systemd starts the
+next session using the same private account journal. Conflicts with the capture
+and first-live-stage units prevent simultaneous credential-budget consumers.
+
+Stage and verify that exact release before installing the unit. Create
+`/var/lib/susqali/trading` owned by `susqali` with mode `0700`, install the unit,
+run `systemd-analyze verify`, reload systemd, and start the service. Inspect
+redacted session summaries and replay completed private decision journals as
+`susqali`; use read-only SQLite connections while a session is writing.
+
+To halt persistently, create `/var/lib/susqali/trading/HALT` and stop
+`susqali-trading.service`. The condition prevents subsequent automatic starts.
+To roll back, stop the trading unit and start `susqali-capture.service`; the
+original `/opt/susqali/current` release stays available. Removing HALT and
+starting the service resumes shadow operation after a new account check.
+
+Repeated **live** submission requires successful canary lifecycle acceptance and
+an explicit reviewed unit override adding `--execute`; installing this shadow
+unit grants no additional order authority. The existing one-share/one-attempt
+first stage remains the path for the initial live lifecycle verification.

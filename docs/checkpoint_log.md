@@ -3136,3 +3136,46 @@ Worker upload/staging did not complete because AWS reported an expired session.
 Browser-control session was stopped on a restricted page; a native Terminal
 window was opened for user-completed AWS browser sign-in in Ali. No worker
 release or trading authority was changed by this staging attempt.
+
+
+AWS authentication renewed with user participation. Pinned release 95d2671
+staging command 4dc1a3a8-6510-4648-a996-2ba17d786c71 PASS. Connected repeated
+shadow command 274f3ed4-963e-4206-a523-814724d6f305 PASS: 12 fresh account
+checks, 10 decisions, zero attempts, exact replay of all 10 decisions. Five
+decisions rejected stale/missing inputs, four rejected valuation uncertainty
+and one waited on maker/taker policy. The original collector was restored by
+the acceptance script. No live order lifecycle is verified.
+
+The shadow-only trading unit was verified with systemd-analyze and installed
+by command 8356b7b0-5ff0-4c63-8c17-6b476b4b4592. It pins the accepted artifact,
+retains the private account journal across ten-minute sessions, uses SIGINT
+for graceful stop, and conflicts with other credential-consuming feed workers.
+Operating/restart acceptance remains in progress; no --execute flag is present.
+
+
+## 2026-10-06 — MICRO-OPS-TRADING-SUPERVISION: verified worker restart
+
+Shadow unit start 01146fd1-361c-421f-b05c-a69363b1c425 PASS. Review caught
+that Conflicts alone does not order shutdown; added After for both competing
+units so capture draining precedes trading startup. Verification/restart
+a98bd8b2-0063-4d69-ac60-0fc0282026b2 PASS: all three saved decisions replayed
+exactly after graceful stop, then the worker restarted. Independent progress
+4b115594-801d-4b37-a0a1-f61708f33c7c verified active unprivileged shadow
+operation, inactive original capture, five total recorded decisions and five
+account snapshots across the restart. The service has no execution flag. This
+proves process restart and retained recording, not an extended unattended soak
+or a real filled-order restart.
+
+Returning to the already authorized one-share/one-attempt canary on accepted
+95d2671, retaining the existing /var/lib/susqali/live-ececbfe account journal.
+A read-only guard requires zero prior intents before reusing the unused allowance.
+The script stops the shadow unit, uses unique new log names, refreshes rules
+each session and restores original capture on exit. Normal repeated live
+authority and first actual fill acceptance are not claimed.
+
+First-stage start d2c0c08b-60fc-4aa0-982d-86e28e74ee7f PASS. Guard verified
+zero prior durable intent events; bounded first-stage unit active on 95d2671.
+Shadow supervision stopped for the live stage. One whole share and one total
+attempt remain the limits across all six sessions. No order/fill is yet verified.
+Focused post-supervision regression: 49 tests PASS in 1.39 seconds, including
+infra definition, repeated order lifecycle and final financial gates.

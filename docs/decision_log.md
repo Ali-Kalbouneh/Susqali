@@ -1417,3 +1417,14 @@ https://sig.thesuper.market/docs/markets-and-trading and
 https://sig.thesuper.market/docs/tournaments-and-organizations.
 Live order/fill acceptance and normal repeated-stage operating acceptance are
 not claimed by the local implementation.
+
+
+## 2026-10-06 — D108: supervise the existing controller rather than add a scheduler
+
+Use one hardened systemd unit for position-aware shadow operation. Its normal
+ten-minute exit starts another freshly validated session against the same
+private account journal. Conflicts prevent concurrent capture/first-canary
+processes from consuming the shared credential budget. The HALT condition blocks
+restarts; keep the original capture release available for rollback. Pin the
+CI-tested 95d2671 artifact and retain shadow operation until the actual canary
+lifecycle is accepted. This adds no AWS resource or public network service.

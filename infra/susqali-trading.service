@@ -1,0 +1,41 @@
+[Unit]
+Description=Susqali position-aware trading controller (shadow by default)
+Wants=network-online.target
+After=network-online.target susqali-capture.service susqali-first-live-stage.service
+Conflicts=susqali-capture.service susqali-first-live-stage.service
+RequiresMountsFor=/var/lib/susqali
+ConditionPathExists=!/var/lib/susqali/trading/HALT
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=susqali
+Group=susqali
+WorkingDirectory=/opt/susqali/releases/95d2671
+Environment=BOT_MODE=shadow
+Environment=SUSQALI_RELEASE_REVISION=95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d
+Environment=AWS_REGION=us-east-2
+Environment=AWS_CONFIG_FILE=/dev/null
+Environment=AWS_SHARED_CREDENTIALS_FILE=/dev/null
+UnsetEnvironment=AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+ExecStart=/opt/susqali/releases/95d2671/.venv/bin/susqali run-bot --repeated-trading --instance-role --region us-east-2 --market-id 318 --market-id 319 --market-id 235 --market-id 236 --market-id 330 --market-id 331 --duration 600 --directory /var/lib/susqali/trading
+Restart=always
+RestartSec=15
+TimeoutStopSec=90
+KillSignal=SIGINT
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/susqali
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

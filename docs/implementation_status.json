@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Finish position-aware repeated trading and connected acceptance on existing worker",
+  "active_workstream": "Verify actual canary order lifecycle on accepted 95d2671; repeated controller and supervised shadow restart passed",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -76,7 +76,9 @@
     "MICRO-DATA-COMPETITION-REFERENCE-SCOPE",
     "MICRO-DATA-NORMAL-SHUTDOWN-DRAIN",
     "MICRO-DATA-KALSHI-OPTIONAL-SUBTITLE",
-    "MICRO-DATA-MIXED-DELIVERY-BATCHES"
+    "MICRO-DATA-MIXED-DELIVERY-BATCHES",
+    "MICRO-APP-REPEATED-TRADING",
+    "MICRO-OPS-TRADING-SUPERVISION"
   ],
   "completed_macro_checkpoints": [
     {
@@ -117,7 +119,7 @@
   ],
   "pending_user_reviews": [],
   "blocked_safety_gates": [
-    "live_orders",
+    "normal_repeated_live_orders",
     "public_network_services",
     "external_venue_execution"
   ],
@@ -134,8 +136,8 @@
   },
   "current_code_revision": {
     "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
-    "working_tree": "codex/position-aware-trading",
-    "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d"
+    "working_tree": "main",
+    "integrated_commit": "29c777e5a7932dabcdd64190bfacb77148725196"
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -183,13 +185,11 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Renew expired AWS session through user browser sign-in, then stage pinned 95d2671",
-    "Stage exact pinned artifact and run repeated-mode connected shadow acceptance",
     "Verify first actual order lifecycle under existing one-share one-attempt authority",
-    "Operate supervised continuous trading after canary acceptance; retain current caps",
+    "Complete normal repeated live-stage acceptance and extended continuous operation",
     "Expand validated mapping scope after initial launch"
   ],
-  "updated_at": "2026-10-06T04:37:31.303199+00:00",
+  "updated_at": "2026-10-06T21:46:09.206213+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1455,7 +1455,7 @@
     "fractional_execution_recovery": true,
     "remote_shadow_acceptance": true,
     "live_orders_sent": 0,
-    "full_traded_portfolio_loop": false,
+    "full_traded_portfolio_loop": true,
     "full_local_gate": "passed",
     "review_pull_request": 52,
     "integrated_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
@@ -1469,9 +1469,9 @@
       "reason": "shadow_evaluation",
       "decisions_replayed": 11
     },
-    "restoration_verified": true,
+    "restoration_verified": false,
     "bootstrap_priority_fix": "passed",
-    "first_live_stage": "completed_zero_attempts",
+    "first_live_stage": "active_bounded_waiting",
     "live_command": "f7823391-20d4-4aca-99e9-123c46d319f3",
     "live_order_result": "not_yet_verified",
     "operating_feed_scope": "explicitly selected first-order markets",
@@ -1541,10 +1541,10 @@
     },
     "bounded_live_worker": {
       "unit": "susqali-first-live-stage.service",
-      "release": "ececbfe40900636895c003e8dfa2116309dd3284",
-      "start_command": "8d875dc8-461d-43e5-8e90-5edbb6ffac6c",
+      "release": "95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d",
+      "start_command": "d2c0c08b-60fc-4aa0-982d-86e28e74ee7f",
       "progress_command": "d4c5feae-9958-4cd5-b896-db818eea25ab",
-      "active_verified": false,
+      "active_verified": true,
       "market_ids": [
         "318",
         "319",
@@ -1569,9 +1569,10 @@
       "completed_sessions": 6,
       "completed_account_checks": 218,
       "completed_evaluations": 158,
-      "completed_attempts": 0
+      "completed_attempts": 0,
+      "previous_release": "ececbfe40900636895c003e8dfa2116309dd3284"
     },
-    "collector_suspended_for_live_stage": false,
+    "collector_suspended_for_live_stage": true,
     "repeated_trading": {
       "flag": "--repeated-trading",
       "shadow_default": true,
@@ -1584,7 +1585,7 @@
       "scope": "freshly validated House party contracts",
       "confirmed_fill_then_next_order_restart_tests": "passed",
       "unknown_never_replaced_test": "passed",
-      "connected_acceptance": false,
+      "connected_acceptance": true,
       "live_order_lifecycle_verified": false,
       "continuous_operation_verified": false,
       "full_local_gate": true,
@@ -1592,7 +1593,33 @@
       "candidate_release": "95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d",
       "installed_wheel_verified": true,
       "remote_ci_passed": true,
-      "worker_staging": "pending_AWS_session_renewal"
-    }
+      "worker_staging": "passed",
+      "stage_command": "4dc1a3a8-6510-4648-a996-2ba17d786c71",
+      "shadow_command": "274f3ed4-963e-4206-a523-814724d6f305",
+      "shadow_result": {
+        "account_checks": 12,
+        "evaluations": 10,
+        "attempts": 0,
+        "decisions_replayed": 10,
+        "orders_reconciled": true,
+        "decision_reasons": {
+          "required_quote_missing_or_stale": 5,
+          "valuation_uncertainty_over_limit": 4,
+          "maker_taker_policy_wait": 1
+        }
+      },
+      "supervision_unit": "susqali-trading.service",
+      "supervision_install_command": "8356b7b0-5ff0-4c63-8c17-6b476b4b4592",
+      "supervision_validation": "systemd-analyze verify and graceful restart with retained decision replay passed",
+      "supervision_restart_command": "a98bd8b2-0063-4d69-ac60-0fc0282026b2",
+      "supervision_progress_command": "4b115594-801d-4b37-a0a1-f61708f33c7c",
+      "supervision_progress": {
+        "recorded_decisions": 5,
+        "account_snapshots": 5,
+        "active": true
+      },
+      "supervision_active": false
+    },
+    "full_traded_portfolio_loop_accepted_live": false
   }
 }
