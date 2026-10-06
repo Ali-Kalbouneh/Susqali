@@ -109,7 +109,7 @@ def test_different_market_exposure_does_not_consume_this_contract_cap() -> None:
         {"maximum_order_notional": Decimal(-1)},
         {"maximum_contract_notional": Decimal("NaN")},
         {"minimum_free_balance": 1.0},
-        {"minimum_free_balance": Decimal("1E-19")},
+        {"minimum_free_balance": Decimal("1E-25")},
     ],
 )
 def test_risk_limits_reject_invalid_or_unsupported_numbers(changes: dict[str, object]) -> None:

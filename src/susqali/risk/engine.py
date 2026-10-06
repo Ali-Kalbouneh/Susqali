@@ -18,10 +18,10 @@ def _amount(value: Decimal) -> bool:
         return False
     parts = value.as_tuple()
     return (
-        # Nineteen integer places plus eighteen fractional places must fit.
-        len(parts.digits) <= 37
+        # Canonical six-place prices times eighteen-place executed quantities.
+        len(parts.digits) <= 43
         and isinstance(parts.exponent, int)
-        and -18 <= parts.exponent <= 18
+        and -24 <= parts.exponent <= 18
         and value.adjusted() <= 18
     )
 

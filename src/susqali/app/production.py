@@ -30,6 +30,7 @@ from susqali.app.connected_canary import run_connected_canary
 from susqali.app.rule_probe import probe_rules
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Identifier, Quantity, Venue
+from susqali.execution.account_finance import AccountFinanceError, bind_account_financial_inputs
 from susqali.execution.canary_plan import FirstCanaryPlan
 from susqali.execution.cancellation import dispatch_known_cancellation
 from susqali.execution.dispatch import SubmissionGate, SubmissionTransport
@@ -135,10 +136,12 @@ async def run_production_bot(
     profile: str | None = "Susqali",
     region: str = "us-east-2",
     submission_enabled: bool = False,
+    repeated_trading: bool = False,
 ) -> dict[str, object]:
     """Run the connected path in shadow by default; explicit execution is bounded."""
     if (
         type(submission_enabled) is not bool
+        or type(repeated_trading) is not bool
         or type(duration_seconds) is not int
         or not 1 <= duration_seconds <= 1800
     ):
@@ -199,6 +202,14 @@ async def run_production_bot(
     }
     if len(exchanges) != len(selected):
         raise ValueError("production_exchange_scope_incomplete")
+    selected_by_id = {item.susq_market_id: item for item in selected}
+    bindings = {
+        e.exchange_id: (m.market_id, selected_by_id[m.market_id.value].market)
+        for m in catalog.markets
+        if m.market_id.value in selected_by_id
+        for e in m.exchanges
+        if e.option == "YES"
+    }
     store = SQLiteIntentStore(path)
 
     def killed() -> bool:
@@ -270,6 +281,28 @@ async def run_production_bot(
                 )
                 is not None
             )
+            if repeated_trading:
+                bound = []
+                for c in candidates:
+                    try:
+                        c = replace(
+                            c,
+                            inputs=bind_account_financial_inputs(
+                                c.inputs, account, store.all(), policy, bindings, at=at
+                            ),
+                        )
+                    except AccountFinanceError:
+                        continue
+                    proposed = evaluate_financial_decision(c.inputs).intent
+                    if proposed is not None and any(
+                        p.exchange_id == c.exchange_id
+                        and p.quantity > 0
+                        and p.side.value != proposed.side.value
+                        for p in account.snapshot.positions
+                    ):
+                        c = replace(c, inputs=replace(c.inputs, has_conflicting_order=True))
+                    bound.append(c)
+                candidates = tuple(bound)
 
             def edge(c: CanaryCandidate) -> Decimal:
                 decision = evaluate_financial_decision(c.inputs)
@@ -290,11 +323,15 @@ async def run_production_bot(
             submission_enabled=submission_enabled,
             authority_gate=authority if submission_enabled else None,
             send_factory=send_factory if submission_enabled else None,
+            market_bindings=bindings if repeated_trading else None,
+            maximum_attempts=120 if repeated_trading else 1,
+            manage_open_orders=cancel_open_orders
+            if submission_enabled and repeated_trading
+            else None,
         )
 
-    async def cleanup() -> bool:
-        await asyncio.to_thread(check_canary_startup, reader, path, clock=utc_now)
-        for saved in store.all():
+    def cancel_open_orders(journal: tuple[DurableIntent, ...], at: datetime) -> None:
+        for saved in journal:
             if (
                 saved.state.status not in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED)
                 or saved.state.venue_order_id is None
@@ -318,14 +355,17 @@ async def run_production_bot(
             transport = TournamentCancellationTransport(
                 credential, saved.state.venue_order_id, Identifier(tournament_id), authorize_cancel
             )
-            await asyncio.to_thread(
-                dispatch_known_cancellation,
+            dispatch_known_cancellation(
                 store,
                 saved.state.order_id,
                 gate=cancel_gate,
                 send=transport,
                 clock=utc_now,
             )
+
+    async def cleanup() -> bool:
+        await asyncio.to_thread(check_canary_startup, reader, path, clock=utc_now)
+        await asyncio.to_thread(cancel_open_orders, store.all(), utc_now())
         checked = await asyncio.to_thread(check_canary_startup, reader, path, clock=utc_now)
         return checked.linked_account_fresh and all(
             saved.state.status

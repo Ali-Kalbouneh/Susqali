@@ -3103,3 +3103,28 @@ The one-attempt allowance spans every bounded session through the same durable
 journal. No live order is verified; normal repeated trading and all 224 mappings
 remain unaccepted. Work is not marked fully complete on the basis of this
 bounded operating stage.
+
+
+## 2026-10-06 — MICRO-APP-REPEATED-TRADING: preserve actual portfolio state
+
+The prior bounded operating unit completed all six ten-minute sessions with
+218 account checks, 158 evaluations and zero attempts. Completion report
+310f2e1e-e01d-47bf-8554-d19be48fa720 and current service check
+c8d07132-8094-4f18-ab63-dfcb354dd879 verify the unit inactive and original
+collector active. Aggregate retained records are 176 decisions and 250 account
+snapshots, including earlier sessions. No live order or fill is verified.
+
+The explicit --repeated-trading path retains actual linked cash, positions,
+exact fractional holdings, cost basis and conservative fee holds. It waits for
+terminal orders and a new account proof before replanning. The existing first
+order default remains one attempt; shadow mode does not reserve or send.
+Confirmed multiple fills, restart continuation, unknown-send blocking and
+known-open-order management passed integration tests using durable stores.
+Required held-market marks are bound and checked for freshness at submission.
+Full local checks, installed-wheel verification, exact-release connected shadow
+acceptance and continuous worker operation remain pending.
+
+Full local gate PASS: 2,294 tests in 51.76 seconds, 95.26% coverage, strict
+mypy on 241 files, Ruff, secret scan, public configuration and mapping audits,
+and unchanged frozen replay. The account-to-finance bridge has 98% branch-aware
+coverage. Source-matched wheel built; installed-wheel and worker checks pending.

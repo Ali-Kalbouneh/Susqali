@@ -307,6 +307,98 @@ def test_unrelated_market_updates_do_not_invalidate_the_bound_evidence(tmp_path:
     gate(plan.reserved, NOW + timedelta(seconds=1))
 
 
+@pytest.mark.parametrize("fault", ["changed", "aged"])
+def test_held_market_liquidation_evidence_is_bound_at_submission(
+    tmp_path: Path, fault: str
+) -> None:
+    from susqali.execution.account_finance import bind_account_financial_inputs
+    from susqali.execution.state_store import PositionRecord, SQLiteStateStore
+    from susqali.finance.decision import evaluate_financial_decision
+    from susqali.risk.portfolio import ContractSide
+    from tests.unit.test_financial_decision import MARKET
+    from tests.unit.test_purchase_ledger import TID, seed, trade
+
+    store, kwargs = setup(tmp_path / "shared.sqlite3")
+    held_market = replace(MARKET, district="03")
+    state = kwargs["inputs"].state
+    quote = next(s.quote for s in state.streams if s.key.venue is Venue.SUSQ)
+    assert quote is not None
+    held_quote = replace(
+        quote,
+        market=held_market,
+        venue_market_id=Identifier("37"),
+        event_id=Identifier("held-mark"),
+        event_timestamp=NOW - timedelta(seconds=4),
+        received_timestamp=NOW - timedelta(seconds=4),
+    )
+    state = state.accept_snapshot(held_quote)
+    account = SQLiteStateStore(store.path).append_with_economic_history(
+        "held-account",
+        replace(
+            kwargs["account"].snapshot,
+            captured_at=NOW + timedelta(milliseconds=1),
+            balance=Decimal("99999.58"),
+            positions=(
+                PositionRecord(
+                    Identifier("37"),
+                    Identifier("320"),
+                    ContractSide.YES,
+                    Decimal(1),
+                    Decimal(".42"),
+                ),
+            ),
+        ),
+        (
+            replace(seed(), amount=Decimal(100000)),
+            replace(
+                trade(),
+                at=NOW,
+                quantity=Decimal(1),
+                exchange_id=Identifier("37"),
+                market_id=Identifier("320"),
+            ),
+        ),
+        tournament_id=TID,
+        proof_scope="linked_one_side_purchase_budget",
+    )
+    bindings = {
+        Identifier("36"): (Identifier("318"), MARKET),
+        Identifier("37"): (Identifier("320"), held_market),
+    }
+    inputs = bind_account_financial_inputs(
+        replace(kwargs["inputs"], state=state),
+        account,
+        store.all(),
+        kwargs["policy"],
+        bindings,
+        at=NOW + timedelta(milliseconds=1),
+    )
+    decision = evaluate_financial_decision(inputs)
+    assert decision.intent is not None
+    kwargs.update(
+        inputs=inputs,
+        at=NOW + timedelta(milliseconds=1),
+        account=account,
+        market_bindings=bindings,
+        provenance=replace(
+            kwargs["provenance"],
+            account_revision=account.revision,
+            decision_id=decision.intent.timing_intent.intent_id,
+        ),
+    )
+    plan = prepare_first_canary(store, **kwargs)
+    current = (
+        state.accept_snapshot(replace(held_quote, bid_size=Decimal(1)))
+        if fault == "changed"
+        else state
+    )
+    gate = first_canary_financial_gate(
+        plan, read_state=lambda: current, kill_switch=lambda: False, authority_gate=allow
+    )
+    with pytest.raises(SubmissionError, match=r"source_evidence_changed|position_mark_stale"):
+        gate(plan.reserved, NOW + timedelta(seconds=2))
+
+
 @pytest.mark.parametrize("fault", ["model", "command", "provenance", "time", "source_type"])
 def test_plan_binding_cannot_be_changed_to_bypass_recheck(tmp_path: Path, fault: str) -> None:
     store, kwargs = setup(tmp_path / "shared.sqlite3")

@@ -49,6 +49,25 @@ class CashAdmission:
     gross_after: Decimal
 
 
+def cash_hold(intent: DurableIntent) -> Decimal:
+    """Keep the same conservative reservation in account finance and admission."""
+    if intent.unsent_abandonment_verified:
+        return Decimal(0)
+    if intent.state.status in (OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.EXPIRED):
+        return (
+            intent.cash_admission.fee_reserve if intent.cash_admission is not None else Decimal(0)
+        )
+    if intent.cash_admission is None or intent.command.limit_price is None:
+        raise CashAdmissionError("cash_admission_prior_reservation_missing")
+    with localcontext(Context(prec=80)):
+        remaining = Decimal(intent.state.requested_quantity.units)
+        if intent.state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
+            remaining = Decimal(intent.state.executable_quantity.units) - Decimal(
+                intent.state.filled_quantity.units
+            )
+        return intent.command.limit_price.decimal() * remaining + intent.cash_admission.fee_reserve
+
+
 def assess_cash_admission(
     account: StoredSnapshot,
     account_sha256: str,
@@ -119,19 +138,13 @@ def assess_cash_admission(
                 continue
             if state.status in (OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.EXPIRED):
                 # This purchase-only ledger does not prove fee settlement/refunds.
-                if item.cash_admission is not None:
-                    held += item.cash_admission.fee_reserve
+                held += cash_hold(item)
                 continue
             if prior.exchange_id == command.exchange_id and prior.side is not command.side:
                 raise CashAdmissionError("cash_admission_opposite_resting_order")
             if item.cash_admission is None:
                 raise CashAdmissionError("cash_admission_prior_reservation_missing")
-            remaining = Decimal(state.requested_quantity.units)
-            if state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
-                remaining = Decimal(state.executable_quantity.units) - Decimal(
-                    state.filled_quantity.units
-                )
-            held += prior.limit_price.decimal() * remaining + item.cash_admission.fee_reserve
+            held += cash_hold(item)
         available = account.snapshot.balance - held
         if (
             limits.maximum_outstanding_orders is not None

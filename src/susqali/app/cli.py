@@ -71,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     canary.add_argument("--policy", type=Path, default=Path("config/canary.toml"))
     bot = commands.add_parser("run-bot", help="Connect live feeds and existing order controller")
     bot.add_argument("--execute", action="store_true", help="Enable the bounded first live order")
+    bot.add_argument(
+        "--repeated-trading",
+        action="store_true",
+        help="Use verified holdings for repeated decisions; submission still requires --execute",
+    )
     bot.add_argument("--duration", type=int, default=300)
     bot.add_argument("--market-id", action="append", dest="market_ids")
     bot.add_argument("--directory", type=Path, default=Path("data/runtime/bot"))
@@ -209,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
                     profile=None if args.instance_role else args.profile,
                     region=args.region,
                     submission_enabled=args.execute,
+                    repeated_trading=args.repeated_trading,
                 )
             )
             print(json.dumps(result, sort_keys=True))

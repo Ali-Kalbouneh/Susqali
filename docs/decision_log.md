@@ -1384,3 +1384,36 @@ Keep all financial, freshness, spending and scope gates. HALT stops new exposure
 and the Python runner performs its existing scoped recovery/cancellation. Restore
 the full collector on normal unit exit. No new AWS resource, public service or
 portfolio-wide repeated trading is authorized or claimed by this operating unit.
+
+
+## 2026-10-06 — D107: connect actual holdings to the existing trading controller
+
+Use the existing financial engine, risk gates, durable admission and order
+transport for repeated one-share BUY limits. Bind verified account holdings
+instead of replacing them with an empty portfolio. Replan only after terminal
+orders and a fresh linked purchase proof; unknown orders remain blocked and
+known open orders are cancelled before the next account observation. Preserve
+the current notional, cash, gross and outstanding-order limits. The default
+first-stage runner remains limited to one attempt; the new explicit repeated
+mode is shadow by default and does not itself grant live authority.
+
+For the initial validated House D/R scope, include D, R and neither-party
+outcomes per race. Enumerate the candidate race while retaining the minimum
+payout across each other race; exhaustive joint-enumeration tests verify this
+exact loss bound. No probabilistic political model or independence assumption
+is added. Mark held YES at bid and NO at complementary ask, only to executable
+visible depth; mark unavailable depth at zero. Missing/stale held books reject.
+
+Within the linked BUY-only ledger (no sales, netting, fees or settlements), cash
+plus full held payouts bounds historical equity peaks conservatively. Retain
+that bound after restart rather than assuming no previous drawdown. Keep exact
+fractional holdings in private financial replay and allow 24 decimal places in
+risk amounts to retain six-place canonical prices times 18-place fills. Monetary
+caps do not increase. Source gates also bind every held execution quote and
+reject age expiry at the HTTP edge.
+
+Official trading and tournament guides rechecked on October 6:
+https://sig.thesuper.market/docs/markets-and-trading and
+https://sig.thesuper.market/docs/tournaments-and-organizations.
+Live order/fill acceptance and normal repeated-stage operating acceptance are
+not claimed by the local implementation.

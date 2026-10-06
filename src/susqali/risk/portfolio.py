@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 from enum import StrEnum
 
-from susqali.domain.values import Identifier, MarketKey, Price, Quantity
+from susqali.domain.values import FractionalFillQuantity, Identifier, MarketKey, Price, Quantity
 from susqali.risk.engine import RiskError, _amount
 
 
@@ -32,13 +32,15 @@ class PortfolioPosition:
     market: MarketKey
     side: ContractSide
     entry_price: Price
-    quantity: Quantity
+    quantity: Quantity | FractionalFillQuantity
     additional_cost: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
         if not isinstance(self.market, MarketKey) or not isinstance(self.side, ContractSide):
             raise RiskError("Position market and side must be canonical")
-        if not isinstance(self.entry_price, Price) or not isinstance(self.quantity, Quantity):
+        if not isinstance(self.entry_price, Price) or not isinstance(
+            self.quantity, (Quantity, FractionalFillQuantity)
+        ):
             raise RiskError("Position price and quantity must be canonical")
         if not _amount(self.additional_cost):
             raise RiskError("Additional cost must be a bounded nonnegative Decimal")
@@ -48,7 +50,7 @@ class PortfolioPosition:
     @property
     def cost(self) -> Decimal:
         with localcontext(Context(prec=50)):
-            return self.entry_price.cost(self.quantity) + self.additional_cost
+            return self.entry_price.decimal() * Decimal(self.quantity.units) + self.additional_cost
 
 
 @dataclass(frozen=True, slots=True)

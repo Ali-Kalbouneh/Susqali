@@ -1,4 +1,4 @@
-"""Bounded first-order session with fresh account checks and an injected live edge.
+"""Bounded order session with fresh account checks and an injected live edge.
 
 Default operation is shadow: no reservations, send factories or order requests.
 The runner does not approve mappings/models or supply a live-stage authority gate.
@@ -19,6 +19,7 @@ from pathlib import Path
 from susqali.app.canary_startup import StartupReader, check_canary_startup
 from susqali.domain.market_state import CanonicalMarketState
 from susqali.domain.values import Identifier, MarketKey, utc
+from susqali.execution.account_finance import MarketBindings, bind_account_financial_inputs
 from susqali.execution.canary_cycle import attempt_first_canary
 from susqali.execution.canary_gate import first_canary_financial_gate
 from susqali.execution.canary_plan import (
@@ -32,6 +33,7 @@ from susqali.execution.dispatch import (
     check_claimed_submission_state,
 )
 from susqali.execution.intent_store import DurableIntent, IntentProvenance, SQLiteIntentStore
+from susqali.execution.orders import OrderStatus
 from susqali.execution.state_store import StoredSnapshot
 from susqali.execution.susq_orders import IdempotencyKey
 from susqali.finance.decision import (
@@ -153,12 +155,15 @@ async def run_first_canary_session(
     send_factory: Callable[[FirstCanaryPlan, SubmissionGate], SubmissionTransport] | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    market_bindings: MarketBindings | None = None,
+    maximum_attempts: int = 1,
+    manage_open_orders: Callable[[tuple[DurableIntent, ...], datetime], None] | None = None,
 ) -> CanarySessionResult:
-    """Refresh, evaluate, audit and optionally attempt the first order once.
+    """Refresh, evaluate, audit and optionally submit within immutable limits.
 
-    Blocking account/order I/O runs off the feed event loop. Once any order has
-    been claimed, only read-only startup recovery/account monitoring continues;
-    this first-order runner never plans trades against a traded portfolio. The
+    Blocking account/order I/O runs off the feed event loop. The default stops
+    planning after the first claimed order. Explicit market bindings enable
+    position-aware decisions after terminal orders and fresh linked proof. The
     required audit callback must succeed before reserving/sending. A callback
     failure halts the session with fixed public classification.
     """
@@ -170,6 +175,9 @@ async def run_first_canary_session(
         or type(maximum_cycles) is not int
         or not 1 <= maximum_cycles <= 120
         or type(submission_enabled) is not bool
+        or type(maximum_attempts) is not int
+        or not 1 <= maximum_attempts <= 120
+        or (market_bindings is None and maximum_attempts != 1)
         or (submission_enabled and (authority_gate is None or send_factory is None))
     ):
         raise ValueError("canary_session_configuration_invalid")
@@ -203,11 +211,28 @@ async def run_first_canary_session(
                     "original_acknowledgement_identity_required",
                 ):
                     break
-            elif checked.account.snapshot.positions or any(
-                not item.unsent_abandonment_verified for item in journal
+            elif market_bindings is None and (
+                checked.account.snapshot.positions
+                or any(not item.unsent_abandonment_verified for item in journal)
             ):
                 # No replacement order after a receipt, timeout, restart or fill.
                 reason = "first_order_monitoring_only"
+            elif any(
+                not item.unsent_abandonment_verified
+                and item.state.status
+                not in (
+                    OrderStatus.FILLED,
+                    OrderStatus.CANCELLED,
+                    OrderStatus.EXPIRED,
+                    OrderStatus.REJECTED,
+                )
+                for item in journal
+            ):
+                reason = "known_open_orders_require_management"
+                if manage_open_orders is not None:
+                    await _blocking(manage_open_orders, journal, utc(clock()))
+            elif attempts >= maximum_attempts:
+                reason = "session_attempt_limit_monitoring_only"
             else:
                 at = utc(clock())
                 candidate = await _blocking(candidate_factory, checked.account, at)
@@ -218,22 +243,25 @@ async def run_first_canary_session(
                         tuple(
                             stream
                             for stream in current.streams
-                            if stream.market == candidate.inputs.market
+                            if market_bindings is not None
+                            or stream.market == candidate.inputs.market
                         )
                     )
                     key = (candidate.inputs.market, candidate.inputs.strategy_id)
                     if key not in histories and len(histories) >= 1000:
                         raise ValueError("canary_session_history_limit")
-                    inputs = bind_first_canary_inputs(
-                        replace(
-                            candidate.inputs,
-                            state=state,
-                            observation_id=source_observation_id(state, *key),
-                            decision_history=histories.get(key, DecisionHistory()),
-                        ),
-                        checked.account,
-                        policy,
-                        at=at,
+                    template = replace(
+                        candidate.inputs,
+                        state=state,
+                        observation_id=source_observation_id(state, *key),
+                        decision_history=histories.get(key, DecisionHistory()),
+                    )
+                    inputs = (
+                        bind_first_canary_inputs(template, checked.account, policy, at=at)
+                        if market_bindings is None
+                        else bind_account_financial_inputs(
+                            template, checked.account, journal, policy, market_bindings, at=at
+                        )
                     )
                     decision = evaluate_financial_decision(inputs)
                     await _blocking(
@@ -280,6 +308,7 @@ async def run_first_canary_session(
                             fee_reserve=candidate.fee_reserve,
                             expiration_at=candidate.expiration_at,
                             at=at,
+                            market_bindings=market_bindings,
                         )
                         financial_gate = first_canary_financial_gate(
                             plan,

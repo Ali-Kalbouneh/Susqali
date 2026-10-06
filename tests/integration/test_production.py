@@ -60,10 +60,12 @@ def test_reference_candidate_uses_existing_engine_and_keeps_whole_order_size(
 
 
 @pytest.mark.parametrize("execute", [False, True])
+@pytest.mark.parametrize("repeated", [False, True])
 def test_production_runs_real_controller_and_durable_decisions_with_explicit_send(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     execute: bool,
+    repeated: bool,
 ) -> None:
     _, options = setup(tmp_path / "template.sqlite3")
     at = datetime.now(UTC)
@@ -172,6 +174,7 @@ def test_production_runs_real_controller_and_durable_decisions_with_explicit_sen
             directory=directory,
             market_ids=("318",),
             submission_enabled=execute,
+            repeated_trading=repeated,
         )
     )
     assert result["shadow"] is (not execute) and result["attempts"] == int(execute)
@@ -187,19 +190,32 @@ def test_production_runs_real_controller_and_durable_decisions_with_explicit_sen
 
 
 @pytest.mark.parametrize("execute", [False, True])
+@pytest.mark.parametrize("repeated", [False, True])
 def test_cli_production_is_shadow_by_default_and_requires_explicit_execution(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     execute: bool,
+    repeated: bool,
 ) -> None:
     async def runner(**kwargs: Any) -> dict[str, object]:
         assert kwargs["submission_enabled"] is execute
+        assert kwargs["repeated_trading"] is repeated
         assert kwargs["market_ids"] == ("318", "319")
         assert kwargs["profile"] is None
         return {"orders_reconciled": True, "evaluations": 1, "reason": "shadow_evaluation"}
 
     monkeypatch.setattr("susqali.app.cli.run_production_bot", runner)
-    assert main(["run-bot", "--instance-role", *(["--execute"] if execute else [])]) == 0
+    assert (
+        main(
+            [
+                "run-bot",
+                "--instance-role",
+                *(["--execute"] if execute else []),
+                *(["--repeated-trading"] if repeated else []),
+            ]
+        )
+        == 0
+    )
     assert "orders_reconciled" in capsys.readouterr().out
 
 
