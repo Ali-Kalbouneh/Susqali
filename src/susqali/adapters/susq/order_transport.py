@@ -5,6 +5,8 @@ an explicit just-before-send authorization check. All uncertain HTTP outcomes
 are handed back to the durable coordinator; there are no automatic retries.
 """
 
+import json
+import logging
 import re
 import urllib.error
 import urllib.request
@@ -15,7 +17,7 @@ from decimal import Decimal
 
 from susqali.adapters.public_http import _NoRedirect
 from susqali.adapters.susq.budget import read_budget
-from susqali.execution.dispatch import SubmissionResponse
+from susqali.execution.dispatch import SubmissionError, SubmissionResponse
 from susqali.execution.susq_orders import (
     OrderAction,
     PlaceOrderCommand,
@@ -23,6 +25,29 @@ from susqali.execution.susq_orders import (
     build_place_order_request,
 )
 from susqali.operations.secrets import ApiCredential
+
+_LOG = logging.getLogger(__name__)
+_HTTP_CODES = frozenset(
+    {
+        "TERMS_NOT_ACKNOWLEDGED",
+        "VALIDATION_ERROR",
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "RATE_LIMITED",
+        "REQUEST_IN_FLIGHT",
+        "ORDER_STATUS_UNKNOWN",
+    }
+)
+
+
+def _http_code(raw: bytes) -> str:
+    """Only documented constant codes may escape a private HTTP error body."""
+    try:
+        root = json.loads(raw)
+        code = root["error"]["code"]
+        return code if isinstance(code, str) and code in _HTTP_CODES else "unclassified"
+    except (ValueError, KeyError, TypeError):
+        return "unclassified"
 
 
 class OrderTransportError(RuntimeError):
@@ -63,7 +88,24 @@ class TournamentOrderTransport:
             # again afterwards; authorization must also recheck account/feed age.
             if request != build_place_order_request(command, now=self.clock()):
                 raise OrderTransportError("order_transport_request_mismatch")
-        except Exception:
+        except Exception as exc:
+            # Callback messages are private. Only our fixed error vocabulary is logged.
+            reason = "authorization_callback_failed"
+            if type(exc) in (OrderTransportError, SubmissionError):
+                allowed = {
+                    "order_transport_request_mismatch",
+                    "order_transport_budget_unavailable",
+                    "order_transport_not_authorized",
+                    "submission_state_changed_or_stale",
+                    "first_canary_source_evidence_changed",
+                    "first_canary_financial_recheck_denied",
+                    "first_canary_position_mark_stale",
+                    "first_canary_kill_switch_not_clear",
+                    "first_canary_plan_binding_changed",
+                }
+                if str(exc) in allowed:
+                    reason = str(exc)
+            _LOG.warning("order_transport_preflight_refused reason=%s", reason)
             raise OrderTransportError("order_transport_preflight_failed") from None
         wire = urllib.request.Request(
             "https://sig.thesuper.market/api/v1/orders",
@@ -84,7 +126,13 @@ class TournamentOrderTransport:
                 return SubmissionResponse(response.status, body)
         except urllib.error.HTTPError as exc:
             status = exc.code
-            exc.close()
+            try:
+                code = _http_code(exc.read(16_385))
+            except OSError:
+                code = "unclassified"
+            finally:
+                exc.close()
+            _LOG.warning("order_transport_http_error status=%s code=%s", status, code)
             if status == 429:
                 budget.cooldown()
             return SubmissionResponse(status, b"")

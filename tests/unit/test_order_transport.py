@@ -90,7 +90,10 @@ def test_unsupported_scope_cannot_open_network(
     "fault", ["body", "method", "auth_false", "auth_raises", "budget", "expiry"]
 )
 def test_preflight_failure_is_private_and_never_sends(
-    monkeypatch: pytest.MonkeyPatch, budget: ReadBudget, fault: str
+    monkeypatch: pytest.MonkeyPatch,
+    budget: ReadBudget,
+    fault: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     cmd = command()
     if fault == "expiry":
@@ -114,11 +117,16 @@ def test_preflight_failure_is_private_and_never_sends(
     with pytest.raises(OrderTransportError, match="preflight_failed") as caught:
         TournamentOrderTransport(ApiCredential("synthetic"), cmd, authorize, clock=clock)(prepared)
     assert "private" not in str(caught.value)
+    assert "order_transport_preflight_refused" in caplog.text
+    assert "private token" not in caplog.text
 
 
 @pytest.mark.parametrize("status", [301, 400, 401, 403, 409, 429, 500, 502, 503])
 def test_http_errors_are_not_retried_and_private_body_is_closed(
-    monkeypatch: pytest.MonkeyPatch, budget: ReadBudget, status: int
+    monkeypatch: pytest.MonkeyPatch,
+    budget: ReadBudget,
+    status: int,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     body = io.BytesIO(b"private account and secret information")
     calls = 0
@@ -137,6 +145,45 @@ def test_http_errors_are_not_retried_and_private_body_is_closed(
     )(build_place_order_request(cmd, now=T0))
     assert result.status == status and result.body == b"" and body.closed and calls == 1
     assert budget.blocked_until == (61 if status == 429 else 0)
+    assert f"status={status} code=unclassified" in caplog.text
+    assert "private account" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("raw", "code"),
+    [
+        (
+            b'{"error":{"code":"TERMS_NOT_ACKNOWLEDGED","message":"private token"}}',
+            "TERMS_NOT_ACKNOWLEDGED",
+        ),
+        (b'{"error":{"code":"VALIDATION_ERROR"}}', "VALIDATION_ERROR"),
+        (b'{"error":{"code":"private-token"}}', "unclassified"),
+        (b'{"error":{"code":[]}}', "unclassified"),
+        (b"[]", "unclassified"),
+        (b'{"error":null}', "unclassified"),
+        (b'{"error":{}}', "unclassified"),
+    ],
+)
+def test_http_diagnostics_expose_only_documented_codes(
+    monkeypatch: pytest.MonkeyPatch,
+    budget: ReadBudget,
+    caplog: pytest.LogCaptureFixture,
+    raw: bytes,
+    code: str,
+) -> None:
+    body = io.BytesIO(raw)
+
+    def fail(*_: Any, **__: Any) -> Reply:
+        raise urllib.error.HTTPError("https://sig.thesuper.market", 403, "private", Message(), body)
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *_: SimpleNamespace(open=fail))
+    cmd = command()
+    result = TournamentOrderTransport(
+        ApiCredential("synthetic"), cmd, lambda: True, clock=lambda: T0
+    )(build_place_order_request(cmd, now=T0))
+    assert result.status == 403 and result.body == b"" and body.closed
+    assert f"status=403 code={code}" in caplog.text
+    assert "private" not in caplog.text
 
 
 @pytest.mark.parametrize("fault", ["network", "oversize"])

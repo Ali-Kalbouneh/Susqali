@@ -3271,3 +3271,37 @@ Full local gate PASS: 2,316 tests (51.61s), 95%+ branch-aware coverage, strict
 mypy on 244 source files, Ruff, secret/config/mapping audits and frozen replay.
 All synthetic execution/recovery/failure tests passed; actual lifecycle remains
 pending connected shadow and one-share canary.
+
+
+## MICRO-LAUNCH-02 — Connected acceptance and unresolved first attempt
+
+2026-10-06: PR #57 passed both CI gates and merged as 953f57a. Immutable
+release dfd9c90 installed and verified. Connected CO-08 (209/210) shadow
+completed 12 account checks and 12 exact decision replays: five eligible
+intents, seven stale rejections, zero submissions, orders reconciled.
+SSM acceptance a17976c1-26b1-446d-8060-7e32a33e5d33.
+
+Authorized bounded live stage attempted one NO share on exchange 899 at
+0.765, with original 60-second expiry. The journal claimed once and became
+UNKNOWN without a venue identity. Session stopped after four account checks
+and three evaluations with orders_reconciled=false. No replacement sent.
+Complete subsequent order/fill histories and positions are empty, but this
+does not supply the missing original receipt or resolve the durable UNKNOWN.
+An identical-key, identical-payload recovery after expiry returned 400
+VALIDATION_ERROR (expirationDate must be in the future), not the original
+receipt. This is not evidence permitting release/reset of the original hold.
+Continuous live service remains inactive; original read-only collector restored.
+
+Review found error details were discarded: every post-claim exception becomes
+UNKNOWN and HTTP error bodies are intentionally discarded. Add privacy-safe
+allowlisted HTTP error codes, preflight refusal reasons and dispatch phase
+diagnostics. Do not log credentials, bodies, exception messages from external
+callbacks, or account payloads. All existing unknown-order holds, no-retry
+semantics and reconciliation gates remain enforced. Targeted 47 tests pass.
+
+Launch remains blocked by original identity/outcome recovery, not by dashboard
+or continuous-service preparation. No canary fill, continuous trading, or
+normal-size live readiness is claimed.
+
+Diagnostic-fix full gate PASS: 2,323 tests (42.65s), 95.08% coverage,
+Ruff, strict mypy (244 files), secret/config/mapping audits and frozen replay.
