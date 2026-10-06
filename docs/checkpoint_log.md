@@ -3179,3 +3179,9 @@ Shadow supervision stopped for the live stage. One whole share and one total
 attempt remain the limits across all six sessions. No order/fill is yet verified.
 Focused post-supervision regression: 49 tests PASS in 1.39 seconds, including
 infra definition, repeated order lifecycle and final financial gates.
+
+Independent live-stage progress bb751376-d68b-4f09-b2b5-dd2de6d783fe PASS:
+first canary unit active; original collector and repeated shadow unit inactive;
+178 total durable decisions and 254 account snapshots (176/250 preceded this
+release), zero durable intent events. The current one-attempt allowance remains
+unused. The new source is operating, but no actual submission or fill is claimed.

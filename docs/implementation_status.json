@@ -189,7 +189,7 @@
     "Complete normal repeated live-stage acceptance and extended continuous operation",
     "Expand validated mapping scope after initial launch"
   ],
-  "updated_at": "2026-10-06T21:46:09.206213+00:00",
+  "updated_at": "2026-10-06T21:53:22.136665+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1543,7 +1543,7 @@
       "unit": "susqali-first-live-stage.service",
       "release": "95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d",
       "start_command": "d2c0c08b-60fc-4aa0-982d-86e28e74ee7f",
-      "progress_command": "d4c5feae-9958-4cd5-b896-db818eea25ab",
+      "progress_command": "bb751376-d68b-4f09-b2b5-dd2de6d783fe",
       "active_verified": true,
       "market_ids": [
         "318",
@@ -1561,16 +1561,19 @@
       "kill_file": "/var/lib/susqali/live-ececbfe/HALT",
       "stop_after_intent_or_recovery_failure": true,
       "restore_full_collector_on_normal_exit": true,
-      "latest_recorded_decisions_including_prior_session": 176,
-      "latest_account_snapshots_including_prior_session": 250,
+      "latest_recorded_decisions_including_prior_session": 178,
+      "latest_account_snapshots_including_prior_session": 254,
       "full_repeated_trading_accepted": false,
       "completion_command": "310f2e1e-e01d-47bf-8554-d19be48fa720",
       "latest_service_check_command": "c8d07132-8094-4f18-ab63-dfcb354dd879",
-      "completed_sessions": 6,
-      "completed_account_checks": 218,
-      "completed_evaluations": 158,
-      "completed_attempts": 0,
-      "previous_release": "ececbfe40900636895c003e8dfa2116309dd3284"
+      "previous_release": "ececbfe40900636895c003e8dfa2116309dd3284",
+      "previous_completed_run": {
+        "completed_sessions": 6,
+        "completed_account_checks": 218,
+        "completed_evaluations": 158,
+        "completed_attempts": 0
+      },
+      "latest_durable_intent_events": 0
     },
     "collector_suspended_for_live_stage": true,
     "repeated_trading": {
@@ -1618,7 +1621,8 @@
         "account_snapshots": 5,
         "active": true
       },
-      "supervision_active": false
+      "supervision_active": false,
+      "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc"
     },
     "full_traded_portfolio_loop_accepted_live": false
   }
