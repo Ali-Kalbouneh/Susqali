@@ -95,6 +95,8 @@ class ReadOrder:
     created_at: datetime
     expires_at: datetime | None
     tournament_id: str | None
+    terminal_reason: str | None = None
+    terminal_filled: Decimal | None = None
 
 
 def _order(value: object) -> ReadOrder:
@@ -112,13 +114,15 @@ def _order(value: object) -> ReadOrder:
         "tournamentId",
     }
     # Old durable witnesses omit the added terminal metadata. Current live
-    # responses include both fields; validate them without using reason text
-    # to infer cancellation/expiry or replacing authoritative fill history.
+    # responses include both fields; retain explicit terminal evidence for
+    # scoped recovery, which still requires complete authoritative fills.
     if set(item) not in (required, required | {"quantityFilled", "terminalReasonCode"}):
         raise SusqContractError("invalid_order_fields")
     quantity = _decimal(item["quantity"], nonnegative=True)
     if quantity == 0 or type(item["open"]) is not bool or item["action"] not in ("buy", "sell"):
         raise SusqContractError("invalid_order_state")
+    filled = None
+    reason = None
     if "quantityFilled" in item:
         filled = _optional_decimal(item["quantityFilled"], nonnegative=True)
         reason = item["terminalReasonCode"]
@@ -148,6 +152,8 @@ def _order(value: object) -> ReadOrder:
         _time(item["createdAt"]),
         _time(item["expirationDate"]) if item["expirationDate"] is not None else None,
         scope,
+        str(reason) if reason is not None else None,
+        filled if reason is not None else None,
     )
 
 

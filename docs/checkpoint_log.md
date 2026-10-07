@@ -3392,3 +3392,18 @@ Post-fill complete proof found display-only cent rounding: costBasis/summary
 account state and all lifecycle/linkage requirements. Targeted 66 tests PASS.
 Final full gate PASS: 2,361 tests (51.89s), 95.08% coverage, strict typing,
 lint/format, secret/config/mapping audits and frozen replay.
+
+
+The installed 51ea833 release recovered order 18504332 as FILLED and passed
+linked purchase startup proof with exact cash 99999.215, one share and no
+unresolved operational orders (SSM 045bb7ff-e3eb-4022-8e11-1dad85335ff7).
+Under existing continuous-stage authority, migrate this reconciled journal to
+/var/lib/susqali/trading, update dashboard reader and enable continuous one-share
+canary on markets 209/210 (c99a7638-07c7-42b6-a5c3-89cb497161fe).
+
+A final freshness gate rejected one intent before HTTP. A second actual order,
+18593020, was placed at YES 0.805 and cancelled with zero fills. Its missing
+cancellation acknowledgement caused recovery to remain UNKNOWN because our DTO
+discarded the engine's explicit UserRequested terminal reason. Stop continuous
+service during diagnosis; retain all holds/journal. Apply D119 with positive,
+unknown-reason, missing-quantity and conflicting-fill replay regressions.

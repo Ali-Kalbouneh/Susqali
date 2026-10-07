@@ -1618,3 +1618,19 @@ contract/side/quantity, completeness, stability, journal and display checks pass
 Retain normal lifecycle proof requirements; unlinked ledger proof grants no
 submission authority. Regression uses the actual half-cent NO purchase shape
 and rejects one-cent cash, basis and summary mismatches.
+
+
+## D119 — Recover lost cancellation acknowledgement from explicit terminal evidence (2026-10-07)
+
+Continuous one-share execution submitted order 18593020. Its cancellation path
+raised uncertainty, while stable authenticated order detail proves open=false,
+terminalReasonCode=UserRequested, quantityFilled=0 and complete fills are empty.
+The old normalized order DTO discarded this engine metadata and therefore could
+not recover without a DELETE receipt. Preserve non-null terminal reasons and
+reported terminal fill quantity in scoped durable witnesses. Resolve cancellation
+only for UserRequested or SelfTradePrevented, on a closed original-bound order
+with complete stable fills exactly matching quantityFilled. Unknown/null reasons
+and conflicting terminal fill counts remain unresolved. Existing cancellation
+receipts, expiry witnesses, full-fill priority and account proof remain required
+where applicable. Legacy durable witnesses retain their original representation.
+No order creation retry or automatic replacement of unidentified UNKNOWN orders.
