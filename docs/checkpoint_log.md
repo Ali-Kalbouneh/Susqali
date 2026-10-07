@@ -3369,3 +3369,13 @@ Combined receipt/order-schema full gate PASS: 2,349 tests (51.55s), 95.09%
 coverage, Ruff, strict mypy, secret/config/mapping audits and frozen replay.
 Read-only connected checks confirm positions, fills, economic transactions and
 collateral parsers all accept the actual post-fill account responses.
+
+The updated order parser passed the connected witness read. Recovery then
+identified an exact 93-microsecond expiry difference: server millisecond
+truncation of the original command. All other binding fields match. Apply only
+exact millisecond-floor equivalence, preserve original command bytes, and emit
+new candidate expiries at millisecond precision. No additional venue orders.
+
+Combined final gate PASS: 2,352 tests (51.53s), 95.09% coverage, strict typing,
+lint/format, secret/config/mapping audits and frozen replay. This includes exact
+engine expiry precision handling and both near-mismatch rejection regressions.

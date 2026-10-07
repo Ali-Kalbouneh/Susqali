@@ -678,3 +678,55 @@ def test_constructed_witness_cannot_bypass_financial_cross_checks(
     with pytest.raises(IntentStoreError):
         recovery_snapshot(pending, witness, at=CHECKED)
     assert store.latest(LOCAL) == pending
+
+
+@pytest.mark.parametrize("offset_ms", [0, -1, 1])
+def test_recovery_accepts_only_exact_engine_millisecond_expiry_truncation(
+    tmp_path: Path,
+    offset_ms: int,
+) -> None:
+    store = SQLiteIntentStore(tmp_path / "precision.sqlite3")
+    expiration = T0 + timedelta(seconds=60, microseconds=123456)
+    cmd = replace(command(), expiration_at=expiration)
+    saved = store.register(LOCAL, cmd, PROVENANCE, at=T0)
+    for index, event in enumerate(
+        [
+            OrderEvent(OrderEventKind.SUBMIT),
+            OrderEvent(OrderEventKind.ACKNOWLEDGE, venue_order_id=Identifier("1")),
+            OrderEvent(OrderEventKind.REQUEST_CANCEL),
+        ],
+        1,
+    ):
+        saved = store.event(
+            LOCAL,
+            Identifier(f"precision-{index}"),
+            event,
+            at=T0 + timedelta(seconds=index),
+            expected_revision=saved.revision,
+        )
+    engine_expiry = expiration.replace(microsecond=123000) + timedelta(milliseconds=offset_ms)
+
+    class EngineMilliseconds(WitnessReader):
+        def get_order(self, *args: Any, **kwargs: Any) -> PublicResponse:
+            response = super().get_order(*args, **kwargs)
+            if kwargs.get("fills"):
+                return response
+            from susqali.adapters.susq.readonly import _load
+
+            row = _load(response.body)
+            assert isinstance(row, dict)
+            row["expirationDate"] = engine_expiry.isoformat()
+            return PublicResponse(response.status, exact_json(row).encode())
+
+    result = recover_known_order(
+        store,
+        EngineMilliseconds(full=True),
+        LOCAL,
+        Identifier("precision-recovery"),
+        clock=lambda: CHECKED,
+    )
+    assert result.intent.state.status is (
+        OrderStatus.FILLED if offset_ms == 0 else OrderStatus.UNKNOWN
+    )
+    assert result.intent.command == cmd
+    assert SQLiteIntentStore(store.path).all() == (result.intent,)

@@ -356,7 +356,16 @@ def recovery_snapshot(
         or order.side != command.side.value
         or order.action != command.action.value
         or order.price != command.limit_price.decimal()
-        or order.expires_at != command.expiration_at
+        or (
+            order.expires_at != command.expiration_at
+            and (
+                command.expiration_at is None
+                or order.expires_at
+                != command.expiration_at.replace(
+                    microsecond=command.expiration_at.microsecond // 1000 * 1000
+                )
+            )
+        )
         or order.created_at < intent.prepared_at
         or order.created_at > witness.checked_at
     ):

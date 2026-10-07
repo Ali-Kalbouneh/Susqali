@@ -1586,3 +1586,10 @@ or the current shape with both fields. Validate nonnegative closed fill quantity
 bounded by reported order size, bounded reason text, and null terminal metadata
 for open orders. Normalize to the existing core order DTO; neither redundant
 field replaces complete fill history or supplies an inferred terminal outcome.
+
+The next binding check identified only expiry precision: the engine truncated
+the original timestamp by 93 microseconds to milliseconds. Accept exact original
+expiry or its exact millisecond floor (never a general tolerance or a later
+expiry). Preserve the original command/idempotent payload on replay. New
+production candidates use millisecond expiry initially. Regression verifies exact
+truncation succeeds while one-millisecond shifts in either direction stay UNKNOWN.

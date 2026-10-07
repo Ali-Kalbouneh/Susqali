@@ -1768,10 +1768,11 @@
       "account_reconciled": false
     },
     "receipt_fix": {
-      "status": "combined_receipt_order_schema_local_gate_passed_deployment_pending",
-      "tests_passed": 2349,
+      "status": "final_local_gate_passed_deployment_pending",
+      "tests_passed": 2352,
       "coverage_percent": "95.09",
-      "order_terminal_metadata_supported": true
+      "order_terminal_metadata_supported": true,
+      "exact_millisecond_expiry_supported": true
     }
   }
 }
