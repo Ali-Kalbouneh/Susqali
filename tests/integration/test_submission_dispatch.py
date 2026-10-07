@@ -252,9 +252,7 @@ def test_process_death_after_claim_recovers_without_resending(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize("fault", ["halt", "delay"])
-def test_gate_change_after_claim_preserves_holds_without_sending(
-    tmp_path: Path, fault: str
-) -> None:
+def test_gate_change_after_claim_withdraws_exact_unsent_claim(tmp_path: Path, fault: str) -> None:
     store, account = prepare(tmp_path / "shared.sqlite3")
     saved = admit(store, account)
     now = AT
@@ -269,10 +267,72 @@ def test_gate_change_after_claim_preserves_holds_without_sending(
     def send(request: PreparedHttpRequest) -> SubmissionResponse:
         pytest.fail("halted or stale submission reached transport")
 
-    with pytest.raises(SubmissionError, match="requires_reconciliation"):
+    with pytest.raises(SubmissionError, match="not_sent_account_refresh_required"):
         dispatch_reserved_submission(
             store, saved.state.order_id, gate=gate, send=send, clock=lambda: now
         )
     current = store.latest(saved.state.order_id)
-    assert current is not None and current.state.status is OrderStatus.UNKNOWN
+    assert current is not None and current.unsent_abandonment_verified
     assert current.cash_admission == saved.cash_admission
+    assert SQLiteIntentStore(store.path).all() == (current,)
+
+
+def test_fixed_transport_preflight_refusal_is_proven_unsent(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, account = prepare(tmp_path / "shared.sqlite3")
+    saved = admit(store, account)
+    budget = ReadBudget(clock=lambda: 1)
+    budget.blocked_until = 61
+    monkeypatch.setattr("susqali.adapters.susq.order_transport.read_budget", lambda _: budget)
+    monkeypatch.setattr("urllib.request.build_opener", lambda *_: pytest.fail("network opened"))
+    transport = TournamentOrderTransport(
+        ApiCredential("synthetic-http"), saved.command, lambda: True, clock=lambda: AT
+    )
+    with pytest.raises(SubmissionError, match="not_sent_account_refresh_required"):
+        dispatch_reserved_submission(
+            store, saved.state.order_id, gate=allow, send=transport, clock=lambda: AT
+        )
+    current = store.latest(saved.state.order_id)
+    assert current is not None and current.unsent_abandonment_verified
+    assert SQLiteIntentStore(store.path).all() == (current,)
+
+
+def test_unsent_claim_withdrawal_cannot_release_unknown_or_changed_claim(tmp_path: Path) -> None:
+    store, account = prepare(tmp_path / "shared.sqlite3")
+    saved = admit(store, account)
+    claimed = store.claim_submission(saved.state.order_id, at=AT, expected_revision=saved.revision)
+    unknown = store.recover_inflight(saved.state.order_id, Identifier("lost-process"), at=AT)
+    for revision in (claimed.revision, unknown.revision):
+        with pytest.raises(IntentStoreError):
+            store.abandon_claimed_unsent(saved.state.order_id, at=AT, expected_revision=revision)
+    assert store.latest(saved.state.order_id) == unknown
+
+
+def test_failed_unsent_withdrawal_retains_claim_and_hold(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, account = prepare(tmp_path / "shared.sqlite3")
+    saved = admit(store, account)
+
+    def gate(intent: DurableIntent, at: object) -> None:
+        if intent.state.status is OrderStatus.SUBMITTED:
+            raise SubmissionError("simulation_halted")
+
+    def fail(*_: Any, **__: Any) -> None:
+        raise OSError("simulated durable write failure")
+
+    monkeypatch.setattr(store, "abandon_claimed_unsent", fail)
+    with pytest.raises(SubmissionError, match="outcome_requires_reconciliation"):
+        dispatch_reserved_submission(
+            store,
+            saved.state.order_id,
+            gate=gate,
+            send=lambda _: pytest.fail("network reached"),
+            clock=lambda: AT,
+        )
+    current = store.latest(saved.state.order_id)
+    assert current is not None and current.state.status is OrderStatus.UNKNOWN
+    assert not current.unsent_abandonment_verified

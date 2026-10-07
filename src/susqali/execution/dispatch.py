@@ -25,6 +25,13 @@ class SubmissionError(RuntimeError):
     """Fixed errors only; transport details and account data remain private."""
 
 
+class SubmissionNotSent(SubmissionError):
+    """A trusted transport refused before opening the HTTP request.
+
+    Never raise this after network I/O begins, including HTTP error responses.
+    """
+
+
 @dataclass(frozen=True, slots=True)
 class SubmissionResponse:
     status: int
@@ -63,7 +70,8 @@ def dispatch_reserved_submission(
 
     Gate failures before the claim leave the intent unsent. Recheck the gate
     after claiming to observe a kill switch changed while waiting for the lock.
-    Every post-claim failure becomes UNKNOWN. A process death leaves SUBMITTED;
+    Proven refusals before HTTP opens withdraw only this exact claim. Every
+    uncertain transport outcome becomes UNKNOWN. A process death leaves SUBMITTED;
     startup recovery converts it to UNKNOWN without another send. Even a valid
     engine receipt remains UNKNOWN until scoped order/fill reads reconcile it.
     """
@@ -106,7 +114,20 @@ def dispatch_reserved_submission(
             at=utc(clock()),
             expected_revision=claimed.revision,
         )
-    except Exception:
+    except Exception as exc:
+        if phase == "post_claim_gate" or (
+            phase == "transport" and isinstance(exc, SubmissionNotSent)
+        ):
+            try:
+                store.abandon_claimed_unsent(
+                    local_id, at=utc(clock()), expected_revision=claimed.revision
+                )
+            except Exception:
+                # A changed journal or failed durable withdrawal stays uncertain.
+                pass
+            else:
+                _LOG.warning("submission_not_sent phase=%s", phase)
+                raise SubmissionError("submission_not_sent_account_refresh_required") from None
         _LOG.warning("submission_requires_reconciliation phase=%s", phase)
         # Never interpret an HTTP error, broken receipt or lost connection as
         # proof of rejection. A concurrent recovery may already have advanced

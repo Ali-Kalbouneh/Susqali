@@ -141,8 +141,9 @@ def test_required_source_change_blocks_both_sides_of_claim(
     current = store.latest(plan.reserved.state.order_id)
     assert current is not None
     assert current.state.status is (
-        OrderStatus.UNKNOWN if after_claim else OrderStatus.RISK_APPROVED
+        OrderStatus.REJECTED if after_claim else OrderStatus.RISK_APPROVED
     )
+    assert current.unsent_abandonment_verified is after_claim
     assert current.cash_admission == plan.reserved.cash_admission
 
 
@@ -179,8 +180,9 @@ def test_kill_switch_must_be_explicitly_clear_on_each_check(
     current = store.latest(plan.reserved.state.order_id)
     assert current is not None
     assert current.state.status is (
-        OrderStatus.UNKNOWN if after_claim else OrderStatus.RISK_APPROVED
+        OrderStatus.REJECTED if after_claim else OrderStatus.RISK_APPROVED
     )
+    assert current.unsent_abandonment_verified is after_claim
     assert current.cash_admission == plan.reserved.cash_admission
 
 
@@ -214,8 +216,9 @@ def test_stage_authority_is_mandatory_and_rechecked(tmp_path: Path, after_claim:
     current = store.latest(plan.reserved.state.order_id)
     assert current is not None
     assert current.state.status is (
-        OrderStatus.UNKNOWN if after_claim else OrderStatus.RISK_APPROVED
+        OrderStatus.REJECTED if after_claim else OrderStatus.RISK_APPROVED
     )
+    assert current.unsent_abandonment_verified is after_claim
 
 
 def test_financial_recheck_uses_actual_time_and_preserves_reservation(tmp_path: Path) -> None:
@@ -282,7 +285,10 @@ def test_source_expiry_blocks_while_the_account_is_still_fresh(
         )
     saved = store.latest(plan.reserved.state.order_id)
     assert saved is not None
-    assert saved.state.status is (OrderStatus.UNKNOWN if after_claim else OrderStatus.RISK_APPROVED)
+    assert saved.state.status is (
+        OrderStatus.REJECTED if after_claim else OrderStatus.RISK_APPROVED
+    )
+    assert saved.unsent_abandonment_verified is after_claim
     assert saved.cash_admission == plan.reserved.cash_admission
 
 

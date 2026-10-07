@@ -54,6 +54,8 @@ def attempt_first_canary(
         # or a timeout does not establish rejection, so both remain reserved.
         try:
             current = store.latest(plan.reserved.state.order_id)
+            if current is not None and current.unsent_abandonment_verified:
+                return CanaryAttempt("unsent_plan_abandoned_account_refresh_required", current)
             if current == plan.reserved:
                 abandoned = store.abandon_unsent(
                     current.state.order_id,

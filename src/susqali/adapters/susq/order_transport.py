@@ -17,7 +17,7 @@ from decimal import Decimal
 
 from susqali.adapters.public_http import _NoRedirect
 from susqali.adapters.susq.budget import read_budget
-from susqali.execution.dispatch import SubmissionError, SubmissionResponse
+from susqali.execution.dispatch import SubmissionError, SubmissionNotSent, SubmissionResponse
 from susqali.execution.susq_orders import (
     OrderAction,
     PlaceOrderCommand,
@@ -54,6 +54,10 @@ class OrderTransportError(RuntimeError):
     """Fixed classifications; never forward HTTP bodies or authentication data."""
 
 
+class OrderPreflightRefused(OrderTransportError, SubmissionNotSent):
+    """No HTTP request was opened; the original claim may be withdrawn by CAS."""
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class TournamentOrderTransport:
     credential: ApiCredential
@@ -75,7 +79,7 @@ class TournamentOrderTransport:
             is None
             or command.limit_price.cost(command.quantity) > Decimal(100)
         ):
-            raise OrderTransportError("order_transport_canary_scope_required")
+            raise OrderPreflightRefused("order_transport_canary_scope_required")
         try:
             if request != build_place_order_request(command, now=self.clock()):
                 raise OrderTransportError("order_transport_request_mismatch")
@@ -106,7 +110,7 @@ class TournamentOrderTransport:
                 if str(exc) in allowed:
                     reason = str(exc)
             _LOG.warning("order_transport_preflight_refused reason=%s", reason)
-            raise OrderTransportError("order_transport_preflight_failed") from None
+            raise OrderPreflightRefused("order_transport_preflight_failed") from None
         wire = urllib.request.Request(
             "https://sig.thesuper.market/api/v1/orders",
             data=request.body,

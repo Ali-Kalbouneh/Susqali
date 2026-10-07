@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Validate launch signal policy and REST NO-fill normalization, then connected canary lifecycle",
+  "active_workstream": "Recover original request outcome; diagnostic release verified, continuous trading disabled",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -79,7 +79,8 @@
     "MICRO-DATA-MIXED-DELIVERY-BATCHES",
     "MICRO-APP-REPEATED-TRADING",
     "MICRO-OPS-TRADING-SUPERVISION",
-    "MICRO-OPS-DASHBOARD-01"
+    "MICRO-OPS-DASHBOARD-01",
+    "MICRO-LAUNCH-03"
   ],
   "completed_macro_checkpoints": [
     {
@@ -1727,6 +1728,21 @@
     },
     "diagnostic_fix": "allowlisted HTTP codes, preflight refusal classification, submission phase; no state release or retry change",
     "diagnostic_fix_tests_passed": 2323,
-    "diagnostic_fix_coverage_percent": "95.08"
+    "diagnostic_fix_coverage_percent": "95.08",
+    "pre_http_withdrawal": {
+      "status": "installed_connected_blocked_write_verification_passed",
+      "tests_passed": 2326,
+      "coverage_percent": "95.08",
+      "original_unknown_reclassified": false,
+      "release": "7ed2f67ce9ee742d7061c178dd7137086246bec9",
+      "installation_command": "a75ae589-2e40-4a8c-b51c-ccf39acf2d96",
+      "verification_command": "3e552b80-6823-4b5e-8edb-552047a6abcb",
+      "proven_unsent_refusals": 1,
+      "intercepted_order_writes": 1,
+      "actual_order_writes": 0,
+      "original_unknown_unchanged": true
+    },
+    "account_identity_verified_by_user": true,
+    "support_contact": "authorized but unsent: browser control denied"
   }
 }

@@ -62,7 +62,7 @@ def test_preclaim_denial_abandons_without_sending(tmp_path: Path, fault: str) ->
 
 
 @pytest.mark.parametrize("fault", ["source", "kill", "authority", "timeout", "receipt"])
-def test_postclaim_failures_keep_full_holds_and_never_retry(tmp_path: Path, fault: str) -> None:
+def test_postclaim_refusals_withdraw_only_proven_unsent_orders(tmp_path: Path, fault: str) -> None:
     store, kwargs = setup(tmp_path / "shared.sqlite3")
     plan = prepare_first_canary(store, **kwargs)
     reads = kills = permissions = sends = 0
@@ -104,9 +104,14 @@ def test_postclaim_failures_keep_full_holds_and_never_retry(tmp_path: Path, faul
         send=send,
         clock=lambda: NOW,
     )
-    assert result.intent is not None and result.intent.state.status is OrderStatus.UNKNOWN
+    assert result.intent is not None
+    uncertain = fault in ("timeout", "receipt")
+    assert result.intent.state.status is (
+        OrderStatus.UNKNOWN if uncertain else OrderStatus.REJECTED
+    )
     assert result.intent.cash_admission == plan.reserved.cash_admission
-    assert not result.intent.abandoned_before_submission and not result.retry_available
+    assert result.intent.unsent_abandonment_verified is not uncertain
+    assert not result.retry_available
     assert sends == (1 if fault in ("timeout", "receipt") else 0)
     repeated = attempt_first_canary(
         store,
