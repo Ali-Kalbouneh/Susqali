@@ -3335,3 +3335,25 @@ event count unchanged in both checks. Read-only collector restored afterward.
 Both CI runs passed for the functional revision. This is diagnostic verification,
 not a live lifecycle pass or proof of the historical failure's cause.
 Approved support email remains unsent due to browser denial.
+
+
+## MICRO-LAUNCH-04 — Operator reset and confirmed receipt-parser defect
+
+2026-10-07: D116 records the user's explicit instruction to cancel support contact
+and move past the first request. Fresh complete account checks passed. Preserve
+the original UNKNOWN journal in /var/lib/susqali/operator-ignored-20261007;
+start a fresh operational journal without rewriting the original's state.
+Initial transient service had expired; launch attempt did not start a process.
+Recreated the same dashboard-controlled first-stage service and ran one canary
+on verified release 7ed2f67, keeping continuous service inactive.
+
+New one-share NO order on exchange 899 at 0.785 received a successful response
+but failed receipt ingestion. Exact original-key/payload replay recovered its
+stored 200 response: venue ID 18504332, quantityTraded=1, open=false. Actual
+plain cash ALL metadata was non-null, which our parser incorrectly rejected.
+Support that zero-relationship economics shape with exact amount checks and
+regressions. This new order has a recovered identity and confirmed engine fill;
+local lifecycle/account reconciliation and continuous launch remain pending.
+
+Receipt-fix full local gate PASS: 2,341 tests (51.74s), 95.09% coverage,
+Ruff, strict mypy, secret/config/mapping checks and frozen replay.

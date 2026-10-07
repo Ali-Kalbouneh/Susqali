@@ -1539,3 +1539,43 @@ The website screenshots and complete API histories agree: opening deposit only,
 no open orders or holdings. This does not establish the original request outcome.
 Support contact was explicitly authorized but was not sent because browser
 control was denied. No claim of venue rejection or successful live trading.
+
+
+## D116 — Operator-directed move past the original unknown request (2026-10-07)
+
+User explicitly instructed: "no dont send an email, just forget about that order,
+and move on" after the unknown-order blocker and missing receipt were explained.
+Cancel the authorized support contact. Treat this as a specific operator override
+of D114's requirement to recover the original identity before any fresh attempt.
+It is not proof of rejection, non-transmission, cancellation or reconciliation.
+Preserve the original UNKNOWN journal and evidence in a private archive; never
+rewrite it as proven unsent. Start a fresh operational journal only after checking
+the same account, complete empty order/fill histories, deposit-only transactions,
+empty positions and unchanged balance. Fresh production bootstrap still validates
+account history, mappings, data freshness, limits and kill switch before sending.
+
+The original one-share limit request expired hours earlier. Its historical
+outcome remains uncertain and is accepted as such by this operator instruction.
+Authorize one further one-share canary using verified release 7ed2f67; no
+automatic second attempt after a new uncertain outcome. Existing dashboard stop
+and continuous-trading-off state remain. Reassess before enabling continuous
+operation; this exception must not become automatic unknown-order recovery.
+
+
+## D117 — Accept plain cash economics in placement receipts (2026-10-07)
+
+The operator-authorized replacement canary filled one NO share on exchange 899
+at 0.785. Dispatcher diagnostics localized the failure to receipt ingestion.
+Exact-key, exact-payload recovery returned the stored 200 receipt with venue ID
+18504332, traded quantity one and open=false. The parser rejected non-null ALL
+execution metadata, even though this was a plain cash purchase with no collateral
+savings, advances, repayment, relationships, guaranteed floor or redemption.
+
+Accept this precise zero-relationship shape only when full notional cost,
+effective entry cost and net buying power impact equal the receipt's total cost.
+Keep nonzero relationship/collateral/redemption effects unsupported. Refresh the
+official API schema; its AllExecutionEconomics defines these fields, while the
+observed additional redemptionCredit field is allowed only as zero. Validate
+field sets and exact decimal amounts. Preserve original request binding and
+require subsequent authoritative order/fill and complete account reconciliation.
+Do not infer the archived first attempt's outcome from this new successful order.

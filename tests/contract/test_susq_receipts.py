@@ -127,3 +127,64 @@ def test_receipt_arithmetic_ignores_ambient_decimal_precision() -> None:
             received_at=CHECKED,
         )
     assert receipt.admitted_quantity == 4
+
+
+def plain_economics(**changes: Any) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "fullNotionalCost": Decimal("1.26"),
+        "effectiveEntryCost": Decimal("1.26"),
+        "collateralSavings": 0,
+        "relationshipIds": [],
+        "componentId": None,
+        "guaranteedPayoutFloorAfter": 0,
+        "outstandingAdvanceAfter": 0,
+        "collateralRepayment": 0,
+        "netBuyingPowerImpact": Decimal("1.26"),
+    }
+    result.update(changes)
+    return result
+
+
+@pytest.mark.parametrize("extension", [{}, {"redemptionCredit": 0}])
+def test_plain_cash_purchase_accepts_zero_relationship_economics(
+    extension: dict[str, Any],
+) -> None:
+    receipt = parse_placement_receipt(
+        exact_json(response(all=plain_economics(**extension))).encode(),
+        command(),
+        prepared_at=T0,
+        request_sha256=placement_request_digest(command(), prepared_at=T0),
+        received_at=CHECKED,
+    )
+    assert receipt.order_id == 1 and receipt.admitted_quantity == 4
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"collateralSavings": Decimal(".01")},
+        {"outstandingAdvanceAfter": Decimal(".01")},
+        {"collateralRepayment": Decimal(".01")},
+        {"guaranteedPayoutFloorAfter": 1},
+        {"relationshipIds": [UUID]},
+        {"componentId": "linked-component"},
+        {"effectiveEntryCost": Decimal("1.25")},
+        {"fullNotionalCost": Decimal("1.25")},
+        {"netBuyingPowerImpact": Decimal("1.25")},
+        {"redemptionCredit": Decimal(".01")},
+        {"redemptionCredit": -1},
+        {"effectiveEntryCost": True},
+        {"unknownEconomics": 0},
+    ],
+)
+def test_relationship_advances_or_inconsistent_economics_remain_unsupported(
+    changes: dict[str, Any],
+) -> None:
+    with pytest.raises(SusqContractError):
+        parse_placement_receipt(
+            exact_json(response(all=plain_economics(**changes))).encode(),
+            command(),
+            prepared_at=T0,
+            request_sha256=placement_request_digest(command(), prepared_at=T0),
+            received_at=CHECKED,
+        )

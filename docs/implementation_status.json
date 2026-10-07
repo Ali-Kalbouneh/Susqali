@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Recover original request outcome; diagnostic release verified, continuous trading disabled",
+  "active_workstream": "Deploy plain-cash receipt fix, recover confirmed one-share fill, reconcile account",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -80,7 +80,8 @@
     "MICRO-APP-REPEATED-TRADING",
     "MICRO-OPS-TRADING-SUPERVISION",
     "MICRO-OPS-DASHBOARD-01",
-    "MICRO-LAUNCH-03"
+    "MICRO-LAUNCH-03",
+    "MICRO-LAUNCH-04"
   ],
   "completed_macro_checkpoints": [
     {
@@ -1724,7 +1725,9 @@
       "read_only_venue_result": "complete order/fill history empty; positions empty; does not resolve original unknown identity",
       "original_key_recovery_command": "a30f8327-fefd-43e1-9934-6971f4f9df14",
       "original_key_recovery_result": "400 VALIDATION_ERROR expirationDate must be in the future; no original receipt recovered",
-      "new_attempt_allowed": false
+      "new_attempt_allowed": false,
+      "operator_archived": true,
+      "archive_directory": "/var/lib/susqali/operator-ignored-20261007"
     },
     "diagnostic_fix": "allowlisted HTTP codes, preflight refusal classification, submission phase; no state release or retry change",
     "diagnostic_fix_tests_passed": 2323,
@@ -1743,6 +1746,31 @@
       "original_unknown_unchanged": true
     },
     "account_identity_verified_by_user": true,
-    "support_contact": "authorized but unsent: browser control denied"
+    "support_contact": "cancelled by user; do not send",
+    "operator_override": {
+      "decision": "D116",
+      "scope": "archive unresolved original without reclassifying; fresh one-share canary after flat account checks",
+      "automatic_unknown_recovery": false,
+      "precheck_command": "d2a2afd7-604d-4754-ab07-6ada78dfc53d"
+    },
+    "operator_canary": {
+      "release": "7ed2f67ce9ee742d7061c178dd7137086246bec9",
+      "launch_command": "b15b92ec-4356-4c80-bd34-25cd5e215a58",
+      "original_key": "runtime-a46888999e1b4ec5a6d0428de66baa38",
+      "venue_order_id": 18504332,
+      "exchange_id": "899",
+      "side": "no",
+      "quantity": 1,
+      "filled_quantity": 1,
+      "fill_price": "0.785",
+      "receipt_recovery_command": "d1e34bd3-3487-431c-b2cb-e2226664f2bc",
+      "confirmed_failure": "receipt parser rejected non-null zero-relationship ALL economics",
+      "account_reconciled": false
+    },
+    "receipt_fix": {
+      "status": "full_local_gate_passed_deployment_pending",
+      "tests_passed": 2341,
+      "coverage_percent": "95.09"
+    }
   }
 }
