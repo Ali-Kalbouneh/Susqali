@@ -1601,3 +1601,20 @@ labels on trade entries only, without using them to infer fill side, cash or
 position. Retain signed authoritative fill quantities, exact notional matching,
 all economic-kind restrictions and unknown-label rejection. Deposit labels
 remain forbidden. Tests cover both labels on both fill sides and unknown labels.
+
+
+## D118 — Reconcile rounded portfolio display against an exact ledger (2026-10-07)
+
+The filled share has exact notional 0.785, but portfolio costBasis/summary report
+0.79 and tournament myBalance reports 99999.22. Official TournamentSummary
+documents myBalance rounded to two decimals. Complete fills and economic history
+prove exact cash 99999.215 and cost basis 0.785; FIFO lot and avgCost also show
+0.785. Do not weaken exact internal arithmetic or treat rounded display as an
+exact cash ledger. Match each display amount either exactly or to its explicit
+two-decimal HALF_UP representation, rejecting any other value. Portfolio summary
+may equal the sum of individually verified display cost bases. Normalize the
+observed account to independently reconstructed exact cash/cost only after all
+contract/side/quantity, completeness, stability, journal and display checks pass.
+Retain normal lifecycle proof requirements; unlinked ledger proof grants no
+submission authority. Regression uses the actual half-cent NO purchase shape
+and rejects one-cent cash, basis and summary mismatches.

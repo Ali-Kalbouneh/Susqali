@@ -3385,3 +3385,10 @@ Complete account reads are stable but economic proof rejected the trade's
 settlementOption=YES display label. Permit known binary labels on trade entries
 without changing signed fill, cash or cost-basis checks. Final combined gate
 PASS: 2,357 tests (52.01s), 95.09% coverage and all static/config/replay audits.
+
+Post-fill complete proof found display-only cent rounding: costBasis/summary
+0.79 and cash 99999.22 versus exact FIFO/fill cost 0.785 and ledger cash
+99999.215. Apply D118 display verification while retaining exact internal
+account state and all lifecycle/linkage requirements. Targeted 66 tests PASS.
+Final full gate PASS: 2,361 tests (51.89s), 95.08% coverage, strict typing,
+lint/format, secret/config/mapping audits and frozen replay.

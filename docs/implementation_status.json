@@ -1770,11 +1770,12 @@
     },
     "receipt_fix": {
       "status": "final_local_gate_passed_deployment_pending",
-      "tests_passed": 2357,
-      "coverage_percent": "95.09",
+      "tests_passed": 2361,
+      "coverage_percent": "95.08",
       "order_terminal_metadata_supported": true,
       "exact_millisecond_expiry_supported": true,
-      "trade_binary_outcome_labels_supported": true
+      "trade_binary_outcome_labels_supported": true,
+      "rounded_display_exact_ledger_supported": true
     }
   }
 }
