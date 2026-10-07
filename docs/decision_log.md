@@ -1579,3 +1579,10 @@ observed additional redemptionCredit field is allowed only as zero. Validate
 field sets and exact decimal amounts. Preserve original request binding and
 require subsequent authoritative order/fill and complete account reconciliation.
 Do not infer the archived first attempt's outcome from this new successful order.
+
+The recovered order-detail read also exposed a documented Order schema extension:
+quantityFilled and terminalReasonCode. Accept the legacy durable-witness shape
+or the current shape with both fields. Validate nonnegative closed fill quantity
+bounded by reported order size, bounded reason text, and null terminal metadata
+for open orders. Normalize to the existing core order DTO; neither redundant
+field replaces complete fill history or supplies an inferred terminal outcome.

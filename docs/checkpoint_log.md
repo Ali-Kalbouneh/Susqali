@@ -3357,3 +3357,15 @@ local lifecycle/account reconciliation and continuous launch remain pending.
 
 Receipt-fix full local gate PASS: 2,341 tests (51.74s), 95.09% coverage,
 Ruff, strict mypy, secret/config/mapping checks and frozen replay.
+
+Release 221a45c installed; successful receipt ingestion restored venue identity.
+Initial read-only lifecycle recovery stopped at invalid_order_fields. Fresh
+official Order schema and the actual detail include quantityFilled and
+terminalReasonCode, which our earlier parser omitted. Extend validation for the
+current shape while retaining old durable witnesses. Targeted 135 tests PASS;
+full gate running. No additional orders submitted during receipt/lifecycle work.
+
+Combined receipt/order-schema full gate PASS: 2,349 tests (51.55s), 95.09%
+coverage, Ruff, strict mypy, secret/config/mapping audits and frozen replay.
+Read-only connected checks confirm positions, fills, economic transactions and
+collateral parsers all accept the actual post-fill account responses.

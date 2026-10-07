@@ -99,7 +99,7 @@ class ReadOrder:
 
 def _order(value: object) -> ReadOrder:
     item = _obj(value)
-    if set(item) != {
+    required = {
         "id",
         "exchangeId",
         "side",
@@ -110,11 +110,27 @@ def _order(value: object) -> ReadOrder:
         "createdAt",
         "expirationDate",
         "tournamentId",
-    }:
+    }
+    # Old durable witnesses omit the added terminal metadata. Current live
+    # responses include both fields; validate them without using reason text
+    # to infer cancellation/expiry or replacing authoritative fill history.
+    if set(item) not in (required, required | {"quantityFilled", "terminalReasonCode"}):
         raise SusqContractError("invalid_order_fields")
     quantity = _decimal(item["quantity"], nonnegative=True)
     if quantity == 0 or type(item["open"]) is not bool or item["action"] not in ("buy", "sell"):
         raise SusqContractError("invalid_order_state")
+    if "quantityFilled" in item:
+        filled = _optional_decimal(item["quantityFilled"], nonnegative=True)
+        reason = item["terminalReasonCode"]
+        if (
+            (filled is not None and filled > quantity)
+            or (
+                reason is not None
+                and (not isinstance(reason, str) or not reason or len(reason) > 256)
+            )
+            or (item["open"] and (filled is not None or reason is not None))
+        ):
+            raise SusqContractError("invalid_order_terminal_metadata")
     scope = item["tournamentId"]
     if scope is not None and (
         not isinstance(scope, str)

@@ -1768,9 +1768,10 @@
       "account_reconciled": false
     },
     "receipt_fix": {
-      "status": "full_local_gate_passed_deployment_pending",
-      "tests_passed": 2341,
-      "coverage_percent": "95.09"
+      "status": "combined_receipt_order_schema_local_gate_passed_deployment_pending",
+      "tests_passed": 2349,
+      "coverage_percent": "95.09",
+      "order_terminal_metadata_supported": true
     }
   }
 }
