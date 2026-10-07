@@ -1593,3 +1593,11 @@ expiry or its exact millisecond floor (never a general tolerance or a later
 expiry). Preserve the original command/idempotent payload on replay. New
 production candidates use millisecond expiry initially. Regression verifies exact
 truncation succeeds while one-millisecond shifts in either direction stay UNKNOWN.
+
+Complete account proof exposed one more legacy restriction: a BUY trade's
+settlementOption is the exchange outcome label (actual response YES for our
+NO-side fill), not evidence of a settlement transaction. Permit known YES/NO
+labels on trade entries only, without using them to infer fill side, cash or
+position. Retain signed authoritative fill quantities, exact notional matching,
+all economic-kind restrictions and unknown-label rejection. Deposit labels
+remain forbidden. Tests cover both labels on both fill sides and unknown labels.

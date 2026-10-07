@@ -1765,14 +1765,16 @@
       "fill_price": "0.785",
       "receipt_recovery_command": "d1e34bd3-3487-431c-b2cb-e2226664f2bc",
       "confirmed_failure": "receipt parser rejected non-null zero-relationship ALL economics",
-      "account_reconciled": false
+      "account_reconciled": false,
+      "local_lifecycle_recovered": true
     },
     "receipt_fix": {
       "status": "final_local_gate_passed_deployment_pending",
-      "tests_passed": 2352,
+      "tests_passed": 2357,
       "coverage_percent": "95.09",
       "order_terminal_metadata_supported": true,
-      "exact_millisecond_expiry_supported": true
+      "exact_millisecond_expiry_supported": true,
+      "trade_binary_outcome_labels_supported": true
     }
   }
 }

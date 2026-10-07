@@ -111,7 +111,7 @@ def reconstruct_purchases(
         or e.exchange_id is None
         or e.market_id is None
         or e.price is None
-        or e.settlement_option is not None
+        or e.settlement_option not in (None, "YES", "NO")
         or e.cost_basis is not None
         or e.settlement_type is not None
         for e in trades

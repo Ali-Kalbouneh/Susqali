@@ -3379,3 +3379,9 @@ new candidate expiries at millisecond precision. No additional venue orders.
 Combined final gate PASS: 2,352 tests (51.53s), 95.09% coverage, strict typing,
 lint/format, secret/config/mapping audits and frozen replay. This includes exact
 engine expiry precision handling and both near-mismatch rejection regressions.
+
+Known-order lifecycle recovery now PASS: order 18504332 FILLED, quantity one.
+Complete account reads are stable but economic proof rejected the trade's
+settlementOption=YES display label. Permit known binary labels on trade entries
+without changing signed fill, cash or cost-basis checks. Final combined gate
+PASS: 2,357 tests (52.01s), 95.09% coverage and all static/config/replay audits.
