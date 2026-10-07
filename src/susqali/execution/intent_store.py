@@ -578,11 +578,16 @@ class SQLiteIntentStore:
                 current = DurableIntent(
                     seq, command, provenance, at, at, state, cash_admission=cash
                 )
-            elif prior is not None and value["kind"] == "abandon_unsent":
+            elif prior is not None and value["kind"] in (
+                "abandon_unsent",
+                "abandon_claimed_unsent",
+            ):
+                claimed = value["kind"] == "abandon_claimed_unsent"
                 if (
-                    data != {}
+                    data != ({"claim_revision": prior.revision} if claimed else {})
                     or prior.cash_admission is None
-                    or prior.state.status is not OrderStatus.RISK_APPROVED
+                    or prior.state.status
+                    is not (OrderStatus.SUBMITTED if claimed else OrderStatus.RISK_APPROVED)
                     or prior.state.venue_order_id is not None
                     or prior.placement_receipt is not None
                     or prior.cancellation_receipt is not None
@@ -989,6 +994,24 @@ class SQLiteIntentStore:
             expected=expected_revision,
             kind="abandon_unsent",
             data={},
+        )
+
+    def abandon_claimed_unsent(
+        self, local_id: Identifier, *, at: datetime, expected_revision: int
+    ) -> DurableIntent:
+        """Withdraw the dispatcher's exact claim when HTTP was never entered.
+
+        Only the running dispatcher can supply this program-flow evidence.
+        It cannot resolve UNKNOWN after restart, a timeout or an HTTP response.
+        CAS rejects a concurrent receipt/recovery and replay retains the claim.
+        """
+        return self._append(
+            local_id,
+            Identifier("abandon-before-http-" + uuid.uuid4().hex),
+            at=at,
+            expected=expected_revision,
+            kind="abandon_claimed_unsent",
+            data={"claim_revision": expected_revision},
         )
 
     def claim_cancellation(

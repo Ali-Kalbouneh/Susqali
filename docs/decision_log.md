@@ -1519,3 +1519,23 @@ Read-only complete histories after the attempt were empty. An identical original
 key/payload replay after expiry returned expiration validation, not an original
 receipt. Preserve the journal and hold; do not reset to a flat journal to launch
 continuous trading. Resolve this identity/outcome before any fresh submission.
+
+
+## D115 — Withdraw only provably unsent dispatch claims (2026-10-07)
+
+Review confirmed a local classification bug: final gate/preflight failures before
+HTTP opens were recorded as UNKNOWN, indistinguishable from a lost receipt.
+A running dispatcher may now durably withdraw its exact SUBMITTED claim using
+revision CAS only when its own pre-send gate fails or the trusted fixed transport
+explicitly certifies that no HTTP request was opened. Keep the original claim
+in the journal. Never apply this to UNKNOWN, restart recovery, network errors,
+HTTP responses, or receipt failures; concurrent state changes refuse withdrawal.
+Require fresh account state before another plan; never resend this intent.
+
+The historical original UNKNOWN cannot be reclassified with this new program-flow
+evidence. Its receipt was lost and its hold remains. Read-only account identity
+was checked against the user-confirmed website username; the accounts match.
+The website screenshots and complete API histories agree: opening deposit only,
+no open orders or holdings. This does not establish the original request outcome.
+Support contact was explicitly authorized but was not sent because browser
+control was denied. No claim of venue rejection or successful live trading.

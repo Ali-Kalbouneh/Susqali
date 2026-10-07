@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Validate launch signal policy and REST NO-fill normalization, then connected canary lifecycle",
+  "active_workstream": "Deploy verified pre-HTTP claim withdrawal and diagnose original unresolved attempt",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -79,7 +79,8 @@
     "MICRO-DATA-MIXED-DELIVERY-BATCHES",
     "MICRO-APP-REPEATED-TRADING",
     "MICRO-OPS-TRADING-SUPERVISION",
-    "MICRO-OPS-DASHBOARD-01"
+    "MICRO-OPS-DASHBOARD-01",
+    "MICRO-LAUNCH-03"
   ],
   "completed_macro_checkpoints": [
     {
@@ -1727,6 +1728,14 @@
     },
     "diagnostic_fix": "allowlisted HTTP codes, preflight refusal classification, submission phase; no state release or retry change",
     "diagnostic_fix_tests_passed": 2323,
-    "diagnostic_fix_coverage_percent": "95.08"
+    "diagnostic_fix_coverage_percent": "95.08",
+    "pre_http_withdrawal": {
+      "status": "local_gate_passed_deployment_pending",
+      "tests_passed": 2326,
+      "coverage_percent": "95.08",
+      "original_unknown_reclassified": false
+    },
+    "account_identity_verified_by_user": true,
+    "support_contact": "authorized but unsent: browser control denied"
   }
 }

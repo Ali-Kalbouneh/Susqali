@@ -3305,3 +3305,24 @@ normal-size live readiness is claimed.
 
 Diagnostic-fix full gate PASS: 2,323 tests (42.65s), 95.08% coverage,
 Ruff, strict mypy (244 files), secret/config/mapping audits and frozen replay.
+
+
+## MICRO-LAUNCH-03 — Proven unsent claims and account identity
+
+2026-10-07: Fix pre-HTTP refusal classification with a dedicated durable event
+and exact revision CAS. Tests verify blocked sends withdraw only the current
+claim, UNKNOWN and concurrent revisions cannot withdraw, and failed durable
+withdrawal preserves UNKNOWN. Existing timeout, HTTP and malformed receipt
+checks remain fail closed. Full local gate PASS: 2,326 tests, 95.08% coverage,
+Ruff, strict mypy, secret/config/mapping audits and frozen replay.
+
+Connected diagnostic on original release reached an intercepted order send; no
+order write was transmitted. Its final summary logging failed with a duplicate
+event argument, so it is not a completed acceptance pass. Read-only complete
+transaction history contains the opening deposit only; worker/server clocks
+agree within one second. User confirmed API username matches their account;
+website screenshots also show no current order, position or transaction.
+
+Original uncertain claim and hold remain intact; continuous trading stays off.
+New diagnostic/withdrawal release deployment and blocked-write verification
+remain pending. Approved support email remains unsent due to browser denial.
