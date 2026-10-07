@@ -3324,5 +3324,14 @@ agree within one second. User confirmed API username matches their account;
 website screenshots also show no current order, position or transaction.
 
 Original uncertain claim and hold remain intact; continuous trading stays off.
-New diagnostic/withdrawal release deployment and blocked-write verification
-remain pending. Approved support email remains unsent due to browser denial.
+Immutable release 7ed2f67 installed successfully (manifest, locked dependencies,
+imports, configuration and replay): SSM a75ae589-2e40-4a8c-b51c-ccf39acf2d96.
+Connected blocked-write verification PASS, SSM
+3e552b80-6823-4b5e-8edb-552047a6abcb: forced preflight refusal after eight
+evaluations produced one verified-unsent rejection with zero writes; natural
+send path after three evaluations reached the interceptor and remained UNKNOWN.
+One intercepted POST, zero actual order writes. Original UNKNOWN and its journal
+event count unchanged in both checks. Read-only collector restored afterward.
+Both CI runs passed for the functional revision. This is diagnostic verification,
+not a live lifecycle pass or proof of the historical failure's cause.
+Approved support email remains unsent due to browser denial.
