@@ -123,13 +123,11 @@
     {
       "id": "MACRO-LAUNCH-CANARY-01",
       "automated_status": "PASS_WITH_LIMITATIONS",
-      "review_status": "OWNER_DASHBOARD_REVIEW_REQUESTED",
+      "review_status": "OWNER_REVIEWED_DASHBOARD_CORRECT_EXISTING_LIMITS",
       "scope": "existing two-market one-share contest canary; no limit increase or extended soak acceptance"
     }
   ],
-  "pending_user_reviews": [
-    "MACRO-LAUNCH-CANARY-01: owner dashboard inspection requested; existing continuous authority unchanged"
-  ],
+  "pending_user_reviews": [],
   "blocked_safety_gates": [
     "normal_live_limit_increase",
     "external_venue_execution"
