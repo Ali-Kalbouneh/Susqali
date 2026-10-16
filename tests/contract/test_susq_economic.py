@@ -433,15 +433,16 @@ def test_parallel_rounds_are_bounded_joined_and_keep_cash_brackets_ordered() -> 
     assert reader.active == 0 and reader.info_reads == 1
 
 
-@pytest.mark.parametrize("advance", [0, Decimal("0.35")])
+@pytest.mark.parametrize("advance", [0, 1])
 def test_current_collateral_available_advance_never_changes_outstanding_components(
-    advance: int | Decimal,
+    advance: int,
 ) -> None:
     legacy = {"data": [component()]}
     assert parse_collateral(
         encoded(dict(legacy, availableAdvance=advance)), UUID
     ) == parse_collateral(encoded(legacy), UUID)
     assert parse_collateral(encoded({"data": [], "availableAdvance": advance}), UUID) == ()
+    assert parse_collateral(b'{"data":[],"availableAdvance":0.35}', UUID) == ()
 
 
 @pytest.mark.parametrize("advance", [-1, True, None, "invalid"])
