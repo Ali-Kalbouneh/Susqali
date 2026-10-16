@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Deploy plain-cash receipt fix, recover confirmed one-share fill, reconcile account",
+  "active_workstream": "Validate current collateral API envelope and resume continuous one-share canary",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -127,20 +127,20 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2312,
+    "tests_passed": 2366,
     "coverage_percent": "95.08",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-OPS-HOSTED-DASHBOARD-01 full local gate; 18 dashboard/control tests",
+    "checkpoint": "MICRO-LAUNCH-04 full gate plus final zero-fill cancellation regression (17 focused tests)",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 244,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Hosted dashboard CI pending; local dashboard PR #55 CI passed and merged",
-    "build": "Dashboard wheel builds offline and includes HTML; accepted worker wheel remains 95d2671"
+    "remote_ci": "Both PR60 checks passed on 4f3a2d3; current collateral envelope checks pending",
+    "build": "Immutable release 4f3a2d3 staged and verified on existing worker"
   },
   "current_code_revision": {
-    "base_commit": "a70e875c5e05e6cb29efae4a504dab5d85f5264d",
-    "working_tree": "main",
-    "integrated_commit": "29c777e5a7932dabcdd64190bfacb77148725196"
+    "working_tree": "codex/plain-cash-receipts",
+    "release_commit": "4f3a2d3",
+    "review_pull_request": 60
   },
   "current_mapping_version": {
     "as_of": "2026-09-28",
@@ -188,11 +188,10 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Verify first actual order lifecycle under existing one-share one-attempt authority",
-    "Complete normal repeated live-stage acceptance and extended continuous operation",
-    "Expand validated mapping scope after initial launch"
+    "Verify sustained continuous canary and dashboard activity",
+    "Expand validated market scope and sizing only under corresponding authorization"
   ],
-  "updated_at": "2026-10-06T21:53:22.136665+00:00",
+  "updated_at": "2026-10-16T19:44:53.939924+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1447,8 +1446,8 @@
     "shadow_default": true,
     "explicit_execution_flag": "--execute",
     "initial_markets": [
-      "318",
-      "319"
+      "209",
+      "210"
     ],
     "one_whole_share_first_attempt": true,
     "fresh_rule_validation": true,
@@ -1474,9 +1473,9 @@
     },
     "restoration_verified": false,
     "bootstrap_priority_fix": "passed",
-    "first_live_stage": "active_bounded_waiting",
+    "first_live_stage": "completed_confirmed_fill",
     "live_command": "f7823391-20d4-4aca-99e9-123c46d319f3",
-    "live_order_result": "not_yet_verified",
+    "live_order_result": "one_share_filled_reconciled",
     "operating_feed_scope": "explicitly selected first-order markets",
     "full_catalog_collector_retained": true,
     "remote_live_result": {
@@ -1592,11 +1591,11 @@
       "confirmed_fill_then_next_order_restart_tests": "passed",
       "unknown_never_replaced_test": "passed",
       "connected_acceptance": true,
-      "live_order_lifecycle_verified": false,
+      "live_order_lifecycle_verified": true,
       "continuous_operation_verified": false,
       "full_local_gate": true,
       "review_pull_request": 54,
-      "candidate_release": "95d2671c7e4b77ec4c4b453d8cd5961e72d23d5d",
+      "candidate_release": "4f3a2d3",
       "installed_wheel_verified": true,
       "remote_ci_passed": true,
       "worker_staging": "passed",
@@ -1679,7 +1678,7 @@
     }
   },
   "launch_completion": {
-    "status": "canary_attempt_unresolved_continuous_disabled",
+    "status": "fresh_startup_blocked_collateral_envelope_update_pending",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1692,10 +1691,10 @@
     "risk_caps_changed": false,
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
     "connected_candidate_validated": true,
-    "real_order_lifecycle_verified": false,
+    "real_order_lifecycle_verified": true,
     "continuous_live_enabled": false,
-    "tests_passed": 2316,
-    "release": "dfd9c90f2610359992b432f1d203466133fc1fdd",
+    "tests_passed": 2366,
+    "release": "4f3a2d3",
     "shadow_acceptance": {
       "command": "a17976c1-26b1-446d-8060-7e32a33e5d33",
       "account_checks": 12,
@@ -1765,17 +1764,49 @@
       "fill_price": "0.785",
       "receipt_recovery_command": "d1e34bd3-3487-431c-b2cb-e2226664f2bc",
       "confirmed_failure": "receipt parser rejected non-null zero-relationship ALL economics",
-      "account_reconciled": false,
-      "local_lifecycle_recovered": true
+      "account_reconciled": true,
+      "local_lifecycle_recovered": true,
+      "proof_scope": "linked_one_side_purchase_budget"
     },
     "receipt_fix": {
-      "status": "final_local_gate_passed_deployment_pending",
+      "status": "deployed_lifecycle_and_linked_account_proof_passed",
       "tests_passed": 2361,
       "coverage_percent": "95.08",
       "order_terminal_metadata_supported": true,
       "exact_millisecond_expiry_supported": true,
       "trade_binary_outcome_labels_supported": true,
       "rounded_display_exact_ledger_supported": true
+    },
+    "continuous_canary": {
+      "scope": [
+        "209",
+        "210"
+      ],
+      "requested_quantity": 1,
+      "risk_caps_changed": false,
+      "hard_freshness_ms": 5000,
+      "unit": "susqali-trading.service",
+      "journal": "/var/lib/susqali/trading/account.sqlite3",
+      "initial_enable_command": "c99a7638-07c7-42b6-a5c3-89cb497161fe",
+      "cancelled_order_id": 18593020,
+      "cancelled_order_fills": 0,
+      "recovery_command": "fb981370-a57a-4326-98d7-5b387ab06171",
+      "linked_account_fresh": true,
+      "exact_cash": "99999.215",
+      "unknown_operational_orders": 0,
+      "staging_command": "5cc97856-d821-49de-b74a-3d846e3317db",
+      "extended_soak_verified": false
+    },
+    "current_account_proof_fresh": false,
+    "oct16_preflight": {
+      "worker_command": "397f7cc4-d2c2-4b81-8f08-c045a54917ff",
+      "startup_command": "eca815d7-0a3b-4afa-a55c-3f739ba74eb0",
+      "diagnostic_command": "547e255d-450e-42e5-a837-fe0cb34a31d2",
+      "failure": "collateral_fields_invalid",
+      "current_schema": "data plus availableAdvance",
+      "available_advance": "0",
+      "trading_active": false,
+      "risk_caps_changed": false
     }
   }
 }

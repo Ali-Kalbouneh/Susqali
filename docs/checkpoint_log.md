@@ -3407,3 +3407,16 @@ cancellation acknowledgement caused recovery to remain UNKNOWN because our DTO
 discarded the engine's explicit UserRequested terminal reason. Stop continuous
 service during diagnosis; retain all holds/journal. Apply D119 with positive,
 unknown-reason, missing-quantity and conflicting-fill replay regressions.
+
+
+## MICRO-LAUNCH-05 — Resume interrupted continuous canary (2026-10-16)
+
+Renewed AWS access using the Ali browser profile. Worker state check
+397f7cc4-d2c2-4b81-8f08-c045a54917ff confirms trading inactive, dashboard/web
+active, no HALT markers, retained one-share filled position and zero open orders.
+Release 4f3a2d3 remains installed; both CI runs passed and PR60 remains open.
+Fresh startup eca815d7-0a3b-4afa-a55c-3f739ba74eb0 failed closed. Sanitized
+diagnostic 547e255d-450e-42e5-a837-fe0cb34a31d2 identifies collateral_fields_invalid.
+Current scoped collateral response is data=[] plus availableAdvance=0; refreshed
+official docs confirm the new envelope. Apply D120, preserving cash-only spending.
+Trading remains stopped pending fresh account proof and corrected deployment.

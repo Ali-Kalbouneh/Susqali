@@ -1634,3 +1634,15 @@ and conflicting terminal fill counts remain unresolved. Existing cancellation
 receipts, expiry witnesses, full-fill priority and account proof remain required
 where applicable. Legacy durable witnesses retain their original representation.
 No order creation retry or automatic replacement of unidentified UNKNOWN orders.
+
+
+## D120 — Accept documented unused lending-capacity envelope without spending it (2026-10-16)
+
+Fresh startup failed because the collateral endpoint now returns data plus
+availableAdvance (actual scoped response: empty components and zero capacity).
+Refreshed official /api/v1/docs confirms a required nonnegative availableAdvance
+total alongside unchanged collateral rows. Accept the legacy and current envelope,
+validate the new decimal, and retain only outstanding component advances for
+the existing linked cash-only ledger. Available lending capacity grants no cash,
+extra buying power, netting or execution authority. Invalid capacity and unknown
+fields remain fail-closed. This is an API contract update, not a risk-limit change.

@@ -138,8 +138,16 @@ def parse_economic(raw: bytes, tournament_id: str) -> EconomicPage:
 
 def parse_collateral(raw: bytes, tournament_id: str) -> tuple[tuple[str, Decimal], ...]:
     root = _obj(_load(raw))
-    if set(root) != {"data"} or not isinstance(root["data"], list) or len(root["data"]) > 10000:
+    if (
+        set(root) not in ({"data"}, {"data", "availableAdvance"})
+        or not isinstance(root["data"], list)
+        or len(root["data"]) > 10000
+    ):
         raise SusqContractError("collateral_fields_invalid")
+    if "availableAdvance" in root:
+        # Unused lending capacity is not cash or an outstanding advance.
+        # Validate the current envelope without granting extra buying power.
+        _decimal(root["availableAdvance"], nonnegative=True)
     components = []
     for value in root["data"]:
         row = _obj(value)
