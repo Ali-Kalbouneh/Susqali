@@ -3445,3 +3445,29 @@ The authenticated mint response retains its five fields but now points to the
 venue's realtime.thesuper.market host; official documentation confirms custom
 realtime hosts. Apply D121 exact-host allowlist update. Focused 26 tests pass;
 full gate running. Trading remains paused while the connection fix is verified.
+
+
+Final connection-fix gate PASS: 2,380 tests (51.83s), 95.09% coverage and all
+static/config/mapping/secret/replay checks. Both CI runs PASS on 014a42c.
+Immutable staging cac563d9-aa63-46a8-87fe-86b476cfb6b7 verified pinned installation
+and replay. Connected shadow 6fc7e5ff-ed9f-41b1-86ff-54ae9cf6364a PASS: three
+account checks, two evaluations, no attempts, reconciled orders.
+
+Resume 55768b3a-d67b-4b0e-a277-1b6ccb110e06 enabled final release 014a42c.
+Live progress 72659fcf-9ba9-4529-8efd-505ae61828e7 confirms automatic one-share
+NO fill 43611068 at 0.795, subsequent fresh linked purchase proof with exact cash
+99998.420 and two held shares, then next automatic order 43612449. This verifies
+the actual repeated loop, not only a process start. Zero process restarts; fresh
+dashboard render and no reader errors. Pending new orders retain their holds
+until normal scoped recovery. Existing risk caps and source age gates unchanged.
+
+## MACRO-LAUNCH-CANARY-01 — Continuous one-share contest execution operational
+
+PASS WITH LIMITATIONS: actual placement/fill/cancellation recovery, exact linked
+BUY-account accounting, fresh reference/execution decision gates, durable repeated
+execution, supervised deployment and authenticated dashboard are connected.
+Owner dashboard review requested; independent work continues under the existing
+explicit continuous canary authority. This does not authorize larger sizing,
+external-venue execution, all-market scope, sales/netting/settlements or claim an
+extended operational soak. Historical unidentified request remains archived
+unchanged under D116, not reclassified. No support contact sent.

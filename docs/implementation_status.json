@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Observe resumed continuous one-share contest canary",
+  "active_workstream": "Continuous one-share contest canary operating; observe sustained behavior",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -81,7 +81,8 @@
     "MICRO-OPS-TRADING-SUPERVISION",
     "MICRO-OPS-DASHBOARD-01",
     "MICRO-LAUNCH-03",
-    "MICRO-LAUNCH-04"
+    "MICRO-LAUNCH-04",
+    "MICRO-LAUNCH-05"
   ],
   "completed_macro_checkpoints": [
     {
@@ -118,28 +119,35 @@
       "id": "MACRO-DATA-02",
       "automated_status": "PASS_WITH_LIMITATIONS",
       "review_status": "REVIEWED_ACCEPTED_WITH_LIMITATIONS"
+    },
+    {
+      "id": "MACRO-LAUNCH-CANARY-01",
+      "automated_status": "PASS_WITH_LIMITATIONS",
+      "review_status": "OWNER_DASHBOARD_REVIEW_REQUESTED",
+      "scope": "existing two-market one-share contest canary; no limit increase or extended soak acceptance"
     }
   ],
-  "pending_user_reviews": [],
+  "pending_user_reviews": [
+    "MACRO-LAUNCH-CANARY-01: owner dashboard inspection requested; existing continuous authority unchanged"
+  ],
   "blocked_safety_gates": [
-    "normal_repeated_live_orders",
-    "public_network_services",
+    "normal_live_limit_increase",
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2373,
+    "tests_passed": 2380,
     "coverage_percent": "95.09",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-LAUNCH-05 full local gate",
+    "checkpoint": "MICRO-LAUNCH-05 final full gate and connected repeated execution",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 244,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both CI runs passed on e78036d; runtime source/config identical to staged 6bedf32",
-    "build": "Immutable release 6bedf32 manifest, pinned install, shadow configuration and frozen replay verified"
+    "remote_ci": "Both CI checks passed on functional release 014a42c; final records-only commit pending",
+    "build": "Immutable 014a42c verified on worker; connected shadow run passed"
   },
   "current_code_revision": {
     "working_tree": "codex/plain-cash-receipts",
-    "release_commit": "6bedf32",
+    "release_commit": "014a42c",
     "review_pull_request": 60
   },
   "current_mapping_version": {
@@ -188,10 +196,10 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Verify sustained continuous canary and dashboard activity",
-    "Expand validated market scope and sizing only under corresponding authorization"
+    "Monitor continuous canary fill/recovery quality and bounded session rollover",
+    "Expand market scope or sizing only after appropriate acceptance and authorization"
   ],
-  "updated_at": "2026-10-16T19:48:56.472555+00:00",
+  "updated_at": "2026-10-16T19:58:00.349380+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1456,7 +1464,7 @@
     "cleanup_on_session_exit": true,
     "fractional_execution_recovery": true,
     "remote_shadow_acceptance": true,
-    "live_orders_sent": 0,
+    "live_orders_sent": 4,
     "full_traded_portfolio_loop": true,
     "full_local_gate": "passed",
     "review_pull_request": 52,
@@ -1592,10 +1600,10 @@
       "unknown_never_replaced_test": "passed",
       "connected_acceptance": true,
       "live_order_lifecycle_verified": true,
-      "continuous_operation_verified": false,
+      "continuous_operation_verified": true,
       "full_local_gate": true,
       "review_pull_request": 54,
-      "candidate_release": "6bedf32",
+      "candidate_release": "014a42c",
       "installed_wheel_verified": true,
       "remote_ci_passed": true,
       "worker_staging": "passed",
@@ -1623,8 +1631,9 @@
         "account_snapshots": 5,
         "active": true
       },
-      "supervision_active": false,
-      "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc"
+      "supervision_active": true,
+      "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc",
+      "continuous_operation_verification_scope": "initial automated fill, fresh linked account proof and subsequent order; extended soak pending"
     },
     "full_traded_portfolio_loop_accepted_live": false
   },
@@ -1676,10 +1685,10 @@
       "public_https_checks": "PASS: certificate, anonymous 401, owner/viewer 200, role spoof and viewer/origin/token stop denial",
       "real_halt_invoked_for_testing": false
     },
-    "reader_release": "6bedf32"
+    "reader_release": "014a42c"
   },
   "launch_completion": {
-    "status": "continuous_startup_validation_failed_diagnosing",
+    "status": "continuous_one_share_canary_live_automated_fill_and_next_order_verified",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1693,9 +1702,9 @@
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
     "connected_candidate_validated": true,
     "real_order_lifecycle_verified": true,
-    "continuous_live_enabled": false,
-    "tests_passed": 2373,
-    "release": "6bedf32",
+    "continuous_live_enabled": true,
+    "tests_passed": 2380,
+    "release": "014a42c",
     "shadow_acceptance": {
       "command": "a17976c1-26b1-446d-8060-7e32a33e5d33",
       "account_checks": 12,
@@ -1795,17 +1804,24 @@
       "recovery_command": "fb981370-a57a-4326-98d7-5b387ab06171",
       "linked_account_fresh": true,
       "exact_cash": "99999.215",
-      "unknown_operational_orders": 0,
-      "staging_command": "4f215290-8200-4187-8ea0-00c218a3a82e",
+      "staging_command": "cac563d9-aa63-46a8-87fe-86b476cfb6b7",
       "extended_soak_verified": false,
-      "release": "6bedf32",
+      "release": "014a42c",
       "fresh_account_command": "9190b29e-f4e0-458a-a362-3ec9bc222930",
-      "resume_command": "43b94494-1137-46bb-bc77-37a933f27337",
-      "progress_command": "6376cee6-c52a-4dd1-b5ca-6cf59b563f86",
+      "resume_command": "55768b3a-d67b-4b0e-a277-1b6ccb110e06",
+      "progress_command": "72659fcf-9ba9-4529-8efd-505ae61828e7",
       "dashboard_errors": [],
-      "service_active": false,
+      "service_active": true,
       "process_restarts": 0,
-      "initial_observation_failed": true
+      "initial_observation_failed": false,
+      "shadow_command": "6fc7e5ff-ed9f-41b1-86ff-54ae9cf6364a",
+      "automated_filled_order": 43611068,
+      "automated_fill_quantity": 1,
+      "automated_fill_price": "0.795",
+      "next_order_id": 43612449,
+      "latest_verified_cash": "99998.420",
+      "latest_verified_position_quantity": "2",
+      "automated_fill_then_next_order_verified": true
     },
     "current_account_proof_fresh": true,
     "oct16_preflight": {
@@ -1817,7 +1833,9 @@
       "available_advance": "0",
       "trading_active": true,
       "risk_caps_changed": false,
-      "failure_resolved": true
-    }
+      "failure_resolved": true,
+      "realtime_host_failure_resolved": true
+    },
+    "normal_live_limit_increase_authorized": false
   }
 }
