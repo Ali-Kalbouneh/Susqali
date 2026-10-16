@@ -95,11 +95,13 @@ class ReadOrder:
     created_at: datetime
     expires_at: datetime | None
     tournament_id: str | None
+    terminal_reason: str | None = None
+    terminal_filled: Decimal | None = None
 
 
 def _order(value: object) -> ReadOrder:
     item = _obj(value)
-    if set(item) != {
+    required = {
         "id",
         "exchangeId",
         "side",
@@ -110,11 +112,29 @@ def _order(value: object) -> ReadOrder:
         "createdAt",
         "expirationDate",
         "tournamentId",
-    }:
+    }
+    # Old durable witnesses omit the added terminal metadata. Current live
+    # responses include both fields; retain explicit terminal evidence for
+    # scoped recovery, which still requires complete authoritative fills.
+    if set(item) not in (required, required | {"quantityFilled", "terminalReasonCode"}):
         raise SusqContractError("invalid_order_fields")
     quantity = _decimal(item["quantity"], nonnegative=True)
     if quantity == 0 or type(item["open"]) is not bool or item["action"] not in ("buy", "sell"):
         raise SusqContractError("invalid_order_state")
+    filled = None
+    reason = None
+    if "quantityFilled" in item:
+        filled = _optional_decimal(item["quantityFilled"], nonnegative=True)
+        reason = item["terminalReasonCode"]
+        if (
+            (filled is not None and filled > quantity)
+            or (
+                reason is not None
+                and (not isinstance(reason, str) or not reason or len(reason) > 256)
+            )
+            or (item["open"] and (filled is not None or reason is not None))
+        ):
+            raise SusqContractError("invalid_order_terminal_metadata")
     scope = item["tournamentId"]
     if scope is not None and (
         not isinstance(scope, str)
@@ -132,6 +152,8 @@ def _order(value: object) -> ReadOrder:
         _time(item["createdAt"]),
         _time(item["expirationDate"]) if item["expirationDate"] is not None else None,
         scope,
+        str(reason) if reason is not None else None,
+        filled if reason is not None else None,
     )
 
 

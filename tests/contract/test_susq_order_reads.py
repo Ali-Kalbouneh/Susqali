@@ -288,3 +288,32 @@ def test_invalid_scope_cannot_read_order() -> None:
     with pytest.raises(SusqContractError):
         read_order_witness(reader, order_id=1, tournament_id="invalid")
     assert reader.details == reader.page_reads == 0
+
+
+def test_current_order_terminal_metadata_preserves_legacy_normalized_witness() -> None:
+    legacy = detail()
+    legacy.update(open=False, quantity=3)
+    current = dict(legacy, terminalReasonCode=None, quantityFilled=3)
+    expected = parse_order_detail(wire(legacy), order_id=1, tournament_id=UUID)
+    assert parse_order_detail(wire(current), order_id=1, tournament_id=UUID) == expected
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"quantityFilled": -1},
+        {"quantityFilled": 4},
+        {"quantityFilled": True},
+        {"terminalReasonCode": 7},
+        {"terminalReasonCode": ""},
+        {"open": True, "quantityFilled": 1},
+        {"open": True, "quantityFilled": None, "terminalReasonCode": "Expired"},
+    ],
+)
+def test_current_order_terminal_metadata_rejects_inconsistent_values(
+    changes: dict[str, Any],
+) -> None:
+    row = dict(detail(), open=False, quantity=3, terminalReasonCode=None, quantityFilled=3)
+    row.update(changes)
+    with pytest.raises(SusqContractError):
+        parse_order_detail(wire(row), order_id=1, tournament_id=UUID)

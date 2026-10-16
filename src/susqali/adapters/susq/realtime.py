@@ -45,7 +45,10 @@ class RealtimeSession:
             if (
                 url.scheme != "https"
                 or url.hostname is None
-                or re.fullmatch(r"[a-z0-9-]+\.supabase\.co", url.hostname) is None
+                or (
+                    re.fullmatch(r"[a-z0-9-]+\.supabase\.co", url.hostname) is None
+                    and url.hostname != "realtime.thesuper.market"
+                )
                 or url.username is not None
                 or url.password is not None
                 or url.port is not None

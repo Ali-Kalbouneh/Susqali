@@ -126,7 +126,7 @@ def reference_candidate(
         mapping_hash,
         model_hash,
         Decimal("0.01"),
-        at + timedelta(seconds=60),
+        (at + timedelta(seconds=60)).replace(microsecond=at.microsecond // 1000 * 1000),
     )
 
 

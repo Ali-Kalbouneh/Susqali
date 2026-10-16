@@ -235,3 +235,24 @@ def test_ambiguous_no_trade_cannot_be_matched_arbitrarily() -> None:
     )
     with pytest.raises(PurchaseLedgerError):
         reconstruct(entries, (replace(order(), side="no"),), fills)
+
+
+@pytest.mark.parametrize("label", ["YES", "NO"])
+@pytest.mark.parametrize("side", ["yes", "no"])
+def test_trade_outcome_label_does_not_override_signed_fill_side(label: str, side: str) -> None:
+    quantity = Decimal(3) if side == "yes" else Decimal(-3)
+    ledger = reconstruct_purchases(
+        (seed(), replace(trade(), settlement_option=label, quantity=quantity)),
+        (replace(order(), side=side),),
+        (replace(fill(), side=side, signed_quantity=quantity),),
+        tournament_id=TID,
+        observed_at=OBSERVED,
+    )
+    cost = Decimal("1.26") if side == "yes" else Decimal("1.74")
+    assert ledger.balance == Decimal(100) - cost
+    assert ledger.positions[0].side.value == side and ledger.positions[0].cost_basis == cost
+
+
+def test_unknown_trade_outcome_label_still_fails_closed() -> None:
+    with pytest.raises(PurchaseLedgerError, match="activity_unsupported"):
+        reconstruct(entries=(seed(), replace(trade(), settlement_option="unknown")))

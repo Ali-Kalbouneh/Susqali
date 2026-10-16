@@ -3335,3 +3335,143 @@ event count unchanged in both checks. Read-only collector restored afterward.
 Both CI runs passed for the functional revision. This is diagnostic verification,
 not a live lifecycle pass or proof of the historical failure's cause.
 Approved support email remains unsent due to browser denial.
+
+
+## MICRO-LAUNCH-04 — Operator reset and confirmed receipt-parser defect
+
+2026-10-07: D116 records the user's explicit instruction to cancel support contact
+and move past the first request. Fresh complete account checks passed. Preserve
+the original UNKNOWN journal in /var/lib/susqali/operator-ignored-20261007;
+start a fresh operational journal without rewriting the original's state.
+Initial transient service had expired; launch attempt did not start a process.
+Recreated the same dashboard-controlled first-stage service and ran one canary
+on verified release 7ed2f67, keeping continuous service inactive.
+
+New one-share NO order on exchange 899 at 0.785 received a successful response
+but failed receipt ingestion. Exact original-key/payload replay recovered its
+stored 200 response: venue ID 18504332, quantityTraded=1, open=false. Actual
+plain cash ALL metadata was non-null, which our parser incorrectly rejected.
+Support that zero-relationship economics shape with exact amount checks and
+regressions. This new order has a recovered identity and confirmed engine fill;
+local lifecycle/account reconciliation and continuous launch remain pending.
+
+Receipt-fix full local gate PASS: 2,341 tests (51.74s), 95.09% coverage,
+Ruff, strict mypy, secret/config/mapping checks and frozen replay.
+
+Release 221a45c installed; successful receipt ingestion restored venue identity.
+Initial read-only lifecycle recovery stopped at invalid_order_fields. Fresh
+official Order schema and the actual detail include quantityFilled and
+terminalReasonCode, which our earlier parser omitted. Extend validation for the
+current shape while retaining old durable witnesses. Targeted 135 tests PASS;
+full gate running. No additional orders submitted during receipt/lifecycle work.
+
+Combined receipt/order-schema full gate PASS: 2,349 tests (51.55s), 95.09%
+coverage, Ruff, strict mypy, secret/config/mapping audits and frozen replay.
+Read-only connected checks confirm positions, fills, economic transactions and
+collateral parsers all accept the actual post-fill account responses.
+
+The updated order parser passed the connected witness read. Recovery then
+identified an exact 93-microsecond expiry difference: server millisecond
+truncation of the original command. All other binding fields match. Apply only
+exact millisecond-floor equivalence, preserve original command bytes, and emit
+new candidate expiries at millisecond precision. No additional venue orders.
+
+Combined final gate PASS: 2,352 tests (51.53s), 95.09% coverage, strict typing,
+lint/format, secret/config/mapping audits and frozen replay. This includes exact
+engine expiry precision handling and both near-mismatch rejection regressions.
+
+Known-order lifecycle recovery now PASS: order 18504332 FILLED, quantity one.
+Complete account reads are stable but economic proof rejected the trade's
+settlementOption=YES display label. Permit known binary labels on trade entries
+without changing signed fill, cash or cost-basis checks. Final combined gate
+PASS: 2,357 tests (52.01s), 95.09% coverage and all static/config/replay audits.
+
+Post-fill complete proof found display-only cent rounding: costBasis/summary
+0.79 and cash 99999.22 versus exact FIFO/fill cost 0.785 and ledger cash
+99999.215. Apply D118 display verification while retaining exact internal
+account state and all lifecycle/linkage requirements. Targeted 66 tests PASS.
+Final full gate PASS: 2,361 tests (51.89s), 95.08% coverage, strict typing,
+lint/format, secret/config/mapping audits and frozen replay.
+
+
+The installed 51ea833 release recovered order 18504332 as FILLED and passed
+linked purchase startup proof with exact cash 99999.215, one share and no
+unresolved operational orders (SSM 045bb7ff-e3eb-4022-8e11-1dad85335ff7).
+Under existing continuous-stage authority, migrate this reconciled journal to
+/var/lib/susqali/trading, update dashboard reader and enable continuous one-share
+canary on markets 209/210 (c99a7638-07c7-42b6-a5c3-89cb497161fe).
+
+A final freshness gate rejected one intent before HTTP. A second actual order,
+18593020, was placed at YES 0.805 and cancelled with zero fills. Its missing
+cancellation acknowledgement caused recovery to remain UNKNOWN because our DTO
+discarded the engine's explicit UserRequested terminal reason. Stop continuous
+service during diagnosis; retain all holds/journal. Apply D119 with positive,
+unknown-reason, missing-quantity and conflicting-fill replay regressions.
+
+
+## MICRO-LAUNCH-05 — Resume interrupted continuous canary (2026-10-16)
+
+Renewed AWS access using the Ali browser profile. Worker state check
+397f7cc4-d2c2-4b81-8f08-c045a54917ff confirms trading inactive, dashboard/web
+active, no HALT markers, retained one-share filled position and zero open orders.
+Release 4f3a2d3 remains installed; both CI runs passed and PR60 remains open.
+Fresh startup eca815d7-0a3b-4afa-a55c-3f739ba74eb0 failed closed. Sanitized
+diagnostic 547e255d-450e-42e5-a837-fe0cb34a31d2 identifies collateral_fields_invalid.
+Current scoped collateral response is data=[] plus availableAdvance=0; refreshed
+official docs confirm the new envelope. Apply D120, preserving cash-only spending.
+Trading remains stopped pending fresh account proof and corrected deployment.
+
+
+Full local gate PASS: 2,373 tests (51.69s), 95.09% coverage, strict typing,
+lint/format, secret/config/mapping audit and frozen replay. Both CI checks passed
+on e78036d; runtime source/config identical to installed 6bedf32. Staging command
+4f215290-8200-4187-8ea0-00c218a3a82e verified manifest, pinned wheel and replay.
+Fresh linked account startup 9190b29e-f4e0-458a-a362-3ec9bc222930 PASS: exact cash
+99999.215, one held share, all three retained intents terminal.
+Resume 43b94494-1137-46bb-bc77-37a933f27337 switched the trading and dashboard
+reader to 6bedf32. Initial progress 6376cee6-c52a-4dd1-b5ca-6cf59b563f86 shows
+active trading, fresh linked account snapshot, zero restarts and dashboard errors.
+Clock synchronized; dashboard anonymous HTTPS returns 401; root-owned helper
+sets both persistent HALT markers and stops both controllers. No new resources
+or risk-limit increase. Initial live cycles still under observation; no claim of
+extended soak, normal-size live acceptance or a new fill in this resumed run.
+
+
+Subsequent live observation a794dea9-42bc-4b43-bbd9-d80ae692342a failed startup
+with no new decisions or orders. Stop restart loop; do not infer health from an
+active process. Corrected bounded shadow diagnostic
+1677a002-5c91-4548-9721-9be2ed8a7fc0 identifies invalid_realtime_session.
+The authenticated mint response retains its five fields but now points to the
+venue's realtime.thesuper.market host; official documentation confirms custom
+realtime hosts. Apply D121 exact-host allowlist update. Focused 26 tests pass;
+full gate running. Trading remains paused while the connection fix is verified.
+
+
+Final connection-fix gate PASS: 2,380 tests (51.83s), 95.09% coverage and all
+static/config/mapping/secret/replay checks. Both CI runs PASS on 014a42c.
+Immutable staging cac563d9-aa63-46a8-87fe-86b476cfb6b7 verified pinned installation
+and replay. Connected shadow 6fc7e5ff-ed9f-41b1-86ff-54ae9cf6364a PASS: three
+account checks, two evaluations, no attempts, reconciled orders.
+
+Resume 55768b3a-d67b-4b0e-a277-1b6ccb110e06 enabled final release 014a42c.
+Live progress 72659fcf-9ba9-4529-8efd-505ae61828e7 confirms automatic one-share
+NO fill 43611068 at 0.795, subsequent fresh linked purchase proof with exact cash
+99998.420 and two held shares, then next automatic order 43612449. This verifies
+the actual repeated loop, not only a process start. Zero process restarts; fresh
+dashboard render and no reader errors. Pending new orders retain their holds
+until normal scoped recovery. Existing risk caps and source age gates unchanged.
+
+## MACRO-LAUNCH-CANARY-01 — Continuous one-share contest execution operational
+
+PASS WITH LIMITATIONS: actual placement/fill/cancellation recovery, exact linked
+BUY-account accounting, fresh reference/execution decision gates, durable repeated
+execution, supervised deployment and authenticated dashboard are connected.
+Owner dashboard review requested; independent work continues under the existing
+explicit continuous canary authority. This does not authorize larger sizing,
+external-venue execution, all-market scope, sales/netting/settlements or claim an
+extended operational soak. Historical unidentified request remains archived
+unchanged under D116, not reclassified. No support contact sent.
+
+Owner personal review received: "Dashboard looks correct." Record the canary
+review complete; this confirms the dashboard inspection and does not increase
+the existing canary limits or waive the remaining operating limitations.

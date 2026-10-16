@@ -269,6 +269,14 @@ def _witness(value: OrderReadWitness) -> dict[str, Any]:
             "createdAt": order.created_at.isoformat(),
             "expirationDate": order.expires_at.isoformat() if order.expires_at else None,
             "tournamentId": order.tournament_id,
+            **(
+                {
+                    "terminalReasonCode": order.terminal_reason,
+                    "quantityFilled": order.terminal_filled,
+                }
+                if order.terminal_reason is not None
+                else {}
+            ),
         },
         "fills": {
             "orderId": order.order_id,
@@ -356,7 +364,16 @@ def recovery_snapshot(
         or order.side != command.side.value
         or order.action != command.action.value
         or order.price != command.limit_price.decimal()
-        or order.expires_at != command.expiration_at
+        or (
+            order.expires_at != command.expiration_at
+            and (
+                command.expiration_at is None
+                or order.expires_at
+                != command.expiration_at.replace(
+                    microsecond=command.expiration_at.microsecond // 1000 * 1000
+                )
+            )
+        )
         or order.created_at < intent.prepared_at
         or order.created_at > witness.checked_at
     ):
@@ -391,6 +408,8 @@ def recovery_snapshot(
             raise IntentStoreError("intent_fill_average_mismatch")
         amount = total.copy_abs()
         executable = state.executable_quantity.units
+        if order.terminal_filled is not None and order.terminal_filled != amount:
+            raise IntentStoreError("intent_terminal_fill_conflict")
         if amount > executable:
             raise IntentStoreError("intent_fill_quantity_conflict")
         if (order.open and order.reported_quantity + amount > executable) or (
@@ -433,6 +452,13 @@ def recovery_snapshot(
             status = OrderStatus.PARTIALLY_FILLED if amount else OrderStatus.ACKNOWLEDGED
         elif amount == executable:
             status = OrderStatus.FILLED
+        elif (
+            order.terminal_reason in ("UserRequested", "SelfTradePrevented")
+            and order.terminal_filled == amount
+        ):
+            # Stable scoped engine reason plus complete matching fills proves
+            # cancellation even if the DELETE response was lost.
+            status = OrderStatus.CANCELLED
         elif intent.cancellation_receipt is not None:
             if intent.cancellation_receipt.received_at > witness.checked_at:
                 raise IntentStoreError("intent_cancellation_witness_stale")

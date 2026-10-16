@@ -1539,3 +1539,124 @@ The website screenshots and complete API histories agree: opening deposit only,
 no open orders or holdings. This does not establish the original request outcome.
 Support contact was explicitly authorized but was not sent because browser
 control was denied. No claim of venue rejection or successful live trading.
+
+
+## D116 — Operator-directed move past the original unknown request (2026-10-07)
+
+User explicitly instructed: "no dont send an email, just forget about that order,
+and move on" after the unknown-order blocker and missing receipt were explained.
+Cancel the authorized support contact. Treat this as a specific operator override
+of D114's requirement to recover the original identity before any fresh attempt.
+It is not proof of rejection, non-transmission, cancellation or reconciliation.
+Preserve the original UNKNOWN journal and evidence in a private archive; never
+rewrite it as proven unsent. Start a fresh operational journal only after checking
+the same account, complete empty order/fill histories, deposit-only transactions,
+empty positions and unchanged balance. Fresh production bootstrap still validates
+account history, mappings, data freshness, limits and kill switch before sending.
+
+The original one-share limit request expired hours earlier. Its historical
+outcome remains uncertain and is accepted as such by this operator instruction.
+Authorize one further one-share canary using verified release 7ed2f67; no
+automatic second attempt after a new uncertain outcome. Existing dashboard stop
+and continuous-trading-off state remain. Reassess before enabling continuous
+operation; this exception must not become automatic unknown-order recovery.
+
+
+## D117 — Accept plain cash economics in placement receipts (2026-10-07)
+
+The operator-authorized replacement canary filled one NO share on exchange 899
+at 0.785. Dispatcher diagnostics localized the failure to receipt ingestion.
+Exact-key, exact-payload recovery returned the stored 200 receipt with venue ID
+18504332, traded quantity one and open=false. The parser rejected non-null ALL
+execution metadata, even though this was a plain cash purchase with no collateral
+savings, advances, repayment, relationships, guaranteed floor or redemption.
+
+Accept this precise zero-relationship shape only when full notional cost,
+effective entry cost and net buying power impact equal the receipt's total cost.
+Keep nonzero relationship/collateral/redemption effects unsupported. Refresh the
+official API schema; its AllExecutionEconomics defines these fields, while the
+observed additional redemptionCredit field is allowed only as zero. Validate
+field sets and exact decimal amounts. Preserve original request binding and
+require subsequent authoritative order/fill and complete account reconciliation.
+Do not infer the archived first attempt's outcome from this new successful order.
+
+The recovered order-detail read also exposed a documented Order schema extension:
+quantityFilled and terminalReasonCode. Accept the legacy durable-witness shape
+or the current shape with both fields. Validate nonnegative closed fill quantity
+bounded by reported order size, bounded reason text, and null terminal metadata
+for open orders. Normalize to the existing core order DTO; neither redundant
+field replaces complete fill history or supplies an inferred terminal outcome.
+
+The next binding check identified only expiry precision: the engine truncated
+the original timestamp by 93 microseconds to milliseconds. Accept exact original
+expiry or its exact millisecond floor (never a general tolerance or a later
+expiry). Preserve the original command/idempotent payload on replay. New
+production candidates use millisecond expiry initially. Regression verifies exact
+truncation succeeds while one-millisecond shifts in either direction stay UNKNOWN.
+
+Complete account proof exposed one more legacy restriction: a BUY trade's
+settlementOption is the exchange outcome label (actual response YES for our
+NO-side fill), not evidence of a settlement transaction. Permit known YES/NO
+labels on trade entries only, without using them to infer fill side, cash or
+position. Retain signed authoritative fill quantities, exact notional matching,
+all economic-kind restrictions and unknown-label rejection. Deposit labels
+remain forbidden. Tests cover both labels on both fill sides and unknown labels.
+
+
+## D118 — Reconcile rounded portfolio display against an exact ledger (2026-10-07)
+
+The filled share has exact notional 0.785, but portfolio costBasis/summary report
+0.79 and tournament myBalance reports 99999.22. Official TournamentSummary
+documents myBalance rounded to two decimals. Complete fills and economic history
+prove exact cash 99999.215 and cost basis 0.785; FIFO lot and avgCost also show
+0.785. Do not weaken exact internal arithmetic or treat rounded display as an
+exact cash ledger. Match each display amount either exactly or to its explicit
+two-decimal HALF_UP representation, rejecting any other value. Portfolio summary
+may equal the sum of individually verified display cost bases. Normalize the
+observed account to independently reconstructed exact cash/cost only after all
+contract/side/quantity, completeness, stability, journal and display checks pass.
+Retain normal lifecycle proof requirements; unlinked ledger proof grants no
+submission authority. Regression uses the actual half-cent NO purchase shape
+and rejects one-cent cash, basis and summary mismatches.
+
+
+## D119 — Recover lost cancellation acknowledgement from explicit terminal evidence (2026-10-07)
+
+Continuous one-share execution submitted order 18593020. Its cancellation path
+raised uncertainty, while stable authenticated order detail proves open=false,
+terminalReasonCode=UserRequested, quantityFilled=0 and complete fills are empty.
+The old normalized order DTO discarded this engine metadata and therefore could
+not recover without a DELETE receipt. Preserve non-null terminal reasons and
+reported terminal fill quantity in scoped durable witnesses. Resolve cancellation
+only for UserRequested or SelfTradePrevented, on a closed original-bound order
+with complete stable fills exactly matching quantityFilled. Unknown/null reasons
+and conflicting terminal fill counts remain unresolved. Existing cancellation
+receipts, expiry witnesses, full-fill priority and account proof remain required
+where applicable. Legacy durable witnesses retain their original representation.
+No order creation retry or automatic replacement of unidentified UNKNOWN orders.
+
+
+## D120 — Accept documented unused lending-capacity envelope without spending it (2026-10-16)
+
+Fresh startup failed because the collateral endpoint now returns data plus
+availableAdvance (actual scoped response: empty components and zero capacity).
+Refreshed official /api/v1/docs confirms a required nonnegative availableAdvance
+total alongside unchanged collateral rows. Accept the legacy and current envelope,
+validate the new decimal, and retain only outstanding component advances for
+the existing linked cash-only ledger. Available lending capacity grants no cash,
+extra buying power, netting or execution authority. Invalid capacity and unknown
+fields remain fail-closed. This is an API contract update, not a risk-limit change.
+
+
+## D121 — Accept the venue's authenticated realtime hostname (2026-10-16)
+
+Post-deploy startup failed closed before new order activity. Bounded shadow
+diagnosis identifies invalid_realtime_session; the authenticated token endpoint
+returns the unchanged five-field session envelope but supabaseUrl now points to
+https://realtime.thesuper.market. Fresh official /api/v1/docs explicitly says
+the realtime server may not be a *.supabase.co address and must be read from
+the minted session. Allow this exact venue-controlled hostname in addition to
+the existing Supabase project host pattern, retaining HTTPS, no credentials,
+no explicit port, root path only, no query/fragment and normal token handling.
+Do not accept arbitrary destinations or hostname suffix lookalikes. Regression
+checks the current host and rejects insecure/confusable variants.

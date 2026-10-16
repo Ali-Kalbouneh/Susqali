@@ -29,6 +29,48 @@ def placement_request_digest(command: PlaceOrderCommand, *, prepared_at: datetim
     return hashlib.sha256(request.body).hexdigest()
 
 
+def _validate_plain_execution_economics(value: object, total_cost: Decimal) -> None:
+    """Accept an ordinary cash purchase, never collateral advances or redemption.
+
+    The engine may emit ALL metadata even when no relationship was used. The
+    observed optional redemptionCredit extension is supported only when zero.
+    """
+    if value is None:
+        return
+    item = _obj(value)
+    required = {
+        "fullNotionalCost",
+        "effectiveEntryCost",
+        "collateralSavings",
+        "relationshipIds",
+        "componentId",
+        "guaranteedPayoutFloorAfter",
+        "outstandingAdvanceAfter",
+        "collateralRepayment",
+        "netBuyingPowerImpact",
+    }
+    if (
+        not required <= set(item) <= required | {"redemptionCredit"}
+        or item["relationshipIds"] != []
+        or item["componentId"] is not None
+        or any(
+            _decimal(item[key], nonnegative=True) != total_cost
+            for key in ("fullNotionalCost", "effectiveEntryCost", "netBuyingPowerImpact")
+        )
+        or any(
+            _decimal(item[key], nonnegative=True) != 0
+            for key in (
+                "collateralSavings",
+                "guaranteedPayoutFloorAfter",
+                "outstandingAdvanceAfter",
+                "collateralRepayment",
+            )
+        )
+        or _decimal(item.get("redemptionCredit", 0), nonnegative=True) != 0
+    ):
+        raise SusqContractError("placement_receipt_relationship_economics_unsupported")
+
+
 def parse_placement_receipt(
     raw: bytes,
     command: PlaceOrderCommand,
@@ -77,7 +119,6 @@ def parse_placement_receipt(
         or _side(root["side"]) != command.side.value
         or _decimal(root["price"], probability=True) != command.limit_price.decimal()
         or type(root["open"]) is not bool
-        or root["all"] is not None
         or root["terminalReasonCode"] not in (None, "SelfTradePrevented")
     ):
         raise SusqContractError("placement_receipt_canonical_mismatch_or_unsupported")
@@ -87,7 +128,8 @@ def parse_placement_receipt(
     with localcontext(Context(prec=80)):
         if remaining > quantity or traded > quantity or remaining > Decimal(quantity) - traded:
             raise SusqContractError("placement_receipt_quantity_conflict")
-    _decimal(root["totalCost"], nonnegative=True)
+    total_cost = _decimal(root["totalCost"], nonnegative=True)
+    _validate_plain_execution_economics(root["all"], total_cost)
     if root["fillPrice"] is not None:
         _decimal(root["fillPrice"], probability=True)
     if (

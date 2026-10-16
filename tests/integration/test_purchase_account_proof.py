@@ -262,3 +262,47 @@ def test_corrupt_purchase_state_cannot_be_replaced(tmp_path: Path) -> None:
     with pytest.raises(StateStoreError):
         probe_account(Purchases(), economic=True, purchase_store=SQLiteStateStore(path))
     assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("fault", ["", "cash", "basis", "summary"])
+def test_half_cent_display_values_preserve_exact_internal_purchase_accounting(
+    tmp_path: Path,
+    fault: str,
+) -> None:
+    class HalfCent(Purchases):
+        def get(self, endpoint: TournamentEndpoint, *args: Any, **kwargs: Any) -> PublicResponse:
+            response = super().get(endpoint, *args, **kwargs)
+            from susqali.adapters.susq.readonly import _load
+
+            data = _load(response.body)
+            assert isinstance(data, dict)
+            if endpoint is TournamentEndpoint.INFO:
+                data["myBalance"] = Decimal("99999.23" if fault == "cash" else "99999.22")
+            elif endpoint is TournamentEndpoint.POSITIONS:
+                position = data["positions"][0]
+                position.update(
+                    quantity=-1,
+                    avgCost=Decimal(".785"),
+                    costBasis=Decimal(".80" if fault == "basis" else ".79"),
+                )
+                data["summary"]["totalCostBasis"] = Decimal(".80" if fault == "summary" else ".79")
+            elif endpoint is TournamentEndpoint.ORDERS:
+                data["data"][0].update(quantity=1, side="no", priceLimit=Decimal(".785"))
+            elif endpoint is TournamentEndpoint.FILLS:
+                data["data"][0].update(quantity=-1, side="no", price=Decimal(".785"))
+            elif endpoint is TournamentEndpoint.TRANSACTIONS:
+                for row in data["data"]:
+                    if row["event_type"] == "trade":
+                        row.update(quantity=-1, price=Decimal(".785"), settlementOption="YES")
+            return PublicResponse(response.status, exact_json(data).encode())
+
+    store = SQLiteStateStore(tmp_path / "half-cent.sqlite3")
+    proof = probe_account(HalfCent(), economic=True, purchase_store=store)
+    assert proof["purchase_ledger_verified"] is (not fault), proof["reason"]
+    saved = store.latest()
+    if not fault:
+        assert saved is not None and saved.snapshot.balance == Decimal("99999.215")
+        assert saved.snapshot.positions[0].cost_basis == Decimal(".785")
+        assert saved.snapshot.positions[0].side.value == "no"
+    else:
+        assert saved is None

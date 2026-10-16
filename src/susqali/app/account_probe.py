@@ -4,7 +4,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Literal, Protocol
 from uuid import uuid4
 
@@ -183,6 +183,14 @@ def _opening_balance_only(entries: tuple[EconomicEntry, ...], initial: Decimal) 
     )
 
 
+def _display_amount_matches(reported: Decimal, exact: Decimal) -> bool:
+    """Match exact values or the venue's two-decimal display representation."""
+    with localcontext(Context(prec=80)):
+        return reported == exact or reported == exact.quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+
+
 def probe_account(
     reader: AccountReader,
     *,
@@ -341,9 +349,34 @@ def probe_account(
                     for p in positions.positions
                 ):
                     raise PurchaseLedgerError("purchase_ledger_position_state_unsupported")
-                if positions.total_cost_basis != ledger.total_cost_basis:
+                expected_positions = {
+                    (p.exchange_id, p.market_id, p.side): p for p in ledger.positions
+                }
+                normalized_positions = []
+                for position in actual_positions:
+                    expected_position = expected_positions.get(
+                        (position.exchange_id, position.market_id, position.side)
+                    )
+                    if (
+                        expected_position is None
+                        or position.quantity != expected_position.quantity
+                        or not _display_amount_matches(
+                            position.cost_basis, expected_position.cost_basis
+                        )
+                    ):
+                        raise PurchaseLedgerError("purchase_ledger_account_mismatch")
+                    normalized_positions.append(expected_position)
+                with localcontext(Context(prec=80)):
+                    reported_total = sum((p.cost_basis for p in actual_positions), Decimal(0))
+                if not (
+                    _display_amount_matches(positions.total_cost_basis, ledger.total_cost_basis)
+                    or positions.total_cost_basis == reported_total
+                ):
                     raise PurchaseLedgerError("purchase_ledger_position_summary_mismatch")
-                observed = AccountSnapshot(observed_at, after.cash, actual_positions, ())
+                if not _display_amount_matches(after.cash, ledger.balance):
+                    raise PurchaseLedgerError("purchase_ledger_account_mismatch")
+                actual_positions = tuple(normalized_positions)
+                observed = AccountSnapshot(observed_at, ledger.balance, actual_positions, ())
                 if not reconcile_snapshots(ledger.snapshot(observed_at), observed).matches:
                     raise PurchaseLedgerError("purchase_ledger_account_mismatch")
                 prior = purchase_store.latest()
@@ -364,7 +397,7 @@ def probe_account(
                         journal_before,
                         tournament_id=before.tournament_id,
                         observed_at=observed_at,
-                        reported_balance=after.cash,
+                        reported_balance=ledger.balance,
                         reported_positions=actual_positions,
                         projection_sequence=min(
                             orders.projection_sequence, fills.projection_sequence

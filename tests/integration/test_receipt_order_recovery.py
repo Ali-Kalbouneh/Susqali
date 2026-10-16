@@ -225,3 +225,45 @@ def test_cancel_receipt_cannot_attach_before_cancel_request(tmp_path: Path) -> N
             expected_revision=pending.revision,
         )
     assert store.latest(LOCAL) == pending
+
+
+@pytest.mark.parametrize(
+    "reason,filled,expected",
+    [
+        ("UserRequested", 0, OrderStatus.CANCELLED),
+        ("UserRequested", 3, OrderStatus.CANCELLED),
+        ("SelfTradePrevented", 3, OrderStatus.CANCELLED),
+        ("Other", 3, OrderStatus.UNKNOWN),
+        ("UserRequested", None, OrderStatus.UNKNOWN),
+        ("UserRequested", 2, OrderStatus.UNKNOWN),
+    ],
+)
+def test_lost_cancel_response_recovers_only_explicit_matching_engine_terminal_evidence(
+    tmp_path: Path, reason: str, filled: int | None, expected: OrderStatus
+) -> None:
+    path = tmp_path / "lost-cancel.sqlite3"
+    store = setup(path)
+
+    class TerminalReader(WitnessReader):
+        def get_order(self, *args: Any, **kwargs: Any) -> PublicResponse:
+            result = super().get_order(*args, **kwargs)
+            import json
+
+            row = json.loads(result.body, parse_float=Decimal)
+            if not kwargs.get("fills"):
+                row.update(terminalReasonCode=reason, quantityFilled=filled)
+            elif filled == 0:
+                row.update(data=[], totalQuantityFilled=0, avgFillPrice=None)
+            return PublicResponse(200, wire(row))
+
+    result = recover_known_order(
+        store,
+        TerminalReader(fault="closedpartial"),
+        LOCAL,
+        Identifier("recover"),
+        clock=lambda: CHECKED,
+    )
+    assert result.intent.state.status is expected
+    assert result.intent.cancellation_receipt is None
+    assert not result.account_reconciled and not result.order_submission_available
+    assert SQLiteIntentStore(path).latest(LOCAL) == result.intent
