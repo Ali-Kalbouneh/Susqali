@@ -3420,3 +3420,18 @@ diagnostic 547e255d-450e-42e5-a837-fe0cb34a31d2 identifies collateral_fields_inv
 Current scoped collateral response is data=[] plus availableAdvance=0; refreshed
 official docs confirm the new envelope. Apply D120, preserving cash-only spending.
 Trading remains stopped pending fresh account proof and corrected deployment.
+
+
+Full local gate PASS: 2,373 tests (51.69s), 95.09% coverage, strict typing,
+lint/format, secret/config/mapping audit and frozen replay. Both CI checks passed
+on e78036d; runtime source/config identical to installed 6bedf32. Staging command
+4f215290-8200-4187-8ea0-00c218a3a82e verified manifest, pinned wheel and replay.
+Fresh linked account startup 9190b29e-f4e0-458a-a362-3ec9bc222930 PASS: exact cash
+99999.215, one held share, all three retained intents terminal.
+Resume 43b94494-1137-46bb-bc77-37a933f27337 switched the trading and dashboard
+reader to 6bedf32. Initial progress 6376cee6-c52a-4dd1-b5ca-6cf59b563f86 shows
+active trading, fresh linked account snapshot, zero restarts and dashboard errors.
+Clock synchronized; dashboard anonymous HTTPS returns 401; root-owned helper
+sets both persistent HALT markers and stops both controllers. No new resources
+or risk-limit increase. Initial live cycles still under observation; no claim of
+extended soak, normal-size live acceptance or a new fill in this resumed run.

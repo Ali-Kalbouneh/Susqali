@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Validate current collateral API envelope and resume continuous one-share canary",
+  "active_workstream": "Observe resumed continuous one-share contest canary",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -127,19 +127,19 @@
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2366,
-    "coverage_percent": "95.08",
+    "tests_passed": 2373,
+    "coverage_percent": "95.09",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-LAUNCH-04 full gate plus final zero-fill cancellation regression (17 focused tests)",
+    "checkpoint": "MICRO-LAUNCH-05 full local gate",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
     "type_checked_files": 244,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both PR60 checks passed on 4f3a2d3; current collateral envelope checks pending",
-    "build": "Immutable release 4f3a2d3 staged and verified on existing worker"
+    "remote_ci": "Both CI runs passed on e78036d; runtime source/config identical to staged 6bedf32",
+    "build": "Immutable release 6bedf32 manifest, pinned install, shadow configuration and frozen replay verified"
   },
   "current_code_revision": {
     "working_tree": "codex/plain-cash-receipts",
-    "release_commit": "4f3a2d3",
+    "release_commit": "6bedf32",
     "review_pull_request": 60
   },
   "current_mapping_version": {
@@ -191,7 +191,7 @@
     "Verify sustained continuous canary and dashboard activity",
     "Expand validated market scope and sizing only under corresponding authorization"
   ],
-  "updated_at": "2026-10-16T19:44:53.939924+00:00",
+  "updated_at": "2026-10-16T19:48:56.472555+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1595,7 +1595,7 @@
       "continuous_operation_verified": false,
       "full_local_gate": true,
       "review_pull_request": 54,
-      "candidate_release": "4f3a2d3",
+      "candidate_release": "6bedf32",
       "installed_wheel_verified": true,
       "remote_ci_passed": true,
       "worker_staging": "passed",
@@ -1623,7 +1623,7 @@
         "account_snapshots": 5,
         "active": true
       },
-      "supervision_active": false,
+      "supervision_active": true,
       "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc"
     },
     "full_traded_portfolio_loop_accepted_live": false
@@ -1675,10 +1675,11 @@
       "security_group_rule": "sgr-01d2c9872dd5b9667",
       "public_https_checks": "PASS: certificate, anonymous 401, owner/viewer 200, role spoof and viewer/origin/token stop denial",
       "real_halt_invoked_for_testing": false
-    }
+    },
+    "reader_release": "6bedf32"
   },
   "launch_completion": {
-    "status": "fresh_startup_blocked_collateral_envelope_update_pending",
+    "status": "continuous_canary_active_initial_observation",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1692,9 +1693,9 @@
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
     "connected_candidate_validated": true,
     "real_order_lifecycle_verified": true,
-    "continuous_live_enabled": false,
-    "tests_passed": 2366,
-    "release": "4f3a2d3",
+    "continuous_live_enabled": true,
+    "tests_passed": 2373,
+    "release": "6bedf32",
     "shadow_acceptance": {
       "command": "a17976c1-26b1-446d-8060-7e32a33e5d33",
       "account_checks": 12,
@@ -1775,7 +1776,8 @@
       "order_terminal_metadata_supported": true,
       "exact_millisecond_expiry_supported": true,
       "trade_binary_outcome_labels_supported": true,
-      "rounded_display_exact_ledger_supported": true
+      "rounded_display_exact_ledger_supported": true,
+      "available_lending_capacity_envelope_supported": true
     },
     "continuous_canary": {
       "scope": [
@@ -1794,10 +1796,17 @@
       "linked_account_fresh": true,
       "exact_cash": "99999.215",
       "unknown_operational_orders": 0,
-      "staging_command": "5cc97856-d821-49de-b74a-3d846e3317db",
-      "extended_soak_verified": false
+      "staging_command": "4f215290-8200-4187-8ea0-00c218a3a82e",
+      "extended_soak_verified": false,
+      "release": "6bedf32",
+      "fresh_account_command": "9190b29e-f4e0-458a-a362-3ec9bc222930",
+      "resume_command": "43b94494-1137-46bb-bc77-37a933f27337",
+      "progress_command": "6376cee6-c52a-4dd1-b5ca-6cf59b563f86",
+      "dashboard_errors": [],
+      "service_active": true,
+      "process_restarts": 0
     },
-    "current_account_proof_fresh": false,
+    "current_account_proof_fresh": true,
     "oct16_preflight": {
       "worker_command": "397f7cc4-d2c2-4b81-8f08-c045a54917ff",
       "startup_command": "eca815d7-0a3b-4afa-a55c-3f739ba74eb0",
@@ -1805,8 +1814,9 @@
       "failure": "collateral_fields_invalid",
       "current_schema": "data plus availableAdvance",
       "available_advance": "0",
-      "trading_active": false,
-      "risk_caps_changed": false
+      "trading_active": true,
+      "risk_caps_changed": false,
+      "failure_resolved": true
     }
   }
 }
