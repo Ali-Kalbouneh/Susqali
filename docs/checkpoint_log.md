@@ -3435,3 +3435,13 @@ Clock synchronized; dashboard anonymous HTTPS returns 401; root-owned helper
 sets both persistent HALT markers and stops both controllers. No new resources
 or risk-limit increase. Initial live cycles still under observation; no claim of
 extended soak, normal-size live acceptance or a new fill in this resumed run.
+
+
+Subsequent live observation a794dea9-42bc-4b43-bbd9-d80ae692342a failed startup
+with no new decisions or orders. Stop restart loop; do not infer health from an
+active process. Corrected bounded shadow diagnostic
+1677a002-5c91-4548-9721-9be2ed8a7fc0 identifies invalid_realtime_session.
+The authenticated mint response retains its five fields but now points to the
+venue's realtime.thesuper.market host; official documentation confirms custom
+realtime hosts. Apply D121 exact-host allowlist update. Focused 26 tests pass;
+full gate running. Trading remains paused while the connection fix is verified.

@@ -41,6 +41,12 @@ def test_token_repr_and_private_tournament_topic() -> None:
     "field,value",
     [
         ("supabaseUrl", "https://evil.invalid"),
+        ("supabaseUrl", "https://realtime.thesuper.market.evil.invalid"),
+        ("supabaseUrl", "http://realtime.thesuper.market"),
+        ("supabaseUrl", "https://realtime.thesuper.market:443"),
+        ("supabaseUrl", "https://realtime.thesuper.market?secret=bad"),
+        ("supabaseUrl", "https://user:pass@realtime.thesuper.market"),
+        ("supabaseUrl", "https://realtime.thesuper.market/path"),
         ("supabaseUrl", "https://test.supabase.co:443"),
         ("supabaseUrl", "http://test.supabase.co"),
         ("supabaseUrl", "https://test.supabase.co?secret=bad"),
@@ -131,3 +137,14 @@ def test_token_http_boundary_has_bounded_responses_and_redacted_errors(
     with pytest.raises(SusqRealtimeError) as error:
         mint_realtime_session(ApiCredential("synthetic"))
     assert "private-" not in str(error.value) and "secret-url" not in str(error.value)
+
+
+def test_venue_realtime_domain_uses_minted_session_without_exposing_credentials() -> None:
+    raw = session_payload()
+    raw["supabaseUrl"] = "https://realtime.thesuper.market"
+    session = RealtimeSession.parse(json.dumps(raw).encode())
+    assert session.websocket_url().startswith(
+        "wss://realtime.thesuper.market/realtime/v1/websocket?"
+    )
+    assert "synthetic-jwt" not in repr(session)
+    assert "synthetic-publishable" not in repr(session)

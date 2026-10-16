@@ -1623,7 +1623,7 @@
         "account_snapshots": 5,
         "active": true
       },
-      "supervision_active": true,
+      "supervision_active": false,
       "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc"
     },
     "full_traded_portfolio_loop_accepted_live": false
@@ -1679,7 +1679,7 @@
     "reader_release": "6bedf32"
   },
   "launch_completion": {
-    "status": "continuous_canary_active_initial_observation",
+    "status": "continuous_startup_validation_failed_diagnosing",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1693,7 +1693,7 @@
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
     "connected_candidate_validated": true,
     "real_order_lifecycle_verified": true,
-    "continuous_live_enabled": true,
+    "continuous_live_enabled": false,
     "tests_passed": 2373,
     "release": "6bedf32",
     "shadow_acceptance": {
@@ -1803,8 +1803,9 @@
       "resume_command": "43b94494-1137-46bb-bc77-37a933f27337",
       "progress_command": "6376cee6-c52a-4dd1-b5ca-6cf59b563f86",
       "dashboard_errors": [],
-      "service_active": true,
-      "process_restarts": 0
+      "service_active": false,
+      "process_restarts": 0,
+      "initial_observation_failed": true
     },
     "current_account_proof_fresh": true,
     "oct16_preflight": {

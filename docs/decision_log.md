@@ -1646,3 +1646,17 @@ validate the new decimal, and retain only outstanding component advances for
 the existing linked cash-only ledger. Available lending capacity grants no cash,
 extra buying power, netting or execution authority. Invalid capacity and unknown
 fields remain fail-closed. This is an API contract update, not a risk-limit change.
+
+
+## D121 — Accept the venue's authenticated realtime hostname (2026-10-16)
+
+Post-deploy startup failed closed before new order activity. Bounded shadow
+diagnosis identifies invalid_realtime_session; the authenticated token endpoint
+returns the unchanged five-field session envelope but supabaseUrl now points to
+https://realtime.thesuper.market. Fresh official /api/v1/docs explicitly says
+the realtime server may not be a *.supabase.co address and must be read from
+the minted session. Allow this exact venue-controlled hostname in addition to
+the existing Supabase project host pattern, retaining HTTPS, no credentials,
+no explicit port, root path only, no query/fragment and normal token handling.
+Do not accept arbitrary destinations or hostname suffix lookalikes. Regression
+checks the current host and rejects insecure/confusable variants.
