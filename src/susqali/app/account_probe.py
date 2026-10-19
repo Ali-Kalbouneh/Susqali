@@ -200,7 +200,10 @@ def probe_account(
     seed_store: SQLiteStateStore | None = None,
     purchase_store: SQLiteStateStore | None = None,
     intent_store: SQLiteIntentStore | None = None,
+    allow_sales: bool = False,
 ) -> dict[str, object]:
+    if type(allow_sales) is not bool or (allow_sales and purchase_store is None):
+        raise SusqContractError("sale_reconciliation_scope_required")
     if (seed_store is not None or purchase_store is not None) and not economic:
         raise SusqContractError("seed_reconciliation_requires_economic_history")
     if seed_store is not None and purchase_store is not None:
@@ -322,6 +325,10 @@ def probe_account(
                 linked_purchase_budget_verified=False,
                 unresolved_orders=True,
             )
+        if allow_sales:
+            reconciliation["reconciliation_scope"] = (
+                "linked_cash_trades" if intent_store is not None else "closed_cash_trades"
+            )
         if stable and not collateral:
             try:
                 observed_at = datetime.now(UTC)
@@ -332,6 +339,7 @@ def probe_account(
                     tournament_id=before.tournament_id,
                     observed_at=observed_at,
                     allow_open_orders=intent_store is not None,
+                    allow_sales=allow_sales,
                 )
                 actual_positions = tuple(
                     PositionRecord(
@@ -403,6 +411,7 @@ def probe_account(
                             orders.projection_sequence, fills.projection_sequence
                         ),
                         previous_snapshot=prior.snapshot if prior is not None else None,
+                        allow_sales=allow_sales,
                     )
                     observed = budget.snapshot
                 elif prior is not None and prior.snapshot.orders:
@@ -412,9 +421,15 @@ def probe_account(
                     observed,
                     entries,
                     tournament_id=before.tournament_id,
-                    proof_scope="linked_one_side_purchase_budget"
-                    if intent_store is not None
-                    else "closed_one_side_purchases_only",
+                    proof_scope=(
+                        "linked_cash_trades" if intent_store is not None else "closed_cash_trades"
+                    )
+                    if allow_sales
+                    else (
+                        "linked_one_side_purchase_budget"
+                        if intent_store is not None
+                        else "closed_one_side_purchases_only"
+                    ),
                 )
                 if purchase_store.latest() != saved:
                     raise SusqContractError("purchase_state_recovery_conflict")
@@ -430,6 +445,12 @@ def probe_account(
                     purchase_ledger_persisted=True,
                     purchase_state_revision=saved.revision,
                     reason="purchase_ledger_verified_full_lifecycle_proof_required",
+                )
+                reconciliation.update(
+                    initial_balance=str(ledger.initial_balance),
+                    peak_equity_bound=str(ledger.peak_equity_bound),
+                    realized_pnl=str(ledger.realized_pnl),
+                    cash_trades_verified=allow_sales,
                 )
             except (PurchaseLedgerError, AccountBudgetError) as exc:
                 reconciliation["reason"] = str(exc)

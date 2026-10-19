@@ -325,6 +325,8 @@ class SQLiteStateStore:
                 "economic_history_only",
                 "closed_one_side_purchases_only",
                 "linked_one_side_purchase_budget",
+                "linked_cash_trades",
+                "closed_cash_trades",
             ):
                 raise StateStoreError("Account proof scope invalid")
             payload = history_payload(entries, tournament_id)

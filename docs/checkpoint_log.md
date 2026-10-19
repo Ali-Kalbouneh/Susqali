@@ -3475,3 +3475,36 @@ unchanged under D116, not reclassified. No support contact sent.
 Owner personal review received: "Dashboard looks correct." Record the canary
 review complete; this confirms the dashboard inspection and does not increase
 the existing canary limits or waive the remaining operating limitations.
+
+
+## MICRO-OPS-OWNER-PAUSE — Persistent stop verified (2026-10-16)
+
+D122 supersedes prior continuous launch authority. SSM
+c937da79-3786-44f9-8cb7-06b9a464d930 executed the existing dashboard halt helper.
+Verified trading inactive; both /var/lib/susqali/trading/HALT and
+/var/lib/susqali/live-ececbfe/HALT exist, mode 600 and owned by susqali.
+Dashboard and HTTPS web services remain active. Retained account journal matches
+its last snapshot: seven held shares, zero open orders. No sale/liquidation was
+performed. Both markers block service restart. Full buy/sell functionality is
+not implemented; it is the required next functional work before any resumption.
+
+## 2026-10-16 — MICRO-EXEC-BUY-SELL-01: backed exits and exact sale proof
+
+Implemented explicit SELL decisions and transport, owned-share holds, strict
+canonical receipt binding, SELL limit-price recovery, FIFO cash/cost basis and
+realized P&L proof, preserved opening/peak equity across loss/restart, schema-2
+action records with original BUY replay compatibility, and dashboard actions.
+Policy supports sales under unchanged hard caps; no live authority granted.
+
+Full scripts/check.py PASS: 2433 tests, 95.06% branch-inclusive coverage,
+247 strict type-checked files, Ruff, secret scan, config/mapping checks and saved
+replay baselines. In-process controller BUY–SELL–BUY passes across restart; YES/NO
+partial/full sale, FIFO gain/loss, oversell, converted receipts and limit violations
+are covered. Review confirmed older settlement research replay must reject sales
+rather than accidentally simulating another purchase.
+
+AWS pause recheck 43a4d208-196d-4259-bd5f-679ca9849a1b SUCCESS: both HALTs present,
+trading inactive, seven NO shares, zero open orders, dashboard online. No order
+endpoints called in this work. Candidate wheel, CI and connected isolated-copy
+read-only proof pending. Actual venue SELL acceptance remains unverified; owner
+review and explicit stage approval are required before a bounded live sale.

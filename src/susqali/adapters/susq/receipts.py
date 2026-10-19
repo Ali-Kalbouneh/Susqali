@@ -29,7 +29,9 @@ def placement_request_digest(command: PlaceOrderCommand, *, prepared_at: datetim
     return hashlib.sha256(request.body).hexdigest()
 
 
-def _validate_plain_execution_economics(value: object, total_cost: Decimal) -> None:
+def _validate_plain_execution_economics(
+    value: object, total_cost: Decimal, action: OrderAction
+) -> None:
     """Accept an ordinary cash purchase, never collateral advances or redemption.
 
     The engine may emit ALL metadata even when no relationship was used. The
@@ -55,8 +57,10 @@ def _validate_plain_execution_economics(value: object, total_cost: Decimal) -> N
         or item["componentId"] is not None
         or any(
             _decimal(item[key], nonnegative=True) != total_cost
-            for key in ("fullNotionalCost", "effectiveEntryCost", "netBuyingPowerImpact")
+            for key in ("fullNotionalCost", "effectiveEntryCost")
         )
+        or _decimal(item["netBuyingPowerImpact"])
+        != (total_cost if action is OrderAction.BUY else -total_cost)
         or any(
             _decimal(item[key], nonnegative=True) != 0
             for key in (
@@ -86,7 +90,7 @@ def parse_placement_receipt(
     """
     received_at, prepared_at = utc(received_at), utc(prepared_at)
     if (
-        command.action is not OrderAction.BUY
+        command.action not in (OrderAction.BUY, OrderAction.SELL)
         or command.limit_price is None
         or command.tournament_id is None
         or received_at < prepared_at
@@ -129,7 +133,7 @@ def parse_placement_receipt(
         if remaining > quantity or traded > quantity or remaining > Decimal(quantity) - traded:
             raise SusqContractError("placement_receipt_quantity_conflict")
     total_cost = _decimal(root["totalCost"], nonnegative=True)
-    _validate_plain_execution_economics(root["all"], total_cost)
+    _validate_plain_execution_economics(root["all"], total_cost, command.action)
     if root["fillPrice"] is not None:
         _decimal(root["fillPrice"], probability=True)
     if (

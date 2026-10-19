@@ -174,7 +174,7 @@ def test_production_runs_real_controller_and_durable_decisions_with_explicit_sen
     )
     sends = []
 
-    def transport(credential: Any, command: Any, authorize: Any, clock: Any) -> Any:
+    def transport(credential: Any, command: Any, authorize: Any, clock: Any, **kwargs: Any) -> Any:
         assert execute
 
         def send(request: Any) -> SubmissionResponse:

@@ -11,7 +11,7 @@ from hashlib import sha256
 from susqali.domain.arithmetic import decimal_calculation
 from susqali.domain.events import MarketDataQuote
 from susqali.domain.market_state import CanonicalMarketState
-from susqali.domain.values import Identifier, MarketKey, Price, Quantity, Venue, utc
+from susqali.domain.values import Identifier, MarketKey, Price, Quantity, Venue, fill_quantity, utc
 from susqali.research.opportunities import ContractSide as OpportunitySide
 from susqali.research.opportunities import OpportunityCandidate, OpportunityLeg, OpportunityType
 from susqali.risk.engine import (
@@ -66,6 +66,7 @@ from susqali.valuation.reference import (
 
 class FinanceReason(StrEnum):
     READY = "risk_approved_research_intent"
+    EXIT_READY = "risk_approved_position_exit"
     ACCOUNT_INVALID = "account_stale_unreconciled_or_inconsistent"
     AMBIGUOUS_MARKET = "ambiguous_market_identity"
     DISAGREEMENT = "reference_disagreement_over_limit"
@@ -86,6 +87,11 @@ class FinanceDisposition(StrEnum):
     REJECT = "reject"
     WAIT = "wait"
     PROPOSE = "propose"
+
+
+class FinancialAction(StrEnum):
+    BUY = "buy"
+    SELL = "sell"
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +125,7 @@ class FinancialDecisionRequest:
     maximum_account_age_ms: int = 5000
     kelly_fraction: Decimal = Decimal("0.25")
     maximum_reference_disagreement: Decimal = Decimal("0.1")
+    allow_position_exits: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.observation_id, Identifier) or not isinstance(
@@ -152,6 +159,8 @@ class FinancialDecisionRequest:
             raise ValueError("Mapping and valuation thresholds must be Decimals in [0, 1]")
         if type(self.account_reconciled) is not bool:
             raise ValueError("Account reconciliation must be explicit")
+        if type(self.allow_position_exits) is not bool:
+            raise ValueError("Position exit policy must be explicit")
         if self.account_as_of is not None:
             object.__setattr__(self, "account_as_of", utc(self.account_as_of))
         if (
@@ -207,6 +216,7 @@ class FinancialResearchIntent:
     risk_decision: RiskDecision
     portfolio_decision: PortfolioDecision
     opportunity: OpportunityCandidate
+    action: FinancialAction = FinancialAction.BUY
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +304,223 @@ def _reason(
         else FinanceDisposition.REJECT
     )
     return FinancialDecision(disposition, reason, timing.history, timing_decision=timing)
+
+
+def _position_exit(
+    request: FinancialDecisionRequest,
+    reference: ReferenceValuation,
+    uncertainty: UncertaintyEstimate,
+    target: MarketDataQuote,
+) -> FinancialDecision | None:
+    """Sell owned shares when executable proceeds exceed conservative hold value.
+
+    This is a reduction of actual inventory, never an opposite-side purchase.
+    Entry price does not determine whether holding still has positive value.
+    Partial exits retain the full remaining risk basis until FIFO account proof
+    establishes the actual released lots. Sale proceeds never fund another order
+    before that proof. All market, timing, portfolio and kill gates still apply.
+    """
+    assert reference.fair_probability is not None
+    choices = []
+    for side in (ContractSide.YES, ContractSide.NO):
+        owned = sum(
+            (
+                Decimal(p.quantity.units)
+                for p in request.portfolio_snapshot.positions
+                if p.market == request.market and p.side.value == side.value
+            ),
+            Decimal(0),
+        )
+        quantity = min(
+            request.requested_quantity.units, int(owned.to_integral_value(rounding=ROUND_FLOOR))
+        )
+        price = (
+            target.best_bid
+            if side is ContractSide.YES
+            else (target.best_ask.complement() if target.best_ask is not None else None)
+        )
+        depth = target.bid_size if side is ContractSide.YES else target.ask_size
+        fair = (
+            reference.fair_probability
+            if side is ContractSide.YES
+            else 1 - reference.fair_probability
+        )
+        net = (
+            (
+                price.decimal()
+                - fair
+                - request.edge_config.per_contract_cost
+                - request.edge_config.uncertainty_aversion * uncertainty.value
+            )
+            if price
+            else Decimal(0)
+        )
+        if (
+            quantity > 0
+            and price is not None
+            and depth >= quantity
+            and net > request.edge_config.minimum_edge
+        ):
+            choices.append((net, side, price, quantity))
+    if not choices:
+        return None
+    net, side, price, quantity = max(choices, key=lambda c: (c[0], c[1] is ContractSide.YES))
+    fee = request.edge_config.per_contract_cost * quantity
+    if (
+        request.risk_snapshot.free_balance < fee
+        or price.cost(Quantity(quantity)) + fee > request.risk_limits.maximum_order_notional
+    ):
+        return _reason(request, FinanceReason.ORDER_RISK_REJECTED)
+    remaining = Decimal(quantity)
+    positions = []
+    released = Decimal(0)
+    owned_basis = Decimal(0)
+    for position in request.portfolio_snapshot.positions:
+        if position.market == request.market and position.side.value == side.value:
+            owned_basis += position.cost
+            amount = min(remaining, Decimal(position.quantity.units))
+            remaining -= amount
+            left = Decimal(position.quantity.units) - amount
+            if left == 0:
+                released += position.cost
+            else:
+                # No optimistic average-cost release before exact FIFO recovery.
+                positions.append(
+                    replace(
+                        position,
+                        quantity=fill_quantity(left),
+                        additional_cost=position.cost - position.entry_price.decimal() * left,
+                    )
+                )
+        else:
+            positions.append(position)
+    assert remaining == 0
+    post = replace(
+        request.portfolio_snapshot,
+        positions=tuple(positions),
+        equity=max(Decimal(0), request.portfolio_snapshot.equity - fee),
+        session_loss=request.portfolio_snapshot.session_loss + fee,
+    )
+    markets = {p.market for p in positions}
+    scenarios = tuple(
+        replace(o, yes_markets=o.yes_markets & markets) for o in request.joint_outcomes
+    )
+    portfolio = assess_portfolio(
+        post,
+        request.portfolio_memberships,
+        request.portfolio_limits,
+        scenarios,
+        outcome_space_verified=request.outcome_space_verified,
+    )
+    if portfolio.action is not PortfolioAction.APPROVE:
+        return _reason(request, FinanceReason.PORTFOLIO_RISK_REJECTED)
+    signal = f"sell:{side.value}:{quantity}"
+    evidence = DecisionEvidence(
+        request.observation_id,
+        request.strategy_id,
+        request.market,
+        request.evaluated_at,
+        net,
+        True,
+        True,
+        True,
+        True,
+        True,
+        not request.has_conflicting_order,
+        request.execution_plan_ready,
+        signal_key=signal,
+    )
+    timing = evaluate_timing(evidence, request.decision_history, request.timing_policy)
+    if timing.reason is not TimingReason.READY or timing.intent is None:
+        return FinancialDecision(
+            FinanceDisposition.WAIT,
+            FinanceReason.TIMING_WAIT,
+            timing.history,
+            reference=reference,
+            uncertainty=uncertainty,
+            portfolio_decision=portfolio,
+            timing_decision=timing,
+        )
+    identity = Identifier(
+        "exit:"
+        + sha256(
+            (signal + request.observation_id.value + request.evaluated_at.isoformat()).encode()
+        ).hexdigest()
+    )
+    before = sum(
+        (
+            x.worst_case_loss
+            for x in request.risk_snapshot.contract_exposures
+            if x.market == request.market
+        ),
+        Decimal(0),
+    )
+    proceeds = price.cost(Quantity(quantity))
+    risk = RiskDecision(
+        identity,
+        RiskAction.APPROVE,
+        (),
+        max(Decimal(0), owned_basis - proceeds) + fee,
+        before,
+        max(Decimal(0), before - released) + fee,
+        request.risk_snapshot.free_balance,
+        request.risk_snapshot.free_balance - fee,
+    )
+    snapshots = tuple(
+        s.quote.event_id
+        for s in request.state.streams
+        if s.market == request.market and s.quote is not None
+    )
+    opportunity = OpportunityCandidate(
+        identity,
+        "reference-value-position-exit",
+        "1",
+        OpportunityType.RELATIVE_VALUE,
+        (
+            OpportunityLeg(
+                request.market,
+                Venue.SUSQ,
+                target.venue_market_id,
+                OpportunitySide(side.value),
+                price.decimal(),
+                Decimal(quantity),
+            ),
+        ),
+        net,
+        (("held_side_wins", proceeds - quantity - fee), ("held_side_loses", proceeds - fee)),
+        Decimal("0.5"),
+        Decimal("0.5"),
+        Decimal(quantity),
+        0,
+        "Any quote, holding, account or risk input changes",
+        ("Fully backed SELL only; no shorting or complementary BUY",),
+        snapshots,
+        "research",
+        request.evaluated_at,
+    )
+    intent = FinancialResearchIntent(
+        timing.intent,
+        side,
+        price,
+        Quantity(quantity),
+        ExecutionStyle.TAKER,
+        net,
+        risk,
+        portfolio,
+        opportunity,
+        FinancialAction.SELL,
+    )
+    return FinancialDecision(
+        FinanceDisposition.PROPOSE,
+        FinanceReason.EXIT_READY,
+        timing.history,
+        reference=reference,
+        uncertainty=uncertainty,
+        risk_decision=risk,
+        portfolio_decision=portfolio,
+        timing_decision=timing,
+        intent=intent,
+    )
 
 
 @decimal_calculation
@@ -392,6 +619,11 @@ def evaluate_financial_decision(request: FinancialDecisionRequest) -> FinancialD
             edges,
             timing_decision=blocked.timing_decision,
         )
+
+    if request.allow_position_exits:
+        exit_decision = _position_exit(request, reference, uncertainty, by_venue[Venue.SUSQ])
+        if exit_decision is not None:
+            return exit_decision
 
     candidates: list[_Candidate] = []
     edge_sides = tuple(side for side in (edges.yes, edges.no) if side is not None)

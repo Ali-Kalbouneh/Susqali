@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
 
@@ -27,6 +28,8 @@ class CanaryStartupCheck:
     linked_account_fresh: bool = False
     recovered_orders: int = 0
     account: StoredSnapshot | None = field(default=None, repr=False)
+    initial_balance: Decimal | None = field(default=None, repr=False)
+    peak_equity_bound: Decimal | None = field(default=None, repr=False)
     order_submission_available: bool = field(default=False, init=False)
 
     def public_summary(self) -> dict[str, object]:
@@ -41,7 +44,7 @@ class CanaryStartupCheck:
 
 
 def check_canary_startup(
-    reader: StartupReader, path: Path, *, clock: Callable[[], datetime]
+    reader: StartupReader, path: Path, *, clock: Callable[[], datetime], allow_sales: bool = False
 ) -> CanaryStartupCheck:
     """Fresh linked BUY-budget evidence is necessary, never full live authority.
 
@@ -95,10 +98,21 @@ def check_canary_startup(
             parallel=True,
             purchase_store=state,
             intent_store=intents,
+            allow_sales=allow_sales,
         )
         current = state.latest()
         if (
             result.get("linked_purchase_budget_verified") is not True
+            or (allow_sales and result.get("cash_trades_verified") is not True)
+            or (
+                allow_sales
+                and any(
+                    key not in result
+                    or not Decimal(str(result[key])).is_finite()
+                    or Decimal(str(result[key])) < 0
+                    for key in ("initial_balance", "peak_equity_bound")
+                )
+            )
             or result.get("stable_bracketed_reads") is not True
             or result.get("purchase_ledger_persisted") is not True
             or result.get("unresolved_orders") is not False
@@ -114,7 +128,12 @@ def check_canary_startup(
                 "fresh_linked_account_proof_required", recovered_orders=recovered
             )
         return CanaryStartupCheck(
-            "linked_budget_verified_other_live_gates_required", True, recovered, current
+            "linked_budget_verified_other_live_gates_required",
+            True,
+            recovered,
+            current,
+            Decimal(str(result["initial_balance"])) if "initial_balance" in result else None,
+            Decimal(str(result["peak_equity_bound"])) if "peak_equity_bound" in result else None,
         )
     except Exception:
         # Preserve all journal/account records. Neither private exceptions nor

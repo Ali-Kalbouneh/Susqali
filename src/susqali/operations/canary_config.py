@@ -34,7 +34,7 @@ class CanaryPolicy:
             "maximum_gross_exposure": str(self.cash.maximum_gross_exposure),
             "minimum_cash": str(self.cash.minimum_cash),
             "maximum_outstanding_orders": 1,
-            "buy_only": True,
+            "buy_only": not self.cash.allow_sales,
             "limit_orders_only": True,
             "allow_position_netting": False,
             "order_submission_available": False,
@@ -68,7 +68,7 @@ def load_canary_policy(path: Path = Path("config/canary.toml")) -> CanaryPolicy:
         or raw["tournament_slug"] != "midterm-elections"
         or type(raw["maximum_outstanding_orders"]) is not int
         or raw["maximum_outstanding_orders"] != 1
-        or raw["buy_only"] is not True
+        or type(raw["buy_only"]) is not bool
         or raw["limit_orders_only"] is not True
         or raw["allow_position_netting"] is not False
     ):
@@ -80,6 +80,7 @@ def load_canary_policy(path: Path = Path("config/canary.toml")) -> CanaryPolicy:
                 _decimal(raw["maximum_gross_exposure"]),
                 _decimal(raw["minimum_cash"]),
                 maximum_outstanding_orders=1,
+                allow_sales=not raw["buy_only"],
             )
         )
     except ValueError:

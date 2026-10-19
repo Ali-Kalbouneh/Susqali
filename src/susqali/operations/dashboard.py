@@ -67,7 +67,7 @@ def _account(root: Path) -> dict[str, Any]:
                 if matches
                 and reserved is not None
                 and scope
-                and scope[0] == "linked_one_side_purchase_budget"
+                and scope[0] in ("linked_one_side_purchase_budget", "linked_cash_trades")
                 else None
             )
         commands = {item.state.order_id.value: item.command for item in intents}
@@ -85,6 +85,7 @@ def _account(root: Path) -> dict[str, Any]:
                     else state.order_id.value,
                     "exchange": command.exchange_id.value if command else "unknown",
                     "side": command.side.value if command else "unknown",
+                    "action": command.action.value if command else "unknown",
                     "price": str(command.limit_price.decimal())
                     if command and command.limit_price
                     else "unknown",
@@ -148,7 +149,9 @@ def _decisions(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                 {
                     "at": inputs.evaluated_at.isoformat(),
                     "market": label,
-                    "action": decision.disposition.value,
+                    "action": decision.intent.action.value
+                    if decision.intent
+                    else decision.disposition.value,
                     "reason": decision.reason.value,
                     "fair_value": str(decision.reference.fair_probability)
                     if decision.reference and decision.reference.fair_probability is not None

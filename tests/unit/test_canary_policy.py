@@ -12,7 +12,7 @@ from susqali.operations.config import ConfigurationError
 
 def test_user_selected_caps_are_immutable_and_do_not_grant_send_authority() -> None:
     policy = load_canary_policy()
-    assert policy.cash == CashAdmissionLimits(Decimal(100), Decimal(1000), Decimal(99000), 1)
+    assert policy.cash == CashAdmissionLimits(Decimal(100), Decimal(1000), Decimal(99000), 1, True)
     summary = policy.public_summary()
     assert summary["maximum_outstanding_orders"] == 1
     assert summary["allow_position_netting"] is False
@@ -48,7 +48,7 @@ def test_policy_cannot_increase_authorized_spending(field: str, value: str) -> N
         ('tournament_slug = "midterm-elections"', 'tournament_slug = "other"'),
         ("maximum_outstanding_orders = 1", "maximum_outstanding_orders = true"),
         ("maximum_outstanding_orders = 1", "maximum_outstanding_orders = 2"),
-        ("buy_only = true", "buy_only = false"),
+        ("buy_only = false", "buy_only = 1"),
         ("limit_orders_only = true", "limit_orders_only = false"),
         ("allow_position_netting = false", "allow_position_netting = true"),
         ('maximum_order_notional = "100"', "maximum_order_notional = 100"),

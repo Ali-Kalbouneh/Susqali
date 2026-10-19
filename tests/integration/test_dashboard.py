@@ -93,6 +93,37 @@ def test_new_unknown_intent_not_hidden_by_older_account_snapshot(tmp_path: Path)
     assert account["open_count"] == 1
     assert account["orders"][0]["status"] == "unknown"
     assert Decimal(account["reserved"]) > 0
+    assert account["orders"][0]["action"] == "buy"
+
+
+def test_cash_trade_scope_and_sell_decisions_are_visible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from susqali.finance.decision import evaluate_financial_decision
+    from susqali.finance.recording import RuntimeEvaluation
+    from tests.unit.test_position_exits import exit_request
+
+    root = root_fixture(tmp_path)
+    states = SQLiteStateStore(root / "account.sqlite3")
+    prior = states.latest()
+    assert prior is not None
+    states.append_with_economic_history(
+        "sales-proof",
+        prior.snapshot,
+        (replace(seed(), amount=Decimal(100000)),),
+        tournament_id=TID,
+        proof_scope="linked_cash_trades",
+    )
+    assert _account(root)["available"] == "100000"
+    inputs = exit_request()
+    record = RuntimeEvaluation(
+        inputs, evaluate_financial_decision(inputs), 2, "b" * 64, "c" * 64, "d" * 64
+    )
+    DecisionJournal(root / "decisions-example.sqlite3", code_revision=CODE).record(record)
+    services(monkeypatch)
+    snapshot = worker_snapshot(tmp_path)
+    assert any(d["action"] == "sell" for d in snapshot["decisions"])
+    assert "o.action" in render_dashboard(snapshot)
 
 
 def test_acknowledgement_replaces_same_local_order_from_account(tmp_path: Path) -> None:

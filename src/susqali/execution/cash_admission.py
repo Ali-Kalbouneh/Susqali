@@ -27,9 +27,12 @@ class CashAdmissionLimits:
     maximum_gross_exposure: Decimal
     minimum_cash: Decimal
     maximum_outstanding_orders: int | None = None
+    allow_sales: bool = False
 
     def __post_init__(self) -> None:
         RiskLimits(self.maximum_order_notional, self.maximum_gross_exposure, self.minimum_cash)
+        if type(self.allow_sales) is not bool:
+            raise CashAdmissionError("cash_admission_sales_policy_invalid")
         if self.maximum_outstanding_orders is not None and (
             type(self.maximum_outstanding_orders) is not int
             or not 1 <= self.maximum_outstanding_orders <= 10000
@@ -59,6 +62,8 @@ def cash_hold(intent: DurableIntent) -> Decimal:
         )
     if intent.cash_admission is None or intent.command.limit_price is None:
         raise CashAdmissionError("cash_admission_prior_reservation_missing")
+    if intent.command.action is OrderAction.SELL:
+        return intent.cash_admission.fee_reserve
     with localcontext(Context(prec=80)):
         remaining = Decimal(intent.state.requested_quantity.units)
         if intent.state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
@@ -66,6 +71,17 @@ def cash_hold(intent: DurableIntent) -> Decimal:
                 intent.state.filled_quantity.units
             )
         return intent.command.limit_price.decimal() * remaining + intent.cash_admission.fee_reserve
+
+
+def share_hold(intent: DurableIntent) -> Decimal:
+    """Reserve owned shares until a sale is terminal or proven unsent."""
+    if intent.command.action is not OrderAction.SELL or intent.unsent_abandonment_verified:
+        return Decimal(0)
+    if intent.state.status in (OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.EXPIRED):
+        return Decimal(0)
+    if intent.state.status in (OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED):
+        return Decimal(intent.state.executable_quantity.units) - intent.state.filled_quantity.units
+    return Decimal(intent.state.requested_quantity.units)
 
 
 def assess_cash_admission(
@@ -86,10 +102,11 @@ def assess_cash_admission(
     """
     at = utc(at)
     if (
-        command.action is not OrderAction.BUY
+        not isinstance(limits, CashAdmissionLimits)
+        or command.action not in (OrderAction.BUY, OrderAction.SELL)
+        or (command.action is OrderAction.SELL and not limits.allow_sales)
         or command.limit_price is None
         or command.tournament_id is None
-        or not isinstance(limits, CashAdmissionLimits)
         or not isinstance(fee_reserve, Decimal)
     ):
         raise CashAdmissionError("cash_admission_command_unsupported")
@@ -104,7 +121,7 @@ def assess_cash_admission(
     )
     if expected.orders != account.snapshot.orders:
         raise CashAdmissionError("cash_admission_journal_changed")
-    if any(
+    if command.action is OrderAction.BUY and any(
         position.exchange_id == command.exchange_id
         and position.quantity > 0
         and position.side is not command.side
@@ -125,7 +142,8 @@ def assess_cash_admission(
             ):
                 raise CashAdmissionError("cash_admission_unresolved_order")
             if (
-                prior.action is not OrderAction.BUY
+                prior.action not in (OrderAction.BUY, OrderAction.SELL)
+                or (prior.action is OrderAction.SELL and not limits.allow_sales)
                 or prior.limit_price is None
                 or prior.tournament_id != command.tournament_id
             ):
@@ -162,17 +180,39 @@ def assess_cash_admission(
         ):
             raise CashAdmissionError("cash_admission_outstanding_cap")
         notional = command.limit_price.cost(command.quantity) + fee_reserve
-        after = available - notional
+        is_sale = command.action is OrderAction.SELL
+        if is_sale:
+            shares = sum(
+                (
+                    p.quantity
+                    for p in account.snapshot.positions
+                    if p.exchange_id == command.exchange_id and p.side is command.side
+                ),
+                Decimal(0),
+            )
+            committed = sum(
+                (
+                    share_hold(i)
+                    for i in intents
+                    if i.command.exchange_id == command.exchange_id
+                    and i.command.side is command.side
+                ),
+                Decimal(0),
+            )
+            if Decimal(command.quantity.units) > shares - committed:
+                raise CashAdmissionError("cash_admission_sale_not_backed")
+        debit = fee_reserve if is_sale else notional
+        after = available - debit
         gross = (
             sum((position.cost_basis for position in account.snapshot.positions), Decimal(0))
             + held
-            + notional
+            + debit
         )
-        if available < 0 or after < limits.minimum_cash:
+        if available < 0 or after < (Decimal(0) if is_sale else limits.minimum_cash):
             raise CashAdmissionError("cash_admission_insufficient_cash")
         if notional > limits.maximum_order_notional:
             raise CashAdmissionError("cash_admission_order_cap")
-        if gross > limits.maximum_gross_exposure:
+        if not is_sale and gross > limits.maximum_gross_exposure:
             raise CashAdmissionError("cash_admission_gross_cap")
         return CashAdmission(
             account.revision, account_sha256, limits, fee_reserve, notional, available, after, gross

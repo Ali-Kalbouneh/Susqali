@@ -111,7 +111,9 @@ def fixture(
     timer = Timer()
     records: list[RuntimeEvaluation] = []
 
-    def startup(reader: Any, path: Path, *, clock: Any) -> CanaryStartupCheck:
+    def startup(
+        reader: Any, path: Path, *, clock: Any, allow_sales: bool = False
+    ) -> CanaryStartupCheck:
         journal = SQLiteIntentStore(path).all()
         if any(not item.unsent_abandonment_verified for item in journal):
             return CanaryStartupCheck("fresh_linked_account_proof_required")

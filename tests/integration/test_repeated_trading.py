@@ -10,7 +10,8 @@ from susqali.adapters.public_http import PublicResponse
 from susqali.adapters.susq.account import ReadFill, ReadOrder
 from susqali.app.canary_runtime import run_first_canary_session
 from susqali.app.canary_startup import CanaryStartupCheck
-from susqali.domain.values import Identifier, Quantity
+from susqali.domain.market_state import CanonicalMarketState
+from susqali.domain.values import Identifier, Price, Quantity, Venue
 from susqali.execution.canary_plan import prepare_first_canary
 from susqali.execution.dispatch import SubmissionResponse
 from susqali.execution.intent_store import SQLiteIntentStore
@@ -29,13 +30,38 @@ from tests.unit.test_purchase_ledger import TID, seed, trade
 
 
 @pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("round_trip", [False, True])
 def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, restart: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, restart: bool, round_trip: bool
 ) -> None:
     path = tmp_path / "session.sqlite3"
     options, timer, records = fixture(path, monkeypatch, new_quotes=True)
     venue: dict[int, tuple[Any, Any]] = {}
     factory = options["candidate_factory"]
+    original_state = options["read_state"]
+
+    def read_state() -> CanonicalMarketState:
+        current = original_state()
+        assert isinstance(current, CanonicalMarketState)
+        if not round_trip or len(venue) != 1:
+            return current
+        return CanonicalMarketState(
+            tuple(
+                replace(
+                    s,
+                    quote=replace(
+                        s.quote,
+                        best_bid=Price.from_string("0.85" if s.key.venue is Venue.SUSQ else "0.1"),
+                        best_ask=Price.from_string("0.90" if s.key.venue is Venue.SUSQ else "0.2"),
+                    ),
+                )
+                if s.quote is not None
+                else s
+                for s in current.streams
+            )
+        )
+
+    options["read_state"] = read_state
 
     def one_share(account: Any, at: Any) -> Any:
         candidate = factory(account, at)
@@ -80,10 +106,13 @@ def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees
                     priceLimit=cmd.limit_price.decimal(),
                     createdAt=at.isoformat(),
                     expirationDate=cmd.expiration_at.isoformat(),
+                    action=cmd.action.value,
                 )
             return PublicResponse(200, exact_json(row).encode())
 
-    def startup(reader: Any, database: Path, *, clock: Any) -> CanaryStartupCheck:
+    def startup(
+        reader: Any, database: Path, *, clock: Any, allow_sales: bool = False
+    ) -> CanaryStartupCheck:
         store = SQLiteIntentStore(database)
         for saved in store.all():
             if saved.state.status is OrderStatus.UNKNOWN:
@@ -105,7 +134,7 @@ def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees
                     identity,
                     cmd.exchange_id,
                     "yes",
-                    "buy",
+                    cmd.action.value,
                     Decimal(1),
                     price,
                     False,
@@ -128,21 +157,37 @@ def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees
             )
             entries.append(
                 replace(
-                    trade(), event_id=f"trade:{identity}", at=at, quantity=Decimal(1), price=price
+                    trade(),
+                    event_id=f"trade:{identity}",
+                    at=at,
+                    quantity=Decimal(1),
+                    price=price,
+                    order_type=cmd.action.value.upper(),
+                    transaction_type="TRADE_" + cmd.action.value.upper(),
                 )
             )
         ledger = reconstruct_purchases(
-            tuple(entries), tuple(orders), tuple(fills), tournament_id=TID, observed_at=clock()
+            tuple(entries),
+            tuple(orders),
+            tuple(fills),
+            tournament_id=TID,
+            observed_at=clock(),
+            allow_sales=True,
         )
         account = SQLiteStateStore(database).append_with_economic_history(
             "account:" + str(timer.ticks),
             replace(ledger.snapshot(clock()), orders=tuple(s.state for s in store.all())),
             tuple(entries),
             tournament_id=TID,
-            proof_scope="linked_one_side_purchase_budget",
+            proof_scope="linked_cash_trades",
         )
         return CanaryStartupCheck(
-            "linked_budget_verified_other_live_gates_required", True, 0, account
+            "linked_budget_verified_other_live_gates_required",
+            True,
+            0,
+            account,
+            ledger.initial_balance,
+            ledger.peak_equity_bound,
         )
 
     monkeypatch.setattr("susqali.app.canary_runtime.check_canary_startup", startup)
@@ -169,6 +214,7 @@ def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees
                         totalCost=price,
                         fillPrice=price,
                         open=False,
+                        action=cmd.action.value,
                     )
                 ).encode(),
             )
@@ -197,6 +243,12 @@ def test_confirmed_fills_allow_following_orders_with_retained_positions_and_fees
     ].limit_price.decimal() - Decimal(".10")
     assert len({s.command.idempotency_key for s in SQLiteIntentStore(path).all()}) == len(venue)
     assert all(s.state.status is OrderStatus.FILLED for s in SQLiteIntentStore(path).all())
+    if round_trip:
+        assert [cmd.action.value for cmd, _ in venue.values()] == (
+            ["buy", "sell", "buy"] if restart else ["buy", "sell"]
+        )
+        assert records[1].decision.intent is not None
+        assert records[1].decision.intent.action.value == "sell"
 
 
 def test_repeated_mode_never_replaces_unknown_order_after_restart(
@@ -250,7 +302,9 @@ def test_known_open_order_is_managed_before_fresh_proof_allows_next_decision(
     calls = []
     timer.ticks = 1
 
-    def startup(reader: Any, database: Path, *, clock: Any) -> CanaryStartupCheck:
+    def startup(
+        reader: Any, database: Path, *, clock: Any, allow_sales: bool = False
+    ) -> CanaryStartupCheck:
         account = SQLiteStateStore(database).append_with_economic_history(
             f"tick:{timer.ticks}",
             replace(

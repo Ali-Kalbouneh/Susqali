@@ -134,9 +134,12 @@ def prepare_first_canary(
     ):
         raise CanaryPlanError("first_canary_execution_quote_identity_mismatch")
     with localcontext(Context(prec=80)):
-        if candidate.risk_decision.order_worst_case_loss < (
-            candidate.limit_price.cost(candidate.quantity) + fee_reserve
-        ):
+        required_loss = fee_reserve + (
+            candidate.limit_price.cost(candidate.quantity)
+            if candidate.action.value == "buy"
+            else Decimal(0)
+        )
+        if candidate.risk_decision.order_worst_case_loss < required_loss:
             raise CanaryPlanError("first_canary_fee_reserve_not_in_financial_risk")
     if provenance.decision_id != candidate.timing_intent.intent_id:
         raise CanaryPlanError("first_canary_decision_identity_mismatch")
@@ -144,7 +147,7 @@ def prepare_first_canary(
         idempotency_key,
         exchange_id,
         ContractSide(candidate.side.value),
-        OrderAction.BUY,
+        OrderAction(candidate.action.value),
         candidate.quantity,
         candidate.limit_price,
         expiration_at,

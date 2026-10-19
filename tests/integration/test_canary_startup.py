@@ -46,21 +46,25 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+@pytest.mark.parametrize("allow_sales", [False, True])
 def test_fresh_flat_startup_persists_linked_budget_but_never_grants_send_authority(
     tmp_path: Path,
+    allow_sales: bool,
 ) -> None:
     path = tmp_path / "private" / "state.sqlite3"
     reader = Reader()
-    result = check_canary_startup(reader, path, clock=now)
+    result = check_canary_startup(reader, path, clock=now, allow_sales=allow_sales)
     assert result.linked_account_fresh and result.account is not None
     assert result.account.revision == 1 and reader.order_reads == 0
     assert not result.order_submission_available
     assert "100000" not in json.dumps(result.public_summary())
     assert "100000" not in repr(result)
-    repeated = check_canary_startup(reader, path, clock=now)
+    repeated = check_canary_startup(reader, path, clock=now, allow_sales=allow_sales)
     assert repeated.linked_account_fresh and repeated.account is not None
     assert repeated.account.revision == 2
     assert path.stat().st_mode & 0o777 == 0o600
+    if allow_sales:
+        assert result.initial_balance == 100000 and result.peak_equity_bound == 100000
 
 
 def test_failed_new_proof_cannot_reuse_previous_success(tmp_path: Path) -> None:

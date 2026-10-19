@@ -28,10 +28,11 @@ def budget(monkeypatch: pytest.MonkeyPatch) -> ReadBudget:
     return result
 
 
+@pytest.mark.parametrize("sale", [False, True])
 def test_fixed_post_preserves_bytes_and_hides_credentials(
-    monkeypatch: pytest.MonkeyPatch, budget: ReadBudget
+    monkeypatch: pytest.MonkeyPatch, budget: ReadBudget, sale: bool
 ) -> None:
-    cmd = command()
+    cmd = replace(command(), action=OrderAction.SELL if sale else OrderAction.BUY)
     prepared = build_place_order_request(cmd, now=T0)
     calls: list[str] = []
 
@@ -56,7 +57,7 @@ def test_fixed_post_preserves_bytes_and_hides_credentials(
 
     monkeypatch.setattr("urllib.request.build_opener", opener)
     transport = TournamentOrderTransport(
-        ApiCredential("synthetic-order-test"), cmd, authorize, clock=lambda: T0
+        ApiCredential("synthetic-order-test"), cmd, authorize, clock=lambda: T0, allow_sales=sale
     )
     result = transport(prepared)
     assert result.status == 200 and result.body == b"{}" and calls == ["authorize", "send"]

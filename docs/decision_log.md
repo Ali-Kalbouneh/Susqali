@@ -1660,3 +1660,40 @@ the existing Supabase project host pattern, retaining HTTPS, no credentials,
 no explicit port, root path only, no query/fragment and normal token handling.
 Do not accept arbitrary destinations or hostname suffix lookalikes. Regression
 checks the current host and rejects insecure/confusable variants.
+
+
+## D122 — Owner pauses trading until full buy/sell functionality (2026-10-16)
+
+User: "pause and dont start again until the bot has full buy and sell
+functionality". This suspends all prior continuous buy-only launch authority.
+Invoke the existing root-owned halt helper; verify both persistent HALT files
+and stopped trading controller. Leave dashboard/web services online. Do not
+clear either marker, restart the buy-only runner, create new live orders, or
+liquidate existing positions during implementation. The prerequisite is complete
+buy/sell lifecycle handling, share reservations/no overselling, exact sale cash
+and cost-basis reconciliation, deterministic exit rules and meaningful round-trip
+verification. A successful purchase/fill alone is not full position management.
+Do not treat the earlier dashboard review as approval to bypass this restriction.
+# D123 — Fully backed cash sales and reference-value exits (2026-10-16)
+
+Implement the owner's requested complete buy/sell path while preserving D122's
+pause. Reuse the existing decision, admission, receipt and recovery machinery.
+Do not add an independent liquidation service or bypass risk controls.
+
+The current official [API contract](https://sig.thesuper.market/api/v1/docs)
+documents that flat, wrong-side or oversized SELL commands can become a
+complementary BUY. Require owned shares minus retained sale holds, reject
+canonicalized receipts, and reconcile the original explicit action. SELL uses
+the executable bid and must exceed reference hold value after existing costs,
+uncertainty and edge threshold. Entry price alone is not an exit signal.
+
+Reconstruct full cash-trade history with FIFO lots, exact proceeds, realized
+profit/loss, opening balance and conservative historic equity peak. No shorting,
+lending, settlement or implicit opposite-BUY netting. Preserve original BUY-only
+durable records and schema-1 decision replay. Policy now allows backed sales;
+that policy grants no live authority and does not remove the persistent HALTs.
+
+Keep the existing hard caps. Whole-share API precision leaves sub-share residuals
+unsellable through this endpoint. Local fake-venue round trips and read-only
+connected proof do not establish actual venue SELL acceptance. A bounded live
+sale requires the owner's explicit stage approval after the completed review.

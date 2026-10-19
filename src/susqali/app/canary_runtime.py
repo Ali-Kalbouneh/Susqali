@@ -199,7 +199,13 @@ async def run_first_canary_session(
             if kill_switch() is not False:
                 reason = "kill_switch_not_clear_existing_orders_require_recovery"
                 break
-            checked = await _blocking(check_canary_startup, reader, path, clock=clock)
+            checked = await _blocking(
+                check_canary_startup,
+                reader,
+                path,
+                clock=clock,
+                **({"allow_sales": True} if policy.cash.allow_sales else {}),
+            )
             checks += 1
             if monotonic() >= deadline:
                 break
@@ -260,7 +266,14 @@ async def run_first_canary_session(
                         bind_first_canary_inputs(template, checked.account, policy, at=at)
                         if market_bindings is None
                         else bind_account_financial_inputs(
-                            template, checked.account, journal, policy, market_bindings, at=at
+                            template,
+                            checked.account,
+                            journal,
+                            policy,
+                            market_bindings,
+                            at=at,
+                            initial_balance=checked.initial_balance,
+                            peak_equity_bound=checked.peak_equity_bound,
                         )
                     )
                     decision = evaluate_financial_decision(inputs)

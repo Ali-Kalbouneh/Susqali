@@ -240,7 +240,13 @@ async def run_production_bot(
             gate(saved, utc_now())
             return True
 
-        return TournamentOrderTransport(credential, plan.reserved.command, authorize, utc_now)
+        return TournamentOrderTransport(
+            credential,
+            plan.reserved.command,
+            authorize,
+            utc_now,
+            **({"allow_sales": True} if policy.cash.allow_sales else {}),
+        )
 
     async def feed(
         publish: Callable[[CanonicalMarketState], None], halt: Callable[[], None]
@@ -307,9 +313,11 @@ async def run_production_bot(
                     bound.append(c)
                 candidates = tuple(bound)
 
-            def edge(c: CanaryCandidate) -> Decimal:
+            def edge(c: CanaryCandidate) -> tuple[bool, Decimal]:
                 decision = evaluate_financial_decision(c.inputs)
-                return decision.intent.net_edge if decision.intent is not None else Decimal(-1)
+                if decision.intent is None:
+                    return False, Decimal(-1)
+                return decision.intent.action.value == "sell", decision.intent.net_edge
 
             return max(candidates, key=edge, default=None)
 
@@ -367,9 +375,21 @@ async def run_production_bot(
             )
 
     async def cleanup() -> bool:
-        await asyncio.to_thread(check_canary_startup, reader, path, clock=utc_now)
+        await asyncio.to_thread(
+            check_canary_startup,
+            reader,
+            path,
+            clock=utc_now,
+            **({"allow_sales": True} if policy.cash.allow_sales else {}),
+        )
         await asyncio.to_thread(cancel_open_orders, store.all(), utc_now())
-        checked = await asyncio.to_thread(check_canary_startup, reader, path, clock=utc_now)
+        checked = await asyncio.to_thread(
+            check_canary_startup,
+            reader,
+            path,
+            clock=utc_now,
+            **({"allow_sales": True} if policy.cash.allow_sales else {}),
+        )
         return checked.linked_account_fresh and all(
             saved.state.status
             in (

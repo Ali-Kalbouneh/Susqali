@@ -109,6 +109,8 @@ def bind_account_financial_inputs(
     bindings: MarketBindings,
     *,
     at: datetime,
+    initial_balance: Decimal | None = None,
+    peak_equity_bound: Decimal | None = None,
 ) -> FinancialDecisionRequest:
     """Use actual cash, exact costs and conservative executable liquidation marks.
 
@@ -118,6 +120,11 @@ def bind_account_financial_inputs(
     on historical equity peaks; it cannot conceal drawdown after a restart.
     """
     at = utc(at)
+    if any(
+        value is not None and (not isinstance(value, Decimal) or not value.is_finite() or value < 0)
+        for value in (initial_balance, peak_equity_bound)
+    ):
+        raise AccountFinanceError("account_finance_history_bounds_invalid")
     if not timedelta(0) <= at - account.snapshot.captured_at <= timedelta(
         seconds=5
     ) or account.snapshot.orders != tuple(i.state for i in intents):
@@ -192,8 +199,24 @@ def bind_account_financial_inputs(
             quantity += position.quantity
             exposure[market] = exposure.get(market, Decimal(0)) + position.cost_basis
         equity = available + liquidation
-        initial_equity = account.snapshot.balance + basis
-        peak_bound = max(initial_equity, account.snapshot.balance + quantity, equity)
+        initial_equity = (
+            initial_balance
+            if initial_balance is not None
+            else max(
+                account.snapshot.balance + basis,
+                inputs.portfolio_snapshot.equity + inputs.portfolio_snapshot.session_loss
+                if policy.cash.allow_sales
+                else Decimal(0),
+            )
+        )
+        historical_peak = (
+            peak_equity_bound
+            if peak_equity_bound is not None
+            else (inputs.portfolio_snapshot.peak_equity if policy.cash.allow_sales else Decimal(0))
+        )
+        peak_bound = max(
+            initial_equity, account.snapshot.balance + quantity, equity, historical_peak
+        )
         session_loss = max(Decimal(0), initial_equity - equity)
     markets = {inputs.market, *(p.market for p in positions)}
     memberships = set(inputs.portfolio_memberships)
@@ -252,4 +275,5 @@ def bind_account_financial_inputs(
         ),
         joint_outcomes=house_stress_outcomes(tuple(positions), inputs.market),
         outcome_space_verified=True,
+        allow_position_exits=policy.cash.allow_sales,
     )

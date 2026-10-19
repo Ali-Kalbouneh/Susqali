@@ -64,13 +64,16 @@ class TournamentOrderTransport:
     command: PlaceOrderCommand
     authorize: Callable[[], bool] = field(repr=False)
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC), repr=False)
+    allow_sales: bool = False
 
     def __call__(self, request: PreparedHttpRequest) -> SubmissionResponse:
         command = self.command
         if (
             not isinstance(self.credential, ApiCredential)
             or not isinstance(command, PlaceOrderCommand)
-            or command.action is not OrderAction.BUY
+            or type(self.allow_sales) is not bool
+            or command.action not in (OrderAction.BUY, OrderAction.SELL)
+            or (command.action is OrderAction.SELL and not self.allow_sales)
             or command.limit_price is None
             or command.tournament_id is None
             or re.fullmatch(

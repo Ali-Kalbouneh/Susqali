@@ -143,7 +143,7 @@ def _metadata(value: dict[str, object], code_revision: str) -> None:
         or type(value["account_revision"]) is not int
         or value["account_revision"] < 1
         or type(value["schema_version"]) is not int
-        or value["schema_version"] != 1
+        or value["schema_version"] not in (1, 2)
     ):
         raise DecisionRecordingError("decision_record_version_invalid")
     for name in ("configuration_hash", "mapping_hash", "model_hash"):
@@ -158,7 +158,7 @@ def encode_evaluation(record: RuntimeEvaluation, *, code_revision: str) -> bytes
         if type(record) is not RuntimeEvaluation:
             raise DecisionRecordingError("decision_record_type_invalid")
         payload = _canonical(
-            {"schema_version": 1, "code_revision": code_revision, **_record_fields(record)}
+            {"schema_version": 2, "code_revision": code_revision, **_record_fields(record)}
         ).encode()
         restored = decode_evaluation(payload, code_revision=code_revision)
         if restored != record:
@@ -190,9 +190,21 @@ def decode_evaluation(payload: bytes, *, code_revision: str) -> RuntimeEvaluatio
         if type(value) is not dict or set(value) != names:
             raise DecisionRecordingError("decision_record_fields_invalid")
         _metadata(value, code_revision)
-        inputs = _typed(value["inputs"], FinancialDecisionRequest)
+        legacy = value["schema_version"] == 1
+        raw_inputs = value["inputs"]
+        if legacy:
+            if type(raw_inputs) is not dict or "allow_position_exits" in raw_inputs:
+                raise DecisionRecordingError("decision_record_fields_invalid")
+            raw_inputs = dict(raw_inputs, allow_position_exits=False)
+        inputs = _typed(raw_inputs, FinancialDecisionRequest)
         decision = evaluate_financial_decision(inputs)
-        if _json(decision) != value["decision"]:
+        projected_decision = _json(decision)
+        assert isinstance(projected_decision, dict)
+        if legacy and projected_decision["intent"] is not None:
+            legacy_intent = projected_decision["intent"]
+            assert isinstance(legacy_intent, dict)
+            legacy_intent.pop("action")
+        if projected_decision != value["decision"]:
             raise DecisionRecordingError("decision_record_replay_mismatch")
         restored = RuntimeEvaluation(
             inputs,
@@ -202,10 +214,20 @@ def decode_evaluation(payload: bytes, *, code_revision: str) -> RuntimeEvaluatio
             value["mapping_hash"],
             value["model_hash"],
         )
+        projected = _record_fields(restored)
+        if legacy:
+            legacy_inputs = projected["inputs"]
+            assert isinstance(legacy_inputs, dict)
+            legacy_inputs.pop("allow_position_exits")
+            projected["decision"] = projected_decision
         if (
             payload
             != _canonical(
-                {"schema_version": 1, "code_revision": code_revision, **_record_fields(restored)}
+                {
+                    "schema_version": value["schema_version"],
+                    "code_revision": code_revision,
+                    **projected,
+                }
             ).encode()
         ):
             raise DecisionRecordingError("decision_record_encoding_noncanonical")

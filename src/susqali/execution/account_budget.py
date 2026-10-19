@@ -12,6 +12,7 @@ from susqali.adapters.susq.account import ReadFill, ReadOrder
 from susqali.adapters.susq.economic import EconomicEntry
 from susqali.adapters.susq.order_reads import OrderFillRecord, OrderReadWitness
 from susqali.domain.values import Identifier, utc
+from susqali.execution.cash_admission import share_hold
 from susqali.execution.intent_store import DurableIntent, IntentStoreError, recovery_snapshot
 from susqali.execution.orders import OrderStatus
 from susqali.execution.purchase_ledger import reconstruct_purchases
@@ -63,6 +64,7 @@ def purchase_account_budget(
     reported_positions: tuple[PositionRecord, ...],
     projection_sequence: int,
     previous_snapshot: AccountSnapshot | None = None,
+    allow_sales: bool = False,
 ) -> PurchaseAccountBudget:
     """Prove bounded single-side BUY cash and positions, then compute local holds.
 
@@ -74,7 +76,8 @@ def purchase_account_budget(
     """
     observed_at = utc(observed_at)
     if (
-        type(intents) is not tuple
+        type(allow_sales) is not bool
+        or type(intents) is not tuple
         or len(intents) > 10000
         or any(not isinstance(item, DurableIntent) for item in intents)
         or len({item.state.order_id for item in intents}) != len(intents)
@@ -108,7 +111,8 @@ def purchase_account_budget(
     for intent in intents:
         command, state = intent.command, intent.state
         if (
-            command.action is not OrderAction.BUY
+            command.action not in (OrderAction.BUY, OrderAction.SELL)
+            or (command.action is OrderAction.SELL and not allow_sales)
             or command.limit_price is None
             or command.tournament_id is None
             or command.tournament_id.value != tournament_id
@@ -138,6 +142,7 @@ def purchase_account_budget(
         tournament_id=tournament_id,
         observed_at=observed_at,
         allow_open_orders=True,
+        allow_sales=allow_sales,
     )
     observed = AccountSnapshot(observed_at, reported_balance, reported_positions, ())
     if observed.balance != ledger.balance or observed.positions != ledger.positions:
@@ -203,7 +208,11 @@ def purchase_account_budget(
             reservations.append(
                 CashReservation(
                     state.order_id,
-                    command.limit_price.decimal() * remaining
+                    (
+                        command.limit_price.decimal() * remaining
+                        if command.action is OrderAction.BUY
+                        else Decimal(0)
+                    )
                     + (
                         intent.cash_admission.fee_reserve
                         if intent.cash_admission is not None
@@ -212,6 +221,23 @@ def purchase_account_budget(
                 )
             )
         reserved = sum((hold.amount for hold in reservations), Decimal(0))
+        shares: dict[tuple[Identifier, str], Decimal] = {}
+        for intent in intents:
+            key = intent.command.exchange_id, intent.command.side.value
+            shares[key] = shares.get(key, Decimal(0)) + share_hold(intent)
+        if any(
+            amount
+            > sum(
+                (
+                    p.quantity
+                    for p in ledger.positions
+                    if p.exchange_id == key[0] and p.side.value == key[1]
+                ),
+                Decimal(0),
+            )
+            for key, amount in shares.items()
+        ):
+            raise AccountBudgetError("account_budget_shares_over_reserved")
         if reserved > ledger.balance:
             raise AccountBudgetError("account_budget_cash_over_reserved")
         return PurchaseAccountBudget(

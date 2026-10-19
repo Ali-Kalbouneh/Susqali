@@ -144,8 +144,11 @@ def _read_cash_admission(
         not in (
             {"order", "gross", "minimum"},
             {"order", "gross", "minimum", "outstanding"},
+            {"order", "gross", "minimum", "sales"},
+            {"order", "gross", "minimum", "outstanding", "sales"},
         )
         or any(not isinstance(amount, str) for amount in data["limits"].values())
+        or ("sales" in data["limits"] and data["limits"]["sales"] != "true")
         or (
             "outstanding" in data["limits"]
             and re.fullmatch(r"[1-9][0-9]{0,4}", data["limits"]["outstanding"]) is None
@@ -167,7 +170,8 @@ def _read_cash_admission(
         row is None
         or economic is None
         or scope is None
-        or scope[0] != "linked_one_side_purchase_budget"
+        or scope[0] not in ("linked_one_side_purchase_budget", "linked_cash_trades")
+        or (command.action is OrderAction.SELL and scope[0] != "linked_cash_trades")
         or hashlib.sha256(bytes(row[2])).hexdigest() != row[3]
         or row[3] != data["account_sha256"]
         or hashlib.sha256(bytes(economic[0])).hexdigest() != economic[1]
@@ -183,6 +187,7 @@ def _read_cash_admission(
         maximum_outstanding_orders=(
             int(data["limits"]["outstanding"]) if "outstanding" in data["limits"] else None
         ),
+        allow_sales=data["limits"].get("sales") == "true",
     )
     return assess_cash_admission(
         account, row[3], intents, command, limits, Decimal(data["fee_reserve"]), at=at
@@ -355,7 +360,7 @@ def recovery_snapshot(
     ) > timedelta(seconds=5):
         raise IntentStoreError("intent_witness_stale")
     if (
-        command.action is not OrderAction.BUY
+        command.action not in (OrderAction.BUY, OrderAction.SELL)
         or command.limit_price is None
         or command.tournament_id is None
         or order.tournament_id != command.tournament_id.value
@@ -397,7 +402,9 @@ def recovery_snapshot(
             ):
                 raise IntentStoreError("intent_fill_unsupported")
             effective = fill.price if fill.side == "yes" else 1 - fill.price
-            if effective > command.limit_price.decimal():
+            if (
+                command.action is OrderAction.BUY and effective > command.limit_price.decimal()
+            ) or (command.action is OrderAction.SELL and effective < command.limit_price.decimal()):
                 raise IntentStoreError("intent_fill_limit_conflict")
             fills.append(OrderFill(Identifier(str(fill.fill_id)), fill_quantity(quantity)))
             weighted += fill.signed_quantity * fill.price
@@ -961,6 +968,7 @@ class SQLiteIntentStore:
                         "order": str(limits.maximum_order_notional),
                         "gross": str(limits.maximum_gross_exposure),
                         "minimum": str(limits.minimum_cash),
+                        **({"sales": "true"} if limits.allow_sales else {}),
                         **(
                             {"outstanding": str(limits.maximum_outstanding_orders)}
                             if limits.maximum_outstanding_orders is not None

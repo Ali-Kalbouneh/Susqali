@@ -20,6 +20,9 @@ class PurchaseLedgerError(ValueError):
 class PurchaseLedger:
     balance: Decimal
     positions: tuple[PositionRecord, ...]
+    initial_balance: Decimal = Decimal(0)
+    peak_equity_bound: Decimal = Decimal(0)
+    realized_pnl: Decimal = Decimal(0)
 
     def snapshot(self, at: datetime) -> AccountSnapshot:
         return AccountSnapshot(at, self.balance, self.positions, ())
@@ -51,6 +54,7 @@ def reconstruct_purchases(
     tournament_id: str,
     observed_at: datetime,
     allow_open_orders: bool = False,
+    allow_sales: bool = False,
 ) -> PurchaseLedger:
     """Rebuild single-side purchases from complete histories supplied by the reader.
 
@@ -72,7 +76,7 @@ def reconstruct_purchases(
         or len({f.fill_id for f in fills}) != len(fills)
     ):
         raise PurchaseLedgerError("purchase_ledger_history_invalid")
-    if type(allow_open_orders) is not bool:
+    if type(allow_open_orders) is not bool or type(allow_sales) is not bool:
         raise PurchaseLedgerError("purchase_ledger_history_invalid")
     if any((o.open and not allow_open_orders) or o.tournament_id != tournament_id for o in orders):
         raise PurchaseLedgerError("purchase_ledger_open_or_foreign_order")
@@ -105,9 +109,9 @@ def reconstruct_purchases(
     trades = tuple(e for e in entries if e is not seed)
     if any(
         e.kind != "trade"
-        or e.order_type != "BUY"
+        or e.order_type not in (("BUY", "SELL") if allow_sales else ("BUY",))
         or e.amount is not None
-        or e.transaction_type not in (None, "TRADE_BUY")
+        or e.transaction_type not in (None, "TRADE_" + str(e.order_type))
         or e.exchange_id is None
         or e.market_id is None
         or e.price is None
@@ -122,17 +126,22 @@ def reconstruct_purchases(
     order_map = {o.order_id: o for o in orders}
     with localcontext(Context(prec=80)):
         balance = seed.amount
-        fingerprints: Counter[tuple[Identifier, Identifier, datetime, Decimal, Decimal]] = Counter()
+        fingerprints: Counter[tuple[Identifier, Identifier, datetime, Decimal, Decimal, str]] = (
+            Counter()
+        )
         quantities: dict[tuple[Identifier, Identifier, ContractSide], Decimal] = {}
         costs: dict[tuple[Identifier, Identifier, ContractSide], Decimal] = {}
         sides: dict[Identifier, ContractSide] = {}
         markets: dict[Identifier, Identifier] = {}
         filled_by_order: dict[int, Decimal] = {}
-        for fill in fills:
+        lots: dict[tuple[Identifier, Identifier, ContractSide], list[tuple[Decimal, Decimal]]] = {}
+        peak = balance
+        realized = Decimal(0)
+        for fill in sorted(fills, key=lambda f: (utc(f.filled_at), f.fill_id)):
             order = order_map.get(fill.order_id) if fill.order_id is not None else None
             if (
                 order is None
-                or order.action != "buy"
+                or order.action not in (("buy", "sell") if allow_sales else ("buy",))
                 or order.side != fill.side
                 or order.exchange_id != fill.exchange_id
                 or utc(fill.filled_at) < utc(order.created_at)
@@ -150,21 +159,56 @@ def reconstruct_purchases(
             ):
                 raise PurchaseLedgerError("purchase_ledger_fill_side_invalid")
             side = ContractSide.YES if quantity > 0 else ContractSide.NO
-            if fill.exchange_id in sides and sides[fill.exchange_id] is not side:
+            if (
+                fill.exchange_id in sides
+                and sides[fill.exchange_id] is not side
+                and any(key[0] == fill.exchange_id and held > 0 for key, held in quantities.items())
+            ):
                 raise PurchaseLedgerError("purchase_ledger_netting_unsupported")
             if fill.exchange_id in markets and markets[fill.exchange_id] != fill.market_id:
                 raise PurchaseLedgerError("purchase_ledger_contract_conflict")
             sides[fill.exchange_id], markets[fill.exchange_id] = side, fill.market_id
             key = fill.exchange_id, fill.market_id, side
-            cost = abs(quantity) * (price if side is ContractSide.YES else 1 - price)
-            quantities[key] = quantities.get(key, Decimal(0)) + abs(quantity)
-            costs[key] = costs.get(key, Decimal(0)) + cost
-            balance -= cost
+            amount = abs(quantity)
+            unit_price = price if side is ContractSide.YES else 1 - price
+            notional = amount * unit_price
+            if order.action == "buy":
+                quantities[key] = quantities.get(key, Decimal(0)) + amount
+                costs[key] = costs.get(key, Decimal(0)) + notional
+                lots.setdefault(key, []).append((amount, unit_price))
+                balance -= notional
+            else:
+                if quantities.get(key, Decimal(0)) < amount:
+                    raise PurchaseLedgerError("purchase_ledger_sale_not_backed")
+                remaining, released = amount, Decimal(0)
+                while remaining:
+                    lot_quantity, lot_price = lots[key][0]
+                    consumed = min(remaining, lot_quantity)
+                    released += consumed * lot_price
+                    remaining -= consumed
+                    if consumed == lot_quantity:
+                        lots[key].pop(0)
+                    else:
+                        lots[key][0] = (lot_quantity - consumed, lot_price)
+                quantities[key] -= amount
+                costs[key] -= released
+                balance += notional
+                realized += notional - released
+            if balance < 0:
+                raise PurchaseLedgerError("purchase_ledger_balance_or_fill_conflict")
+            peak = max(peak, balance + sum(quantities.values(), Decimal(0)))
             filled_by_order[order.order_id] = filled_by_order.get(order.order_id, Decimal(0)) + abs(
                 quantity
             )
             fingerprints[
-                (fill.exchange_id, fill.market_id, utc(fill.filled_at), quantity, price)
+                (
+                    fill.exchange_id,
+                    fill.market_id,
+                    utc(fill.filled_at),
+                    quantity,
+                    price,
+                    order.action,
+                )
             ] += 1
         if any(
             _number(o.reported_quantity, nonnegative=True)
@@ -180,15 +224,21 @@ def reconstruct_purchases(
                 and trade.price is not None
             )
             quantity, price = _number(trade.quantity), _number(trade.price, price=True)
-            candidates = {price, 1 - price} if quantity < 0 else {price}
-            matches = [
-                (trade.exchange_id, trade.market_id, utc(trade.at), quantity, candidate)
-                for candidate in candidates
-                if fingerprints[
-                    (trade.exchange_id, trade.market_id, utc(trade.at), quantity, candidate)
-                ]
-                > 0
-            ]
+            signs = {quantity, -quantity} if trade.order_type == "SELL" else {quantity}
+            matches = []
+            for signed in signs:
+                candidates = {price, 1 - price} if signed < 0 else {price}
+                for candidate in candidates:
+                    fingerprint = (
+                        trade.exchange_id,
+                        trade.market_id,
+                        utc(trade.at),
+                        signed,
+                        candidate,
+                        str(trade.order_type).lower(),
+                    )
+                    if fingerprints[fingerprint] > 0:
+                        matches.append(fingerprint)
             if len(matches) != 1:
                 raise PurchaseLedgerError("purchase_ledger_trade_fill_mismatch")
             fingerprints[matches[0]] -= 1
@@ -205,5 +255,7 @@ def reconstruct_purchases(
             for exchange, market, side in sorted(
                 quantities, key=lambda k: (k[0].value, k[1].value, k[2].value)
             )
+            if quantities[(exchange, market, side)] > 0
         )
-        return PurchaseLedger(balance, positions)
+        assert seed.amount is not None
+        return PurchaseLedger(balance, positions, seed.amount, peak, realized)

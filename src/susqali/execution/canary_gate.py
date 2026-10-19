@@ -84,6 +84,7 @@ def first_canary_financial_gate(
             checked.disposition is not FinanceDisposition.PROPOSE
             or candidate is None
             or candidate.side.value != command.side.value
+            or candidate.action.value != command.action.value
             or candidate.limit_price != command.limit_price
             or candidate.quantity != command.quantity
             or len(candidate.opportunity.required_legs) != 1

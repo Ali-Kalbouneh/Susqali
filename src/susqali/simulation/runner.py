@@ -72,6 +72,16 @@ class BotReplayResult:
 
     def digest(self) -> str:
         artifact = asdict(self)
+        # These recordings predate explicit trade actions. Preserve their
+        # canonical BUY-only format; sale-enabled policies have distinct hashes.
+        for decision in artifact["decisions"]:
+            financial = decision.get("financial_decision")
+            if (
+                financial is not None
+                and financial.get("intent") is not None
+                and financial["intent"]["action"] == "buy"
+            ):
+                del financial["intent"]["action"]
         # Preserve the versioned replay format for pre-admission recordings.
         # Real admission evidence remains included and changes the digest.
         for _, snapshot in artifact["snapshots"]:
@@ -111,7 +121,11 @@ def replay_policy_parameters(
     }
     return [
         {
-            **{key: value for key, value in asdict(template).items() if key not in dynamic},
+            **{
+                key: value
+                for key, value in asdict(template).items()
+                if key not in dynamic and not (key == "allow_position_exits" and value is False)
+            },
             "kill_switch_active": template.portfolio_snapshot.kill_switch_active,
         }
         for template in sorted(templates, key=lambda item: item.market.stable_key())
@@ -383,6 +397,10 @@ def run_bot_recording(
                         and decision.intent is not None
                     ):
                         intent = decision.intent
+                        if intent.action.value != "buy":
+                            raise BotSimulationError(
+                                "Legacy settlement replay cannot simulate sales"
+                            )
                         if intent.execution_style is ExecutionStyle.MAKER:
                             reason, disposition = "maker_flow_evidence_required", "wait"
                         else:

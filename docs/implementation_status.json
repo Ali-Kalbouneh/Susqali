@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "phase": 6,
-  "active_workstream": "Continuous one-share contest canary operating; observe sustained behavior",
+  "active_workstream": "Buy/sell implementation passed full local gate; stage read-only verification while owner pause remains",
   "completed_micro_checkpoints": [
     "MICRO-FOUNDATION-01",
     "MICRO-FOUNDATION-02",
@@ -127,24 +127,27 @@
       "scope": "existing two-market one-share contest canary; no limit increase or extended soak acceptance"
     }
   ],
-  "pending_user_reviews": [],
+  "pending_user_reviews": [
+    "MACRO-BUY-SELL-01 candidate review after connected read-only verification"
+  ],
   "blocked_safety_gates": [
+    "owner_pause_until_full_buy_sell_functionality",
     "normal_live_limit_increase",
     "external_venue_execution"
   ],
   "current_test_baseline": {
-    "tests_passed": 2380,
-    "coverage_percent": "95.09",
+    "tests_passed": 2433,
+    "coverage_percent": "95.06",
     "coverage_floor_percent": "95",
-    "checkpoint": "MICRO-LAUNCH-05 final full gate and connected repeated execution",
+    "checkpoint": "MICRO-EXEC-BUY-SELL-01 local full gate",
     "replay": "foundation-v1, finance-v2, bot-simulation-v1, bot-recording-v1 and research-v1; attribution reconciles settled fees/P&L; artifact process restart, publication faults, duplicate terminal fills and thin liquidation depth",
-    "type_checked_files": 244,
+    "type_checked_files": 247,
     "dependency_audit": "Both 253148f CI runs passed strict dependency audit; lockfile unchanged",
-    "remote_ci": "Both CI checks passed on functional release 014a42c; final records-only commit pending",
-    "build": "Immutable 014a42c verified on worker; connected shadow run passed"
+    "remote_ci": "Pending candidate commit",
+    "build": "Pending committed candidate wheel"
   },
   "current_code_revision": {
-    "working_tree": "codex/plain-cash-receipts",
+    "working_tree": "codex/buy-sell",
     "release_commit": "014a42c",
     "review_pull_request": 60
   },
@@ -194,10 +197,10 @@
     "Whole-market reconnect and private scoped source capture are tested locally and callable from CLI; production reference/canonical replay/archival wiring and connected acceptance remain incomplete"
   ],
   "next_independent_tasks": [
-    "Monitor continuous canary fill/recovery quality and bounded session rollover",
-    "Expand market scope or sizing only after appropriate acceptance and authorization"
+    "Verify committed candidate package and fresh account proof on isolated worker copy without submissions",
+    "Complete owner review and obtain bounded SELL canary stage approval; do not clear HALTs beforehand"
   ],
-  "updated_at": "2026-10-16T19:58:00.349380+00:00",
+  "updated_at": "2026-10-16T20:25:13.262206+00:00",
   "live_readonly_evidence": {
     "date": "2026-10-01",
     "susq_book_http_status": 200,
@@ -1629,7 +1632,7 @@
         "account_snapshots": 5,
         "active": true
       },
-      "supervision_active": true,
+      "supervision_active": false,
       "unit_sha256": "579b5f0e872559d0feeaab94721e588d78bab83dde4228427479eb2b0901d1fc",
       "continuous_operation_verification_scope": "initial automated fill, fresh linked account proof and subsequent order; extended soak pending"
     },
@@ -1686,7 +1689,7 @@
     "reader_release": "014a42c"
   },
   "launch_completion": {
-    "status": "continuous_one_share_canary_live_automated_fill_and_next_order_verified",
+    "status": "owner_paused_buy_sell_locally_verified_connected_check_pending",
     "diagnostic_command": "460609f6-cd5d-4a60-b543-3ac24ff20090",
     "current_release_decisions": 150,
     "current_release_attempts": 0,
@@ -1700,7 +1703,7 @@
     "rest_no_fill_normalization": "canonical YES at REST reader boundary",
     "connected_candidate_validated": true,
     "real_order_lifecycle_verified": true,
-    "continuous_live_enabled": true,
+    "continuous_live_enabled": false,
     "tests_passed": 2380,
     "release": "014a42c",
     "shadow_acceptance": {
@@ -1809,7 +1812,7 @@
       "resume_command": "55768b3a-d67b-4b0e-a277-1b6ccb110e06",
       "progress_command": "72659fcf-9ba9-4529-8efd-505ae61828e7",
       "dashboard_errors": [],
-      "service_active": true,
+      "service_active": false,
       "process_restarts": 0,
       "initial_observation_failed": false,
       "shadow_command": "6fc7e5ff-ed9f-41b1-86ff-54ae9cf6364a",
@@ -1819,9 +1822,14 @@
       "next_order_id": 43612449,
       "latest_verified_cash": "99998.420",
       "latest_verified_position_quantity": "2",
-      "automated_fill_then_next_order_verified": true
+      "automated_fill_then_next_order_verified": true,
+      "pause_command": "c937da79-3786-44f9-8cb7-06b9a464d930",
+      "pause_verified": true,
+      "persistent_halt_files": true,
+      "open_orders_at_pause": 0,
+      "held_shares_at_pause": "7"
     },
-    "current_account_proof_fresh": true,
+    "current_account_proof_fresh": false,
     "oct16_preflight": {
       "worker_command": "397f7cc4-d2c2-4b81-8f08-c045a54917ff",
       "startup_command": "eca815d7-0a3b-4afa-a55c-3f739ba74eb0",
@@ -1834,6 +1842,33 @@
       "failure_resolved": true,
       "realtime_host_failure_resolved": true
     },
-    "normal_live_limit_increase_authorized": false
+    "normal_live_limit_increase_authorized": false,
+    "resume_restriction": {
+      "decision": "D122",
+      "instruction": "pause and dont start again until the bot has full buy and sell functionality",
+      "prior_continuous_authority_suspended": true,
+      "buy_only_resume_prohibited": true,
+      "requirements": [
+        "live buy and sell lifecycle support",
+        "deterministic exit decisions",
+        "share reservations and no overselling",
+        "exact buy/sell cash, cost basis and position reconciliation",
+        "meaningful tests and connected read-only verification"
+      ],
+      "existing_positions_not_liquidated": true
+    },
+    "buy_sell_capability": {
+      "decision": "D123",
+      "local_tests_passed": 2433,
+      "coverage_percent": "95.06",
+      "explicit_buy_and_sell": true,
+      "fifo_cash_and_realized_pnl": true,
+      "owned_share_reservations": true,
+      "restarted_buy_sell_buy_controller_test": true,
+      "live_sell_acceptance_verified": false,
+      "connected_candidate_verified": false,
+      "owner_pause_preserved": true,
+      "last_pause_recheck_command": "43a4d208-196d-4259-bd5f-679ca9849a1b"
+    }
   }
 }
